@@ -15,7 +15,7 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
 1. **Rezeptplattform** (`apps/site`). Alle lesen; veröffentlicht wird aus der Koch-App. In v1 hat nur der Besitzer ein Konto. Wer die App selbst nutzen will, betreibt den Code selbst. Dazu gibt es eine öffentliche Demo ohne Konto.
 2. **Chat** mit Tippen und Foto-Upload. Zutatenfoto → erkannte Liste (korrigierbar) → passende eigene Gerichte → sonst neuer Vorschlag.
 3. **Rezept speichern und forken.** Ein Fork ist eine Kopie mit Verweis auf das Original.
-4. **Kochmodus mit Gespräch** (freihändig, Deutsch):
+4. **Kochmodus mit Gespräch** (freihändig, Deutsch). `/kitchen/?recipe=<id>` öffnet ein Rezept, auch von der Rezeptseite aus:
    - „Nenn mir den nächsten Schritt“
    - „Wie war das nochmal mit den Nudeln?“
    - „Wie könnten wir das jetzt verfeinern?“
@@ -39,25 +39,28 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
   - Token `TREG_TOKEN` nur in Convex. In der Demo wird nichts erzeugt.
 - **Bewertungen und Kommentare** auf der Rezeptseite, nur mit Konto (WorkOS). Lesen geht ohne Konto.
 - Der Besitzer kann Kommentare löschen; dazu Spamschutz und Längenbegrenzung.
+- **Konto:** Anzeigename (zuerst ein erzeugter Küchenname wie „Smoky Paprika“), Rezeptsprache, Konto löschen.
+  Beim Löschen bleiben Bewertungen und Kommentare, immer unter einer neu erzeugten ID und einem neuen Namen.
 - Besucherkonten dürfen nur bewerten und kommentieren. Sie bekommen keine Sprach- oder Claude-Tokens.
-- Offen: Gilt eine Bewertung der einzelnen Version oder dem Rezept insgesamt?
+- Eine Bewertung gilt der einzelnen Version, nicht der Rezeptfamilie. Nur so lassen sich die Forks eines Gerichts nach Bewertung ordnen.
 
 Die Oberfläche ist Englisch. Gesprochen und getippt wird in beliebiger Sprache, zuerst getestet auf Deutsch.
 
 ## Stack
 
-| Teil                  | Wahl                                                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------ |
-| Monorepo              | Turborepo, npm workspaces                                                                  |
-| `apps/kitchen`        | Koch-App: Chat, Foto, Kochmodus, Entwürfe (React + Vite, Tailwind)                         |
-| `apps/site`           | Rezeptplattform: öffentliche Rezepte mit teilbaren Links (Next.js, serverseitig gerendert) |
-| `packages/backend`    | Convex, von beiden Apps genutzt                                                            |
-| Backend, DB, Dateien  | Convex                                                                                     |
-| Login                 | WorkOS AuthKit                                                                             |
-| Sprache → Text        | AssemblyAI Streaming (`assemblyai-stt-3-7-realtime-agent`)                                 |
-| Text → Sprache        | AssemblyAI TTS (`assemblyai-tts-1-1`, Stimme `aai-magdalena` oder `aai-gunther`)           |
-| LLM und Bilderkennung | Claude `claude-opus-5-6` über `@anthropic-ai/sdk`                                          |
-| Fehler                | Sentry                                                                                     |
+| Teil                  | Wahl                                                                    |
+| --------------------- | ----------------------------------------------------------------------- |
+| Monorepo              | Turborepo, npm workspaces                                               |
+| `apps/kitchen`        | Koch-App: Chat, Foto, Kochmodus, Entwürfe (React + Vite, Tailwind)      |
+| `apps/site`           | Rezeptplattform: öffentliche Rezepte mit teilbaren Links (React + Vite) |
+| `packages/backend`    | Convex, von beiden Apps genutzt                                         |
+| Backend, DB, Dateien  | Convex                                                                  |
+| Hosting               | Convex (`static-hosting`): Seite unter `/`, Koch-App unter `/kitchen/`  |
+| Login                 | WorkOS AuthKit                                                          |
+| Sprache → Text        | AssemblyAI Streaming (`assemblyai-stt-3-7-realtime-agent`)              |
+| Text → Sprache        | AssemblyAI TTS (`assemblyai-tts-1-1`, Stimme `aai-ilja`)                |
+| LLM und Bilderkennung | Claude `claude-opus-5-6` über `@anthropic-ai/sdk`                       |
+| Fehler                | Sentry                                                                  |
 
 ## Gespräch
 
@@ -69,23 +72,31 @@ Mikrofon → AssemblyAI STT → Convex (Claude + Tools, Streaming) → satzweise
 - Unterbrechen: Sobald du sprichst, stoppt die Wiedergabe. Füllwörter („mhm“, „okay“) unterbrechen nicht.
 - Einfache Befehle („weiter“, „zurück“, „nochmal“) erledigt die App ohne LLM, damit sie sofort reagiert.
 - Claude kennt das Rezept, den aktuellen Schritt und die bisherigen Notizen.
-- Tools: `findRecipes`, `goToStep`, `startTimer`, `saveNote`, `saveRecipe`, `forkRecipe`, `proposeChange`.
+- Tools: `findRecipes`, `goToStep`, `startTimer`, `saveNote`, `saveRecipe`, `forkRecipe`, `proposeChange`,
+  `answerChange`, `stopTimer`, `saveDraft`, `setPublish`, `finishCooking`.
 - Änderungen am Rezept werden erst nach deinem „Ja“ gespeichert.
 - Der Bildschirm bleibt im Kochmodus an (Wake Lock). Ein Knopf schaltet das Mikrofon stumm.
+- Das Mikrofon geht nur per Tipp an, nie von selbst. Aus geht es nach 10 Sekunden im Hintergrund,
+  nach 5 ruhigen Minuten (auch bei laufendem Timer), nach 60 Minuten am Stück und wenn das Handy es
+  wegnimmt. Als Netz beendet AssemblyAI eine Sitzung, die 30 Sekunden nichts empfängt.
 
 LLM-Aufruf: Streaming, `output_config.effort: "low"`, Prompt Caching für Rezept und Profil,
 serverseitiges `fallbacks: "default"`.
 
 ## Datenmodell
 
-| Tabelle    | Felder                                                                                                     |
-| ---------- | ---------------------------------------------------------------------------------------------------------- |
-| `recipes`  | owner, title, ingredients[], steps[], servings, tags[], visibility (`draft`/`public`), parentId?, imageId? |
-| `notes`    | recipeId, text, createdAt                                                                                  |
-| `messages` | owner, role, text, imageId?, recipeId?                                                                     |
-| `profile`  | owner, Vorrat, Geräte, Vorlieben, Modus                                                                    |
+| Tabelle       | Felder                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipes`     | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`draft`/`public`), parentId?, imageId?, imageIsAi?, ratings? (count, sum) |
+| `cookings`    | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                         |
+| `notes`       | owner, recipeId, text                                                                                                                                                               |
+| `transcripts` | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                    |
+| `messages`    | owner, role, text, imageId?, recipeId?                                                                                                                                              |
+| `profile`     | owner, Vorrat, Geräte, Vorlieben, Modus                                                                                                                                             |
+| `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                     |
+| `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                           |
 
-`notes`, `messages` und `profile` sind immer privat.
+`cookings`, `notes`, `transcripts`, `messages` und `profile` sind immer privat. Die Demo speichert keine Transkripte.
 
 ## Datenschutz
 

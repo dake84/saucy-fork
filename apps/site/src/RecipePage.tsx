@@ -1,0 +1,497 @@
+import { api } from "@saucy-fork/backend/api";
+import { useQuery } from "convex/react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { DishPhoto } from "./DishPhoto";
+import {
+  describe,
+  groundAt,
+  leadingIngredients,
+  versionLabel,
+  type Dish,
+  type Ground,
+  type Recipe,
+  type Version,
+} from "./dishes";
+import { ForkMark } from "./ForkMark";
+import { Check, CopyLink, Down, Fork, Pan, Stopwatch } from "./icons";
+import { cookUrl } from "./kitchen";
+import { Link } from "./Link";
+import { RatingSummary } from "./RatingSummary";
+import { Reviews } from "./Reviews";
+import { recipePath, tagPath } from "./router";
+import {
+  breakable,
+  count,
+  guessLanguage,
+  longestWord,
+  markIngredients,
+  unbroken,
+} from "./text";
+
+const inner = "mx-auto w-full max-w-[76rem] px-5 md:px-8 lg:px-12";
+
+/** What the cookbook already knows, shown while the recipe loads. */
+type Heading = Pick<
+  Recipe,
+  "_id" | "title" | "servings" | "tags" | "language" | "image" | "rating"
+> & { firstIngredients: string[] };
+
+function CopyLinkButton() {
+  const [result, setResult] = useState<"" | "copied" | "failed">("");
+  useEffect(() => {
+    if (!result) return;
+    const timeout = setTimeout(() => setResult(""), 2500);
+    return () => clearTimeout(timeout);
+  }, [result]);
+  return (
+    <button
+      className="printed-button min-h-14 bg-white px-4 text-xl text-ink"
+      onClick={() => {
+        const address = location.origin + location.pathname;
+        // The clipboard is missing on plain http.
+        const copying = navigator.clipboard
+          ? navigator.clipboard.writeText(address)
+          : Promise.reject(new Error("No clipboard"));
+        copying.then(
+          () => setResult("copied"),
+          () => setResult("failed"),
+        );
+      }}
+    >
+      {result === "copied" ? <Check /> : <CopyLink />}
+      <span role="status">
+        {result === "copied"
+          ? "Link copied"
+          : result === "failed"
+            ? "Copy it from the address bar"
+            : "Copy link"}
+      </span>
+    </button>
+  );
+}
+
+function RecipeHeader({
+  heading,
+  recipe,
+  ground,
+  lang,
+}: {
+  heading: Heading;
+  recipe: Recipe | undefined;
+  ground: Ground;
+  lang: string;
+}) {
+  const { title } = heading;
+  const forks = recipe?.versions.length ?? 0;
+  return (
+    <header className="on-chilli bg-chilli text-white">
+      <div
+        className={`${inner} grid gap-y-8 pt-7 md:gap-x-9 md:grid-cols-[minmax(0,1fr)_17rem] md:pt-10 lg:gap-x-12 lg:grid-cols-[minmax(0,1fr)_27rem]`}
+      >
+        <div className={`min-w-0 md:pb-12 ${heading.image ? "" : "pb-9"}`}>
+          <div
+            className="dish-title"
+            style={
+              {
+                "--longest": longestWord(title),
+                "--largest": title.length > 60 ? "3.25rem" : "4.5rem",
+              } as CSSProperties
+            }
+          >
+            <h1
+              data-page-start
+              tabIndex={-1}
+              lang={lang}
+              className="words w-fit leading-[1.02] font-extrabold tracking-[-0.015em]"
+              style={{ viewTransitionName: "dish-title" }}
+            >
+              {breakable(title)}
+            </h1>
+          </div>
+          {recipe?.head && (
+            <div className="mt-4 text-lg leading-snug font-bold">
+              <p>
+                <Fork className="mr-2 inline size-5 align-[-0.2em]" />
+                {recipe.head.isOriginal
+                  ? "Forked from "
+                  : "Another version of "}
+                <Link
+                  to={recipePath(recipe.head._id)}
+                  className="text-link words"
+                  lang={lang}
+                >
+                  {recipe.head.title}
+                </Link>
+              </p>
+              {recipe.changes && (
+                <p className="mt-1.5 w-fit rounded-lg wrap-anywhere bg-yolk px-2.5 py-1 text-ink">
+                  {describe(recipe.changes, 6)}
+                </p>
+              )}
+            </div>
+          )}
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xl font-bold">
+            {heading.rating && (
+              <a
+                href="#reviews"
+                className="inline-flex min-h-11 items-center hover:underline"
+              >
+                <RatingSummary rating={heading.rating} withCount />
+              </a>
+            )}
+            <span>{count(heading.servings, "serving")}</span>
+            {forks > 0 && !recipe?.head && (
+              <a
+                href="#forks"
+                className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
+              >
+                <Fork className="size-5" />
+                {count(forks, "fork")}
+              </a>
+            )}
+            {heading.tags.map((tag) => (
+              <Link
+                key={tag}
+                to={tagPath(tag)}
+                className="text-link inline-flex min-h-11 items-center"
+              >
+                {tag}
+              </Link>
+            ))}
+          </div>
+          <div className="no-print mt-6 flex flex-wrap gap-3 sm:gap-4">
+            <a
+              href={cookUrl(heading._id)}
+              className="printed-button min-h-14 bg-yolk px-5 text-2xl sm:px-6 font-extrabold! text-ink"
+            >
+              <Pan className="size-7" />
+              Cook this
+            </a>
+            <CopyLinkButton />
+          </div>
+          <p className="no-print mt-4 text-lg leading-snug">
+            Opens in the hands-free kitchen app, which asks for a passcode.
+          </p>
+        </div>
+        <DishPhoto
+          image={heading.image}
+          ingredients={heading.firstIngredients}
+          ground={ground}
+          alt={title}
+          eager
+          moves
+          className={`-mb-10 h-60 rounded-xl border-3 border-ink shadow-[5px_5px_0_var(--color-ink)] [--cap:3rem] lg:[--cap:4.75rem] md:-mb-12 md:h-auto md:min-h-80 md:max-lg:self-end ${
+            // On a phone the ingredients themselves follow right away.
+            heading.image ? "" : "max-md:hidden"
+          }`}
+        />
+      </div>
+    </header>
+  );
+}
+
+/** The best three, and all others on demand. */
+function Forks({
+  recipe,
+  lang,
+  allForks,
+}: {
+  recipe: Recipe;
+  lang: string;
+  /** Starts with the whole list open. */
+  allForks: boolean;
+}) {
+  const [all, setAll] = useState(allForks);
+  useEffect(() => {
+    // The router has scrolled here already, unless the recipe came later.
+    if (allForks && scrollY === 0) {
+      document.getElementById("forks")?.scrollIntoView();
+    }
+  }, [allForks]);
+  const { versions, head } = recipe;
+  if (versions.length === 0) return null;
+  const dishTitle = head?.title ?? recipe.title;
+  const shown = all ? versions : versions.slice(0, 3);
+  const name = head ? "Other versions" : "Forks";
+  return (
+    <section id="forks" aria-label={name} className="no-print">
+      <h2 className="tab text-xl font-bold">
+        {name} ({versions.length})
+      </h2>
+      <div className="box overflow-hidden">
+        <ol
+          className={`-mt-0.5 -ml-0.5 grid ${["", "lg:grid-cols-2"][versions.length - 1] ?? "lg:grid-cols-3"}`}
+        >
+          {shown.map((version, index) => (
+            <VersionCell
+              key={version._id}
+              version={version}
+              index={head ? null : index}
+              dishTitle={dishTitle}
+              lang={lang}
+            />
+          ))}
+        </ol>
+        {versions.length > 3 && (
+          <button
+            className="flex min-h-12 w-full items-center justify-center gap-2 border-t-2 border-ink text-lg font-bold hover:bg-ground focus-visible:-outline-offset-4"
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+          >
+            {all ? "Show fewer" : `Show all ${versions.length}`}
+            <Down className={`size-5 ${all ? "rotate-180" : ""}`} />
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function VersionCell({
+  version,
+  index,
+  dishTitle,
+  lang,
+}: {
+  version: Version;
+  index: number | null;
+  dishTitle: string;
+  lang: string;
+}) {
+  const label = versionLabel(version, dishTitle, 3);
+  const changes = describe(version.changes, 3);
+  return (
+    <li className="-mr-0.5 -mb-0.5 border-2 border-ink">
+      <Link
+        to={recipePath(version._id)}
+        className="flex h-full items-start gap-2.5 px-4 py-3 text-lg leading-snug hover:bg-yolk focus-visible:-outline-offset-4"
+      >
+        <ForkMark version={version} index={index} />
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <b
+            className="block font-bold"
+            lang={label === version.title ? lang : undefined}
+          >
+            {label}
+          </b>
+          {label !== changes && <span className="block">{changes}</span>}
+        </span>
+        <RatingSummary rating={version.rating} />
+      </Link>
+    </li>
+  );
+}
+
+function Ingredients({ recipe, lang }: { recipe: Recipe; lang: string }) {
+  const { ingredients, servings } = recipe;
+  if (ingredients.length === 0) return null;
+  return (
+    // Stays beside the steps, unless it is too long to be seen as a whole.
+    <section
+      aria-labelledby="ingredients"
+      className={
+        ingredients.length <= 12 ? "self-start lg:sticky lg:top-23" : ""
+      }
+    >
+      <h2 id="ingredients" className="tab text-xl font-bold">
+        For {count(servings, "serving")}
+        <span className="sr-only">: ingredients</span>
+      </h2>
+      <ul className="box divide-y-2 divide-ink" lang={lang}>
+        {ingredients.map(({ name, amount }) => (
+          <li
+            key={name}
+            className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-xl leading-tight"
+          >
+            <span className="words min-w-0">{name}</span>
+            <span className="max-w-[50%] text-right font-extrabold">
+              {amount}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Steps({ recipe, lang }: { recipe: Recipe; lang: string }) {
+  const amounts = new Map(
+    recipe.ingredients.map(({ name, amount }) => [name, amount]),
+  );
+  return (
+    <section aria-labelledby="steps" className="min-w-0">
+      <h2 id="steps" className="tab text-xl font-bold">
+        Steps
+      </h2>
+      <ol className="box divide-y-2 divide-rule px-4 sm:px-7" lang={lang}>
+        {recipe.steps.map(({ text, uses, timer }, index) => (
+          <li
+            key={index}
+            className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 py-5 sm:gap-x-6 sm:py-7"
+          >
+            <span
+              aria-hidden="true"
+              className="grid size-10 place-items-center rounded-lg bg-ink text-2xl leading-none font-extrabold text-white"
+            >
+              {index + 1}
+            </span>
+            <div className="max-w-[60ch] pt-0.5">
+              <p className="words text-[1.375rem] leading-[1.45] text-pretty whitespace-pre-line sm:text-2xl sm:leading-[1.45]">
+                {markIngredients(text, uses, [...amounts.keys()]).map(
+                  (piece, at) =>
+                    piece.needed ? (
+                      <mark key={at} className="needed font-bold">
+                        {piece.text}
+                      </mark>
+                    ) : (
+                      piece.text
+                    ),
+                )}
+              </p>
+              {uses.length > 0 && (
+                <p className="words mt-2.5 text-lg leading-snug text-soft">
+                  {uses
+                    .map((name) =>
+                      `${unbroken(amounts.get(name) ?? "")} ${name}`.trim(),
+                    )
+                    .join(", ")}
+                </p>
+              )}
+              {timer && (
+                <p className="timer mt-3.5 inline-flex max-w-full items-center gap-2 px-2.5 py-1 text-lg leading-tight font-extrabold">
+                  <Stopwatch className="size-5.5" />
+                  <span className="words min-w-0">
+                    <span lang="en">{timer.minutes} min</span> · {timer.label}
+                  </span>
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function NotPublished() {
+  useEffect(() => {
+    document.title = "Recipe not found · Saucy Fork";
+  }, []);
+  return (
+    <section className="mx-auto max-w-2xl px-5 py-20 text-center">
+      <h1
+        data-page-start
+        tabIndex={-1}
+        className="text-5xl leading-none font-extrabold"
+      >
+        This recipe is not published
+      </h1>
+      <p className="mt-4 text-xl leading-snug text-pretty">
+        It may have been taken down, or the link is incomplete.
+      </p>
+      <Link
+        to="/"
+        className="printed-button mt-8 min-h-14 bg-ink px-6 text-xl text-white"
+      >
+        See all dishes
+      </Link>
+    </section>
+  );
+}
+
+function LoadingHeader() {
+  return (
+    <div className="bg-chilli" role="status" aria-label="Loading the recipe">
+      <div className={`${inner} grid gap-5 py-16`}>
+        <div className="skeleton h-14 w-4/5 bg-white/30!" />
+        <div className="skeleton h-14 w-1/2 bg-white/30!" />
+        <div className="skeleton h-7 w-1/3 bg-white/30!" />
+      </div>
+    </div>
+  );
+}
+
+function LoadingBody() {
+  return (
+    <div
+      className="grid gap-10 lg:grid-cols-[21rem_minmax(0,1fr)]"
+      role="status"
+      aria-label="Loading ingredients and steps"
+    >
+      {[0, 1].map((column) => (
+        <div key={column} className="box grid content-start gap-4 p-6">
+          {[0, 1, 2, 3, 4].map((line) => (
+            <div key={line} className="skeleton h-7" />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function RecipePage({
+  recipeId,
+  allForks,
+  dishes,
+  language,
+}: {
+  recipeId: string;
+  allForks: boolean;
+  /** In the order of the cookbook. */
+  dishes: Dish[] | undefined;
+  language: string;
+}) {
+  const recipe = useQuery(api.site.recipe, { recipeId, lang: language });
+  const at = dishes?.findIndex(({ _id }) => _id === recipeId) ?? -1;
+  const heading: Heading | undefined = recipe
+    ? {
+        ...recipe,
+        firstIngredients: leadingIngredients(recipe),
+      }
+    : dishes?.[at];
+
+  const title = heading?.title;
+  useEffect(() => {
+    if (title) document.title = `${title} · Saucy Fork`;
+  }, [title]);
+
+  if (recipe === null) return <NotPublished />;
+  if (!heading) return <LoadingHeader />;
+
+  const lang =
+    recipe?.language ??
+    heading.language ??
+    guessLanguage(
+      recipe
+        ? [recipe.title, ...recipe.steps.map(({ text }) => text)].join(" ")
+        : heading.title,
+    );
+  // Chilli would vanish in the header.
+  const ground = groundAt(at);
+  return (
+    <article>
+      <RecipeHeader
+        heading={heading}
+        recipe={recipe}
+        ground={ground === "chilli" ? "yolk" : ground}
+        lang={lang}
+      />
+      <div
+        className={`${inner} grid gap-12 pb-20 md:pt-22 lg:gap-14 ${heading.image ? "pt-20" : "pt-9"}`}
+      >
+        {recipe ? (
+          <>
+            <Forks recipe={recipe} lang={lang} allForks={allForks} />
+            <div className="grid gap-10 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-12">
+              <Ingredients recipe={recipe} lang={lang} />
+              <Steps recipe={recipe} lang={lang} />
+            </div>
+            <Reviews recipe={recipe} />
+          </>
+        ) : (
+          <LoadingBody />
+        )}
+      </div>
+    </article>
+  );
+}

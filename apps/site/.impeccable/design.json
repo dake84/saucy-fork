@@ -1,0 +1,389 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T21:27:18.570Z",
+  "title": "Design System: Saucy Fork Recipe Site",
+  "extensions": {
+    "colorMeta": {
+      "chilli": {
+        "role": "primary",
+        "displayName": "Chilli",
+        "canonical": "#c81d1f",
+        "tonalRamp": [
+          "oklch(15% 0.091 27.3)",
+          "oklch(26% 0.142 27.3)",
+          "oklch(38% 0.183 27.3)",
+          "oklch(49% 0.203 27.3)",
+          "oklch(61% 0.183 27.3)",
+          "oklch(72% 0.132 27.3)",
+          "oklch(84% 0.081 27.3)",
+          "oklch(95% 0.030 27.3)"
+        ]
+      },
+      "yolk": {
+        "role": "secondary",
+        "displayName": "Egg Yolk",
+        "canonical": "#ffc629",
+        "tonalRamp": [
+          "oklch(15% 0.075 86.2)",
+          "oklch(26% 0.116 86.2)",
+          "oklch(38% 0.149 86.2)",
+          "oklch(49% 0.166 86.2)",
+          "oklch(61% 0.149 86.2)",
+          "oklch(72% 0.108 86.2)",
+          "oklch(84% 0.066 86.2)",
+          "oklch(95% 0.025 86.2)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#14110f",
+        "tonalRamp": [
+          "oklch(15% 0.003 55.9)",
+          "oklch(26% 0.004 55.9)",
+          "oklch(38% 0.005 55.9)",
+          "oklch(49% 0.006 55.9)",
+          "oklch(61% 0.005 55.9)",
+          "oklch(72% 0.004 55.9)",
+          "oklch(84% 0.002 55.9)",
+          "oklch(95% 0.001 55.9)"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#57504b",
+        "tonalRamp": [
+          "oklch(15% 0.005 58)",
+          "oklch(26% 0.008 58)",
+          "oklch(38% 0.011 58)",
+          "oklch(49% 0.012 58)",
+          "oklch(61% 0.011 58)",
+          "oklch(72% 0.008 58)",
+          "oklch(84% 0.005 58)",
+          "oklch(95% 0.002 58)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f4f3f0",
+        "tonalRamp": [
+          "oklch(15% 0.002 91.4)",
+          "oklch(26% 0.003 91.4)",
+          "oklch(38% 0.004 91.4)",
+          "oklch(49% 0.004 91.4)",
+          "oklch(61% 0.004 91.4)",
+          "oklch(72% 0.003 91.4)",
+          "oklch(84% 0.002 91.4)",
+          "oklch(95% 0.001 91.4)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#dcd7cf",
+        "tonalRamp": [
+          "oklch(15% 0.004 83)",
+          "oklch(26% 0.006 83)",
+          "oklch(38% 0.009 83)",
+          "oklch(49% 0.011 83)",
+          "oklch(61% 0.012 83)",
+          "oklch(72% 0.012 83)",
+          "oklch(84% 0.012 83)",
+          "oklch(95% 0.005 83)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(26% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(49% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Headings of empty, missing and error states."
+      },
+      "dish-title": {
+        "displayName": "Dish Title",
+        "purpose": "Recipe title on chilli, sized by its longest word between 1.75 and 4.5rem."
+      },
+      "tile-title": {
+        "displayName": "Tile Title",
+        "purpose": "Dish title on a tile, sized by its longest word."
+      },
+      "poster": {
+        "displayName": "Poster",
+        "purpose": "Ingredient names where a dish has no photo, uppercase, sized line by line."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "The name in the top bar."
+      },
+      "step": {
+        "displayName": "Step",
+        "purpose": "Step text on the recipe page."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Paragraphs, comments, ingredient names."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tabs, buttons, recipe facts."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Hints, dates, amounts below a step, fields."
+      },
+      "mark": {
+        "displayName": "Mark",
+        "purpose": "Top n labels. The smallest size."
+      }
+    },
+    "shadows": [
+      {
+        "name": "printed-edge",
+        "value": "4px 4px 0 #14110f",
+        "purpose": "Printed buttons at rest."
+      },
+      {
+        "name": "printed-edge-hover",
+        "value": "3px 3px 0 #14110f",
+        "purpose": "Printed button on hover, moved by 1px."
+      },
+      {
+        "name": "lead-edge",
+        "value": "5px 5px 0 #14110f",
+        "purpose": "Wide tiles, the recipe photo, and narrow tiles on hover."
+      },
+      {
+        "name": "lifted-lead",
+        "value": "7px 7px 0 #14110f",
+        "purpose": "Wide tile on hover."
+      },
+      {
+        "name": "pressed-edge",
+        "value": "1px 1px 0 #14110f",
+        "purpose": "Button or tile while pressed."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-settle",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The curve for all movement except the skeleton."
+      },
+      {
+        "name": "button-press",
+        "value": "120ms",
+        "purpose": "Button sinks and its edge closes. Reduced motion: no transition."
+      },
+      {
+        "name": "tile-lift",
+        "value": "160ms",
+        "purpose": "Tile rises on hover and sinks when pressed. Reduced motion: no transition."
+      },
+      {
+        "name": "dish-transition",
+        "value": "420ms",
+        "purpose": "Photo and title grow from the tile into the recipe header. Reduced motion: skipped."
+      },
+      {
+        "name": "page-fade",
+        "value": "200ms",
+        "purpose": "The rest of the page during the transition. Reduced motion: skipped."
+      },
+      {
+        "name": "skeleton",
+        "value": "1.4s ease-in-out infinite",
+        "purpose": "Loading bars. Reduced motion: none."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "kitchen-label",
+        "value": "23rem"
+      },
+      {
+        "name": "sm",
+        "value": "40rem"
+      },
+      {
+        "name": "bento-2",
+        "value": "44rem"
+      },
+      {
+        "name": "md",
+        "value": "48rem"
+      },
+      {
+        "name": "lg",
+        "value": "64rem"
+      },
+      {
+        "name": "bento-3",
+        "value": "66rem"
+      },
+      {
+        "name": "xl",
+        "value": "80rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Cook This",
+      "kind": "button",
+      "refersTo": "button-cook",
+      "description": "The main action of a recipe page, on chilli.",
+      "html": "<button class=\"ds-btn-cook\"><svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><path d=\"M2.5 11h13v2.5a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5zM15.5 12.5H22M6 7.5c-1-1.2 1-1.8 0-3M10.5 7.5c-1-1.2 1-1.8 0-3\"/></svg>Cook this</button>",
+      "css": ".ds-btn-cook { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 20px; font-size: 1.5rem; font-weight: 800; color: var(--color-ink); background: var(--color-yolk); border: 3px solid var(--color-ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--color-ink); cursor: pointer; transition: translate 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-cook:hover:not(:disabled) { translate: 1px 1px; box-shadow: 3px 3px 0 var(--color-ink); } .ds-btn-cook:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; } .ds-btn-cook:active:not(:disabled) { translate: 3px 3px; box-shadow: 1px 1px 0 var(--color-ink); } .ds-btn-cook:disabled { color: var(--color-soft); background: #fff; border-color: var(--color-soft); box-shadow: none; cursor: default; } @media (prefers-reduced-motion: reduce) { .ds-btn-cook { transition: none; } }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action outside the recipe header.",
+      "html": "<button class=\"ds-btn-primary\">Post comment</button>",
+      "css": ".ds-btn-primary { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 24px; font-size: 1.25rem; font-weight: 700; color: #fff; background: var(--color-ink); border: 3px solid var(--color-ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--color-ink); cursor: pointer; transition: translate 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover:not(:disabled) { translate: 1px 1px; box-shadow: 3px 3px 0 var(--color-ink); } .ds-btn-primary:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; } .ds-btn-primary:active:not(:disabled) { translate: 3px 3px; box-shadow: 1px 1px 0 var(--color-ink); } .ds-btn-primary:disabled { color: var(--color-soft); background: #fff; border-color: var(--color-soft); box-shadow: none; cursor: default; } @media (prefers-reduced-motion: reduce) { .ds-btn-primary { transition: none; } }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The other action. Shown with its disabled state.",
+      "html": "<button class=\"ds-btn-secondary\">Copy link</button> <button class=\"ds-btn-secondary\" disabled>Copy link</button>",
+      "css": ".ds-btn-secondary { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 16px; font-size: 1.25rem; font-weight: 700; color: var(--color-ink); background: #fff; border: 3px solid var(--color-ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--color-ink); cursor: pointer; transition: translate 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:hover:not(:disabled) { translate: 1px 1px; box-shadow: 3px 3px 0 var(--color-ink); } .ds-btn-secondary:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; } .ds-btn-secondary:active:not(:disabled) { translate: 3px 3px; box-shadow: 1px 1px 0 var(--color-ink); } .ds-btn-secondary:disabled { color: var(--color-soft); background: #fff; border-color: var(--color-soft); box-shadow: none; cursor: default; } @media (prefers-reduced-motion: reduce) { .ds-btn-secondary { transition: none; } }"
+    },
+    {
+      "name": "Kitchen Link",
+      "kind": "nav",
+      "refersTo": "kitchen-link",
+      "description": "The way into the kitchen app. Outline without the solid edge.",
+      "html": "<a class=\"ds-kitchen\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><path d=\"M2.5 11h13v2.5a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5zM15.5 12.5H22M6 7.5c-1-1.2 1-1.8 0-3M10.5 7.5c-1-1.2 1-1.8 0-3\"/></svg>Kitchen</a>",
+      "css": ".ds-kitchen { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; font-size: 1.125rem; font-weight: 800; line-height: 1; color: var(--color-ink); background: var(--color-yolk); border: 3px solid var(--color-ink); border-radius: 12px; text-decoration: none; } .ds-kitchen:hover, .ds-kitchen:active { color: var(--color-yolk); background: var(--color-ink); } .ds-kitchen:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Filters the cookbook while typing.",
+      "html": "<div class=\"ds-search\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"M15.5 15.5L21 21\"/></svg><input class=\"ds-search-input\" aria-label=\"Search dishes or ingredients\" placeholder=\"Dish or ingredient\"></div>",
+      "css": ".ds-search { position: relative; max-width: 28rem; color: var(--color-ink); } .ds-search svg { position: absolute; top: 13px; left: 14px; pointer-events: none; } .ds-search-input { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; width: 100%; height: 48px; padding: 0 48px 0 44px; font-size: 1.125rem; font-weight: 700; color: var(--color-ink); background: #fff; border: 3px solid var(--color-ink); border-radius: 12px; caret-color: var(--color-chilli); } .ds-search-input::placeholder { color: var(--color-soft); opacity: 1; } .ds-search-input:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Tag Filters",
+      "kind": "chip",
+      "refersTo": "tag-filter",
+      "description": "One selected tag, the others quiet.",
+      "html": "<div class=\"ds-tags\" role=\"group\" aria-label=\"Filter by tag\"><button class=\"ds-tag\" aria-pressed=\"true\">All</button><button class=\"ds-tag\" aria-pressed=\"false\">Soup</button><button class=\"ds-tag\" aria-pressed=\"false\">Oven</button></div>",
+      "css": ".ds-tags { display: flex; flex-wrap: wrap; gap: 8px; } .ds-tag { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; min-height: 44px; padding: 0 14px; font-size: 1.125rem; font-weight: 700; color: var(--color-soft); background: var(--color-ground); border: 0; border-radius: 8px; cursor: pointer; } .ds-tag:hover, .ds-tag:active { color: var(--color-ink); background: var(--color-rule); } .ds-tag[aria-pressed=\"true\"] { color: #fff; background: var(--color-chilli); } .ds-tag:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Dish Tile",
+      "kind": "card",
+      "refersTo": "tile",
+      "description": "Narrow tile with the ingredient poster, facts and a fork pill.",
+      "html": "<article class=\"ds-tile\"><div class=\"ds-poster\"><ul aria-hidden=\"true\"><li style=\"--length:8\">Potatoes</li><li style=\"--length:5\">Leeks</li></ul></div><div class=\"ds-tile-text\"><h2 class=\"ds-tile-title\"><a class=\"ds-tile-link\" href=\"#\">Potato and leek soup</a></h2><p class=\"ds-facts\"><span>4 servings</span><span>Soup</span></p><div class=\"ds-tile-foot\"><a class=\"ds-fork-pill\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><circle cx=\"6\" cy=\"5\" r=\"2.3\"/><circle cx=\"18\" cy=\"5\" r=\"2.3\"/><circle cx=\"12\" cy=\"19\" r=\"2.3\"/><path d=\"M6 7.5V9a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7.5M12 12v4.5\"/></svg>With mushrooms</a></div></div></article>",
+      "css": ".ds-tile { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; position: relative; display: grid; grid-template-rows: auto 1fr; max-width: 432px; overflow: hidden; color: var(--color-ink); background: #fff; border: 3px solid var(--color-ink); border-radius: 16px; transition: translate 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1); } @media (hover: hover) { .ds-tile:hover { translate: -2px -2px; box-shadow: 5px 5px 0 var(--color-ink); } } .ds-tile:active:not(:has(.ds-fork-pill:active)) { translate: 2px 2px; box-shadow: 1px 1px 0 var(--color-ink); } .ds-tile:has(.ds-tile-link:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 5px; } @media (prefers-reduced-motion: reduce) { .ds-tile { transition: none; } } .ds-poster { container-type: inline-size; display: grid; align-content: end; height: 12rem; padding: 16px; box-sizing: border-box; color: #fff; background: var(--color-chilli); border-bottom: 3px solid var(--color-ink); } .ds-poster ul { margin: 0; padding: 0; list-style: none; font-weight: 800; text-transform: uppercase; } .ds-poster li { font-size: min(3rem, 158cqi / var(--length)); line-height: 1.02; letter-spacing: -0.015em; white-space: nowrap; } .ds-tile-text { display: flex; flex-direction: column; gap: 20px; padding: 20px; } .ds-tile-title { margin: 0; font-size: 1.625rem; font-weight: 800; line-height: 1.06; letter-spacing: -0.01em; text-wrap: balance; } .ds-tile-link { color: inherit; text-decoration: none; outline: none; } .ds-tile-link::after { content: \"\"; position: absolute; inset: 0; } .ds-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.25; color: var(--color-soft); } .ds-tile-foot { margin-top: auto; padding-top: 14px; border-top: 2px solid var(--color-rule); } .ds-fork-pill { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; box-sizing: border-box; padding: 4px 8px; font-size: 1rem; font-weight: 700; line-height: 1.25; color: var(--color-ink); background: var(--color-ground); border: 2px solid var(--color-ink); border-radius: 8px; text-decoration: none; } .ds-fork-pill:hover, .ds-fork-pill:active { background: var(--color-yolk); } .ds-fork-pill:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 1px; }"
+    },
+    {
+      "name": "Fork Rows",
+      "kind": "custom",
+      "refersTo": "fork-row",
+      "description": "The top forks in a wide tile: rank if rated, otherwise the fork icon.",
+      "html": "<ol class=\"ds-forks\"><li><a class=\"ds-fork-row\" href=\"#\"><span class=\"ds-mark\">Top 1</span><span class=\"ds-fork-name\">With mushrooms</span><span class=\"ds-rating\"><svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><path d=\"M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z\"/></svg>4.5</span></a></li><li><a class=\"ds-fork-row\" href=\"#\"><span class=\"ds-mark ds-mark-icon\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><circle cx=\"6\" cy=\"5\" r=\"2.3\"/><circle cx=\"18\" cy=\"5\" r=\"2.3\"/><circle cx=\"12\" cy=\"19\" r=\"2.3\"/><path d=\"M6 7.5V9a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7.5M12 12v4.5\"/></svg></span><span class=\"ds-fork-name\">Same ingredients, 1 step changed</span></a></li></ol>",
+      "css": ".ds-forks { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .ds-fork-row { display: flex; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 6px 10px; font-size: 1.125rem; font-weight: 700; line-height: 1.25; color: var(--color-ink); background: var(--color-ground); border-radius: 8px; text-decoration: none; } .ds-fork-row:hover, .ds-fork-row:active { background: var(--color-yolk); } .ds-fork-row:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 1px; } .ds-mark { flex-shrink: 0; padding: 2px 6px; font-size: 1rem; font-weight: 800; line-height: 1.25; background: var(--color-yolk); border-radius: 6px; } .ds-mark-icon { display: flex; padding: 4px; } .ds-fork-name { flex: 1; min-width: 0; } .ds-rating { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; }"
+    },
+    {
+      "name": "Ingredient Box",
+      "kind": "custom",
+      "refersTo": "box",
+      "description": "Amounts at the right under a black tab. The corner under the tab is square.",
+      "html": "<section class=\"ds-ingredients\"><h2 class=\"ds-tab\">For 2 servings</h2><ul class=\"ds-box\"><li><span>Potatoes</span><b>400 g</b></li><li><span>Leeks</span><b>2</b></li></ul></section>",
+      "css": ".ds-ingredients { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; max-width: 21rem; color: var(--color-ink); } .ds-tab { display: inline-block; margin: 0; padding: 0.2em 1.4em 0.2em 0.7em; font-size: 1.25rem; font-weight: 700; line-height: 1.4; vertical-align: bottom; color: #fff; background: var(--color-ink); border-radius: 8px 0 0 0; clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 100%, 0 100%); } .ds-box { margin: -1px 0 0; padding: 0; list-style: none; background: #fff; border: 3px solid var(--color-ink); border-radius: 0 12px 12px 12px; } .ds-box li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 16px; font-size: 1.25rem; font-weight: 500; line-height: 1.25; } .ds-box li + li { border-top: 2px solid var(--color-ink); } .ds-box b { font-weight: 800; }"
+    },
+    {
+      "name": "Recipe Step",
+      "kind": "custom",
+      "refersTo": "needed-ingredient",
+      "description": "Number, text with needed ingredients, their amounts and a timer.",
+      "html": "<div class=\"ds-step\"><span class=\"ds-step-number\">1</span><div><p class=\"ds-step-text\">Simmer the <mark class=\"ds-needed\">potatoes</mark> until soft.</p><p class=\"ds-step-amounts\">400 g potatoes</p><p class=\"ds-timer\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><path d=\"M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 9.5v4l2.5 1.5M9.5 2.5h5M12 2.5V6M18.5 6l1.5 1.5\"/></svg>15 min · Potatoes</p></div></div>",
+      "css": ".ds-step { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; padding: 28px; color: var(--color-ink); background: #fff; } .ds-step p { margin: 0; } .ds-step-number { display: grid; place-items: center; width: 40px; height: 40px; font-size: 1.5rem; font-weight: 800; line-height: 1; color: #fff; background: var(--color-ink); border-radius: 8px; } .ds-step-text { font-size: 1.5rem; font-weight: 500; line-height: 1.45; } .ds-needed { padding: 0.02em 0.22em 0.06em; font-weight: 700; color: inherit; background: var(--color-yolk); border-radius: 5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; } .ds-step .ds-step-amounts { margin-top: 10px; font-size: 1.125rem; font-weight: 500; line-height: 1.375; color: var(--color-soft); } .ds-step .ds-timer { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 4px 10px; font-size: 1.125rem; font-weight: 800; line-height: 1.25; background-color: var(--color-yolk); background-image: radial-gradient(circle, rgb(200 110 0 / 0.28) 1px, transparent 1.4px); background-size: 6px 6px; border: 2px solid var(--color-ink); border-radius: 8px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Printed Cookbook of Forks",
+    "overview": "The site is printed on the same press as the kitchen app: chilli red fields, white boxes with thick black outlines, black tabs with a slanted end, one heavy condensed sans. The kitchen prints one packet to be read at the stove. The site lays many of them out side by side, and each one shows how the dish has been forked.\n\nThere are two kinds of page. The cookbook is dense: a bento grid of outlined tiles. The recipe is calm: a red header with the photo, then ingredients and steps in plain boxes.\n\n**Shared with the kitchen app** (see `../kitchen/DESIGN.md`): the palette apart from Rule, the font and its three weights, tabular figures, the `--ease-settle` curve, the tab, the 3px outline with a 12px radius, the 4px solid edge on buttons, black number boxes, the halftone on timers, the focus outline, and the icon style. The site has its own copies of these tokens and classes in `src/index.css`; nothing keeps the two files in step.\n\n**Added or different on the site:**\n\n- Yolk is a wider accent here. In the kitchen it marks only what is live.\n- Bento tiles with a 16px radius and a 5px solid edge, which also lift on hover\n- An ingredient poster where a dish has no photo\n- Fork rows, fork pills and the \"Top n\" mark\n- Title sizes that follow the longest word, and soft hyphens in very long compounds\n- Hover styles; the kitchen defines none\n- Smaller text, down to 1rem; the kitchen stops at 1.125rem\n- A transition that grows a tile into its page\n\nThe kitchen's stickers, dock, large cook mode type and `--edge` recoloring are not used here.",
+    "keyCharacteristics": [
+      "3px ink outlines around everything that is a unit: tiles, boxes, fields, buttons",
+      "Forks are visible on the index, not only on the recipe page",
+      "Ingredient names as large print instead of a placeholder picture",
+      "A dense index and a calm reading page",
+      "One condensed family in three weights, for words of any language"
+    ],
+    "rules": [
+      {
+        "name": "The Yolk Leads On Rule",
+        "body": "On the site yolk marks forks, what a step needs, and the way into the kitchen. Quiet facts, filters and ordinary buttons do not get it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Rules Rule",
+        "body": "Ink lines (2px) divide cells of data: ingredients and fork cells. Rule-colored lines (2px) separate passages of reading: steps, comments, and the foot of a tile.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Rem Rule",
+        "body": "No text is smaller than 1rem, and that size is only for short bold marks, pills and the image label. Everything else starts at 1.125rem.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Hierarchy comes from size and weight (500, 700, 800), not from a second typeface.",
+        "section": "typography"
+      },
+      {
+        "name": "The Earned Edge Rule",
+        "body": "The solid edge is for printed buttons, wide tiles, hovered tiles and the recipe photo. Boxes, fields, narrow tiles at rest, timers and the \"Kitchen\" link have the outline only.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do show a dish's forks wherever the dish is listed, with the fork icon or a \"Top n\" mark.",
+      "Do use the ingredient poster when there is no photo.",
+      "Do label every generated picture \"AI image\".",
+      "Do size titles by their longest word, and test them with long compounds and hyphenated names.",
+      "Do set `lang` on recipe text and `lang=\"en\"` on interface text inside it.",
+      "Do put `.on-chilli` on a chilli area with controls, so the focus outline is white.",
+      "Do keep text at 1.125rem or larger; 1rem only for bold marks, pills and the image label.",
+      "Do give every new animation a reduced-motion version.",
+      "Do change a shared token in the kitchen and here at the same time."
+    ],
+    "donts": [
+      "Don't put the solid edge on boxes, fields or narrow tiles at rest.",
+      "Don't add soft shadows.",
+      "Don't show \"Top n\" for a version without ratings, or a rating of zero.",
+      "Don't use a chilli poster on the red recipe header.",
+      "Don't tilt or dash yolk labels; in the kitchen that means a change to the recipe.",
+      "Don't bring the kitchen's cook mode type sizes or dock to the site."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "3f62e461b8e40413e9a51ed243e12d27b8429360eb37f9d4e0a4be5d407ba502"
+  }
+}
