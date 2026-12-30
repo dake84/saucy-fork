@@ -12,6 +12,8 @@ export default defineSchema({
     visibility: v.union(v.literal("draft"), v.literal("public")),
     parentId: v.optional(v.id("recipes")),
     imageId: v.optional(v.id("_storage")),
+    /** The picture is generated or restyled by AI. */
+    imageIsAi: v.optional(v.boolean()),
   })
     .index("by_visibility", ["visibility"])
     .index("by_owner", ["owner"]),

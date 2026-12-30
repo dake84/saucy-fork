@@ -1,7 +1,14 @@
 import { httpRouter } from "convex/server";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { env, httpAction } from "./_generated/server";
 import { sampleRecipe } from "./sampleRecipe";
 import { cookReply, type ChatTurn, type CookEvent } from "./cook";
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_SOURCE_IMAGE_BYTES,
+  parseProductPhotoInput,
+} from "./dishPhotoPrompt";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -110,6 +117,88 @@ const chat = httpAction(async (_ctx, request) => {
   });
 });
 
+const MAX_BASE64_LENGTH = Math.ceil((MAX_SOURCE_IMAGE_BYTES * 4) / 3) + 16;
+
+function parseSourceImage(
+  raw: unknown,
+): { mimeType: string; bytes: Uint8Array<ArrayBuffer> } | null | "invalid" {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object") return "invalid";
+  const { mimeType, data } = raw as Record<string, unknown>;
+  if (typeof mimeType !== "string" || !ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
+    return "invalid";
+  }
+  if (
+    typeof data !== "string" ||
+    data.length === 0 ||
+    data.length > MAX_BASE64_LENGTH
+  ) {
+    return "invalid";
+  }
+  try {
+    const binary = atob(data);
+    if (binary.length === 0 || binary.length > MAX_SOURCE_IMAGE_BYTES) {
+      return "invalid";
+    }
+    const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return { mimeType, bytes };
+  } catch {
+    return "invalid";
+  }
+}
+
+/**
+ * Generates a Saucy Fork studio product photo from an ingredient list and an
+ * optional cooked-dish photo (adapted into the unified look by Nano Banana).
+ */
+const productPhoto = httpAction(async (ctx, request) => {
+  const denied = guard(request);
+  if (denied) return denied;
+  if (!env.TREG_TOKEN) return fail(503, "TREG_TOKEN is not set");
+
+  const raw = (await request.json().catch(() => null)) as Record<
+    string,
+    unknown
+  > | null;
+  const parsed = parseProductPhotoInput(raw);
+  if (!parsed) return fail(400, "Invalid request");
+
+  const sourceImage = parseSourceImage(raw?.sourceImage);
+  if (sourceImage === "invalid") return fail(400, "Invalid source image");
+
+  let tempSourceId: Id<"_storage"> | undefined;
+  try {
+    if (sourceImage) {
+      tempSourceId = await ctx.storage.store(
+        new Blob([sourceImage.bytes], { type: sourceImage.mimeType }),
+      );
+    }
+    const result = await ctx.runAction(
+      internal.dishPhoto.generateProductPhoto,
+      {
+        ...(parsed.title !== undefined ? { title: parsed.title } : {}),
+        ingredients: parsed.ingredients,
+        ...(parsed.ground !== undefined ? { ground: parsed.ground } : {}),
+        ...(parsed.recipeId !== undefined
+          ? { recipeId: parsed.recipeId as Id<"recipes"> }
+          : {}),
+        ...(tempSourceId !== undefined ? { sourceImageId: tempSourceId } : {}),
+      },
+    );
+    return Response.json(result, { headers: cors });
+  } catch (error) {
+    console.error(error);
+    return fail(502, "Could not generate product photo.");
+  } finally {
+    if (tempSourceId) {
+      await ctx.storage.delete(tempSourceId).catch(() => {});
+    }
+  }
+});
+
 const preflight = httpAction(
   async () => new Response(null, { status: 204, headers: cors }),
 );
@@ -118,6 +207,7 @@ const http = httpRouter();
 for (const [path, handler] of [
   ["/token", token],
   ["/chat", chat],
+  ["/product-photo", productPhoto],
 ] as const) {
   http.route({ path, method: "POST", handler });
   http.route({ path, method: "OPTIONS", handler: preflight });

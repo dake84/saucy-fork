@@ -33,6 +33,7 @@ type Env = {
   readonly ANTHROPIC_API_KEY: string | undefined;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
   readonly PROTOTYPE_PASSCODE: string | undefined;
+  readonly TREG_TOKEN: string | undefined;
 };
 
 /**

@@ -9,6 +9,8 @@
  */
 
 import type * as cook from "../cook.js";
+import type * as dishPhoto from "../dishPhoto.js";
+import type * as dishPhotoPrompt from "../dishPhotoPrompt.js";
 import type * as http from "../http.js";
 import type * as recipes from "../recipes.js";
 import type * as sampleRecipe from "../sampleRecipe.js";
@@ -21,6 +23,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   cook: typeof cook;
+  dishPhoto: typeof dishPhoto;
+  dishPhotoPrompt: typeof dishPhotoPrompt;
   http: typeof http;
   recipes: typeof recipes;
   sampleRecipe: typeof sampleRecipe;
