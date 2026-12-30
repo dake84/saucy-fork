@@ -1,0 +1,70 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+Scope: the cooking app (`apps/kitchen`). The public recipe site (`apps/site`) is a separate surface.
+
+## Platform
+
+web
+
+## Users
+
+One cook: the owner of the app. In addition a public demo lets visitors and Build Break judges try it
+without an account. Others who want the app for themselves run their own copy of the code.
+The app is used mainly on a phone next to the stove, often with busy or dirty hands. A session often
+starts with a photo of the ingredients that are at hand.
+
+## Product Purpose
+
+Turn what is in the kitchen into a dish, cook it while talking to the app, and keep what was learned.
+Success: a cook gets from an ingredient photo to a saved note for next time, and can cook through a
+recipe without touching the phone.
+
+## Positioning
+
+Your own dishes are the starting point: the app looks for a match among them first, forks them into
+variants, and remembers what to change next time. In a plain AI chat that is lost in the history.
+
+## Operating Context
+
+- Flow: ingredient photo or text, matching own dishes or a new suggestion, refine in chat, cook mode,
+  closing talk (note, leftovers, publish a changed version or not).
+- At the stove the app is heard more than read: "next step", "how was that with the noodles again?",
+  "how could we refine this?".
+- Kitchen noise, the app's own voice reaching the microphone, and a screen that must stay awake.
+- Recipes often exist only in old AI chats and get pasted in.
+
+## Capabilities and Constraints
+
+- Voice and typed chat, image upload, cook mode with steps and timers, saving and forking recipes,
+  publishing to the recipe site.
+- Today only a voice prototype with a fixed recipe and a passcode exists. Accounts (WorkOS) are not built.
+- UI text is English; cooks speak and type in any language, German tested first.
+- Speech and model calls cost money per use. The demo includes voice, at most 3 minutes per
+  visitor per day, plus a global daily cap (size open). It works on sample data only and never shows or changes the owner's data.
+- The recipe site is public.
+- Dishes cooked with changes are kept as private versions; published versions appear with the original on the site.
+- Ratings and comments by visitors with an account (WorkOS) are planned for the finale, not version 1.
+- Terms: recipe, fork or version (a copy linked to its original), note, cook mode, draft, public.
+- Required by Build Break: Convex and partner services, public repository, live URL.
+
+## Brand Commitments
+
+- Name: Saucy Fork.
+- Assistant voice for version 1: a terse sous-chef. Short and precise, no stories, reasons only on request.
+  Other tones become a setting later.
+
+## Evidence on Hand
+
+One sample recipe (`packages/backend/convex/sampleRecipe.ts`). No dish photos, users, testimonials or
+usage numbers exist yet. Dish photos are the owner's own or generated and marked as AI images. Do not
+invent users, testimonials or numbers.
+
+## Product Principles
+
+1. Usable without hands: whatever matters while cooking works by voice.
+2. Brief by default: one next action, explanations when asked.
+3. Build on the cook's own dishes before generating new ones.
+4. Nothing changes a saved recipe without the cook's yes.
+5. Private by default: profile, notes and chats stay private; publishing is a deliberate act.
