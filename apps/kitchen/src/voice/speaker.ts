@@ -1,0 +1,119 @@
+import { assemblyToken } from "./api";
+
+const RATE = 24000;
+
+/** Speaks sentences through AssemblyAI TTS and can be cut off at any time. */
+export class Speaker {
+  private audio = new AudioContext({ sampleRate: RATE });
+  private socket?: Promise<WebSocket>;
+  private playing = new Set<AudioBufferSourceNode>();
+  private playhead = 0;
+  private cancelling = false;
+  private generation = 0;
+
+  private passcode: string;
+  private onError: (message: string) => void;
+
+  constructor(passcode: string, onError: (message: string) => void) {
+    this.passcode = passcode;
+    this.onError = onError;
+  }
+
+  get speaking() {
+    return this.playing.size > 0;
+  }
+
+  /** Call from a click so the browser allows sound. */
+  unlock() {
+    void this.audio.resume();
+  }
+
+  async say(sentence: string) {
+    const generation = this.generation;
+    try {
+      const socket = await this.connect();
+      if (generation !== this.generation) return; // interrupted meanwhile
+      socket.send(JSON.stringify({ type: "Generate", text: sentence + " " }));
+      socket.send(JSON.stringify({ type: "Flush" }));
+    } catch (error) {
+      this.onError(String(error));
+    }
+  }
+
+  interrupt() {
+    this.generation++;
+    this.playing.forEach((source) => source.stop());
+    this.playing.clear();
+    this.playhead = 0;
+    void this.socket?.then((socket) => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      this.cancelling = true;
+      socket.send(JSON.stringify({ type: "Cancel" }));
+    });
+  }
+
+  close() {
+    this.interrupt();
+    void this.socket?.then((socket) => socket.close());
+    void this.audio.close();
+  }
+
+  // The server closes idle sessions, so connect again whenever needed.
+  private connect(): Promise<WebSocket> {
+    this.socket ??= this.open().catch((error: unknown) => {
+      this.socket = undefined;
+      throw error;
+    });
+    return this.socket;
+  }
+
+  private async open(): Promise<WebSocket> {
+    const query = new URLSearchParams({
+      voice_id: "aai-magdalena",
+      model_id: "assemblyai-tts-1-1",
+      language: "german",
+      sample_rate: String(RATE),
+      encoding: "pcm_s16le",
+      token: await assemblyToken("tts", this.passcode),
+    });
+    const socket = new WebSocket(`wss://tts.us.assemblyai.com/v1/ws?${query}`);
+    return new Promise((resolve, reject) => {
+      socket.onmessage = (event) => {
+        const message = JSON.parse(event.data as string) as {
+          type: string;
+          audio?: string;
+          error?: string;
+        };
+        if (message.type === "Begin") resolve(socket);
+        if (message.type === "Cancelled") this.cancelling = false;
+        if (message.type === "Audio" && message.audio && !this.cancelling) {
+          this.play(message.audio);
+        }
+        if (message.type === "Error") {
+          this.onError(message.error ?? "Speech output failed");
+        }
+      };
+      socket.onclose = () => {
+        this.socket = undefined;
+        this.cancelling = false;
+        reject(new Error("Speech output closed"));
+      };
+    });
+  }
+
+  private play(base64: string) {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const pcm = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
+    if (pcm.length === 0) return;
+    const buffer = this.audio.createBuffer(1, pcm.length, RATE);
+    buffer.getChannelData(0).set(Float32Array.from(pcm, (s) => s / 0x8000));
+    const source = this.audio.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.audio.destination);
+    source.onended = () => this.playing.delete(source);
+    this.playhead = Math.max(this.playhead, this.audio.currentTime);
+    source.start(this.playhead);
+    this.playhead += buffer.duration;
+    this.playing.add(source);
+  }
+}
