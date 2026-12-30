@@ -43,7 +43,9 @@ export default function CookMode({ passcode }: { passcode: string }) {
   };
 
   const addTurn = (turn: Turn) => {
-    state.current.turns = [...state.current.turns, turn].slice(-20);
+    // The server rejects longer texts.
+    const clipped = { ...turn, text: turn.text.slice(0, 2000) };
+    state.current.turns = [...state.current.turns, clipped].slice(-20);
     setTurns(state.current.turns);
   };
 
@@ -103,7 +105,8 @@ export default function CookMode({ passcode }: { passcode: string }) {
             const endsAt = Date.now() + event.minutes * 60_000;
             setTimers((all) => [...all, { label: event.label, endsAt }]);
           } else if (event.type === "note") {
-            state.current.notes = [...state.current.notes, event.text];
+            const note = event.text.slice(0, 500);
+            state.current.notes = [...state.current.notes, note].slice(-20);
             setNotes(state.current.notes);
           } else if (event.type === "error") setError(event.message);
         }

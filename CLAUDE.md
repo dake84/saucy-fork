@@ -1,3 +1,5 @@
+@AGENTS.md
+
 <!-- BEGIN:convex-agent-rules -->
 
 ## This is NOT the Convex you know

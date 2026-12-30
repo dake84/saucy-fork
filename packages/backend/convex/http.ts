@@ -1,5 +1,6 @@
 import { httpRouter } from "convex/server";
 import { env, httpAction } from "./_generated/server";
+import { sampleRecipe } from "./sampleRecipe";
 import { cookReply, type ChatTurn, type CookEvent } from "./cook";
 
 const cors = {
@@ -63,8 +64,11 @@ function isChatBody(
     ) &&
     (b.history[b.history.length - 1] as ChatTurn).role === "user" &&
     Number.isInteger(b.step) &&
+    (b.step as number) >= 0 &&
+    (b.step as number) < sampleRecipe.steps.length &&
     Array.isArray(b.notes) &&
-    b.notes.every((note) => typeof note === "string")
+    b.notes.length <= 20 &&
+    b.notes.every((note) => typeof note === "string" && note.length <= 500)
   );
 }
 

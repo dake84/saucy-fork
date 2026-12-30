@@ -1,3 +1,32 @@
+# Saucy Fork
+
+An AI cookbook: cook from the ingredients you have, fork your dishes into variants, and talk to the
+recipe hands-free at the stove. Recipes you publish appear on a public recipe site. Built for
+[Build Break](https://buildbreak.sh); [SPEC.md](./SPEC.md) (German) defines version 1.
+
+## Layout
+
+- `apps/kitchen` – cooking app (Vite, React, Tailwind): voice, chat, cook mode
+- `apps/site` – public recipe site (Next.js, server rendered)
+- `packages/backend` – Convex schema and functions, shared by both apps. Import as
+  `@saucy-fork/backend/api`; `convex/_generated` is generated but committed.
+
+## Commands (from the repo root)
+
+- `npm run dev` – all apps and `convex dev`
+- `npm run typecheck && npm run lint && npm run build` – must pass before a change is done
+- `npm install <pkg> -w @saucy-fork/<workspace>` – add a dependency
+
+## Rules
+
+- **This repository is public.** Never commit secrets, deployment names, passcodes or anything
+  personal (names, addresses, household, diet, chat exports). Such data lives in the database only.
+- API keys are Convex environment variables. The browser gets short-lived tokens, never keys.
+- Public functions check who is calling and bound the size of every input.
+- Public queries return only published recipes and only the fields the page needs.
+- UI text and code are English; cooks may speak and type in any language.
+- Write new code; do not copy from earlier projects (Build Break requires a new app).
+
 <!-- BEGIN:convex-agent-rules -->
 
 ## This is NOT the Convex you know
