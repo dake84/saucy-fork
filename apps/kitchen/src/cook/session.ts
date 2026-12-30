@@ -1,0 +1,146 @@
+import {
+  parseChange,
+  parseRecipe,
+  sameRecipe,
+  type Change,
+  type CookRecipe,
+} from "@saucy-fork/backend/cooking";
+import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
+import { useCallback, useRef, useState } from "react";
+
+export type Timer = {
+  id: string;
+  label: string;
+  endsAt: number;
+  announced: boolean;
+};
+
+export type Session = {
+  id: string;
+  startedAt: number;
+  phase: "ingredients" | "cooking" | "closing" | "saved";
+  step: number;
+  /** Null for the sample recipe. */
+  recipeId: string | null;
+  original: CookRecipe;
+  /** The copy that is cooked. The original stays as it is. */
+  recipe: CookRecipe;
+  /** How many changes the cook accepted. */
+  changes: number;
+  /** The steps these changes were made for. */
+  marked: number[];
+  proposal: Change | null;
+  timers: Timer[];
+  notes: string[];
+  draft: CookRecipe | null;
+  publish: boolean;
+};
+
+export const isChanged = ({ recipe, original }: Session) =>
+  !sameRecipe(recipe, original);
+
+/** Something would be lost if another recipe took its place. */
+export const isUnderway = ({ phase, step, changes, notes }: Session) =>
+  phase === "cooking" ||
+  phase === "closing" ||
+  (phase === "ingredients" && (step > 0 || changes > 0 || notes.length > 0));
+
+/** `crypto.randomUUID` is missing on plain http. */
+export const newId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+/** Running timers go on with the next recipe, they belong to the stove. */
+export const startSession = (
+  recipeId: string | null,
+  original: CookRecipe,
+  timers: Timer[] = [],
+): Session => ({
+  id: newId(),
+  startedAt: Date.now(),
+  phase: "ingredients",
+  step: 0,
+  recipeId,
+  original,
+  recipe: original,
+  changes: 0,
+  marked: [],
+  proposal: null,
+  timers,
+  notes: [],
+  draft: null,
+  publish: false,
+});
+
+const KEY = "cooking";
+const MAX_AGE = 12 * 60 * 60_000;
+
+/** A phone may drop the page in the middle of cooking, so pick it up again. */
+export function loadSession(): Session {
+  const sample = startSession(null, sampleRecipe);
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? "") as Session;
+    const recipe = parseRecipe(stored.recipe);
+    const original = parseRecipe(stored.original ?? sampleRecipe);
+    const recipeId = stored.recipeId ?? null;
+    const usable =
+      recipe &&
+      original &&
+      recipe.title === original.title &&
+      recipe.steps.length === original.steps.length &&
+      recipe.steps[stored.step] &&
+      Date.now() - stored.startedAt < MAX_AGE &&
+      Array.isArray(stored.timers) &&
+      Array.isArray(stored.notes);
+    if (!usable) return sample;
+    const fresh = startSession(recipeId, original, stored.timers);
+    // Something may still be on the stove after the closing talk.
+    if (stored.phase === "saved") return fresh;
+    const proposal = parseChange(stored.proposal, recipe);
+    return {
+      ...fresh,
+      ...stored,
+      recipeId,
+      original,
+      recipe,
+      proposal: typeof proposal === "string" ? null : proposal,
+    };
+  } catch {
+    return sample;
+  }
+}
+
+export function storeSession(session: Session) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(session));
+  } catch {
+    // Private mode or a full disk: cooking works, only resuming does not.
+  }
+}
+
+type Update = Partial<Session> | ((session: Session) => Partial<Session>);
+
+export function useSession(initial: Session) {
+  const [session, setSession] = useState(initial);
+  // Voice callbacks outlive renders, so they read the latest state here.
+  const latest = useRef(session);
+
+  const update = useCallback((change: Update) => {
+    const patch =
+      typeof change === "function" ? change(latest.current) : change;
+    latest.current = { ...latest.current, ...patch };
+    setSession(latest.current);
+    storeSession(latest.current);
+  }, []);
+
+  /** Starts the same recipe anew. */
+  const reset = useCallback(
+    () =>
+      update(({ recipeId, original, timers }) =>
+        startSession(recipeId, original, timers),
+      ),
+    [update],
+  );
+  return { session, latest, update, reset };
+}

@@ -1,247 +1,551 @@
-import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
-import { useEffect, useRef, useState } from "react";
+import {
+  applyChange,
+  type CookEvent,
+  type CookRecipe,
+} from "@saucy-fork/backend/cooking";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  changedSteps,
+  groupByStep,
+  listDifferences,
+  type Versions,
+} from "./cook/changes";
+import { ClosingScreen, SavedScreen } from "./cook/ClosingScreen";
+import {
+  BottomBar,
+  Elsewhere,
+  ExchangePanel,
+  ProblemNote,
+  Timers,
+  TypeInstead,
+} from "./cook/Dock";
+import { IngredientsScreen } from "./cook/IngredientsScreen";
+import {
+  isChanged,
+  newId,
+  useSession,
+  type Session,
+  type Timer,
+} from "./cook/session";
+import { Scrollable } from "./cook/Scrollable";
+import { StepHeader, StepScreen } from "./cook/StepScreen";
+import { useConversation } from "./cook/useConversation";
+import { useTimers } from "./cook/useTimers";
+import { useWakeLock } from "./cook/useWakeLock";
 import { post } from "./voice/api";
-import { isFiller, matchCommand, normalize } from "./voice/commands";
-import { listen } from "./voice/listen";
-import { Speaker } from "./voice/speaker";
+import { matchCommand } from "./voice/commands";
 
-type Turn = { role: "user" | "assistant"; text: string };
-type Timer = { label: string; endsAt: number };
-type Event =
-  | { type: "text"; delta: string }
-  | { type: "step"; index: number }
-  | { type: "timer"; minutes: number; label: string }
-  | { type: "note"; text: string }
-  | { type: "error"; message: string }
-  | { type: "done" };
+// What the app says without asking Claude. The voice is a German one.
+const lines = {
+  changed: "Geändert.",
+  unchanged: "Bleibt, wie es ist.",
+  closing: "Fertig, guten Appetit. Was machst du beim nächsten Mal anders?",
+  timer: (label: string) => `Der Timer ${label} ist fertig.`,
+};
 
-export default function CookMode({ passcode }: { passcode: string }) {
-  const [step, setStep] = useState(0);
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [notes, setNotes] = useState<string[]>([]);
-  const [timers, setTimers] = useState<Timer[]>([]);
-  const [listening, setListening] = useState(false);
-  const [heard, setHeard] = useState("");
-  const [typed, setTyped] = useState("");
-  const [error, setError] = useState("");
-  const [latency, setLatency] = useState<number>();
-  const [now, setNow] = useState(() => Date.now());
+const MAX_TIMERS = 20;
+const MAX_NOTES = 20;
 
-  // Voice callbacks outlive renders, so they read the latest values from refs.
-  const state = useRef({ step: 0, turns: [] as Turn[], notes: [] as string[] });
-  const speaker = useRef<Speaker>(null);
-  const request = useRef<AbortController>(null);
-  const stopListening = useRef<() => void>(null);
+const withTimer = (timers: Timer[], label: string, minutes: number) =>
+  [
+    ...timers,
+    {
+      id: newId(),
+      label,
+      endsAt: Date.now() + minutes * 60_000,
+      announced: false,
+    },
+  ]
+    .sort((a, b) => a.endsAt - b.endsAt)
+    .slice(0, MAX_TIMERS);
 
-  const getSpeaker = () =>
-    (speaker.current ??= new Speaker(passcode, setError));
+// The voice reads "EL" letter by letter.
+const units: Record<string, string> = {
+  EL: "Esslöffel",
+  TL: "Teelöffel",
+  g: "Gramm",
+};
 
-  const showStep = (index: number) => {
-    const last = sampleRecipe.steps.length - 1;
-    state.current.step = Math.max(0, Math.min(last, index));
-    setStep(state.current.step);
-  };
+const amountsAloud = ({ ingredients, steps }: CookRecipe, step: number) =>
+  ingredients
+    .filter(({ name }) => steps[step].uses.includes(name))
+    .map(({ name, amount }) => `${amount} ${name}`)
+    .join(", ")
+    .replace(/(?<![\p{L}\d])(EL|TL|g)(?!\p{L})/gu, (unit) => units[unit]);
 
-  const addTurn = (turn: Turn) => {
-    // The server rejects longer texts.
-    const clipped = { ...turn, text: turn.text.slice(0, 2000) };
-    state.current.turns = [...state.current.turns, clipped].slice(-20);
-    setTurns(state.current.turns);
-  };
+const isRinging = (timer: Timer) => timer.endsAt <= Date.now();
 
-  const interrupt = () => {
-    request.current?.abort();
-    speaker.current?.interrupt();
-  };
+export default function CookMode({
+  passcode,
+  initial,
+  onNewPasscode,
+}: {
+  passcode: string;
+  initial: Session;
+  onNewPasscode: () => void;
+}) {
+  const { session, latest, update, reset } = useSession(initial);
+  const { phase, step, original, recipe, proposal } = session;
+  const { timers, notes, draft, publish } = session;
+  const changed = isChanged(session);
+  const [typing, setTyping] = useState(false);
+  const [backwards, setBackwards] = useState(false);
+  const [pressing, setPressing] = useState(false);
+  const [askedLeftovers, setAskedLeftovers] = useState(false);
+  const [proposedAt, setProposedAt] = useState(0);
+  const [saving, setSaving] = useState<"no" | "yes" | "failed">("no");
 
-  const ask = async (text: string) => {
-    const startedAt = performance.now();
-    const controller = new AbortController();
-    request.current = controller;
-    addTurn({ role: "user", text });
+  const conversation = useConversation(passcode, {
+    state: () => {
+      const now = latest.current;
+      return {
+        phase: now.phase === "closing" ? "closing" : "cooking",
+        step: now.step,
+        notes: now.notes,
+        recipe: now.recipe,
+        changed: isChanged(now),
+        proposal: now.proposal,
+        timers: now.timers.map(({ label, endsAt }) => ({
+          label,
+          secondsLeft: Math.round((endsAt - Date.now()) / 1000),
+        })),
+      };
+    },
+    sessionId: () => latest.current.id,
+    topic: () => {
+      const { title, ingredients, steps } = latest.current.recipe;
+      return {
+        prompt: `Jemand kocht am Herd „${title}“ und spricht mit der Koch-App: über Schritte, Mengen, Zutaten, Timer und Änderungen am Rezept.`,
+        keyterms: [
+          ...ingredients.map(({ name }) => name),
+          ...steps.flatMap(({ timer }) => (timer ? [timer.label] : [])),
+          ...["weiter", "zurück", "nochmal", "Timer"],
+        ],
+      };
+    },
+    onEvent: handleEvent,
+    onCommand: handleCommand,
+  });
+  const { tell, say, chime, interrupt } = conversation;
+  const listening = conversation.microphone === "listening";
 
-    let answer = "";
-    let pending = "";
-    let first = true;
-    const speak = (sentence: string) => {
-      if (first) setLatency(Math.round(performance.now() - startedAt));
-      first = false;
-      void getSpeaker().say(sentence);
-    };
+  function showStep(index: number) {
+    const last = latest.current.recipe.steps.length - 1;
+    const target = Math.max(0, Math.min(last, index));
+    setBackwards(target < latest.current.step);
+    update({ step: target, phase: "cooking" });
+  }
 
+  function readStep() {
+    interrupt();
+    say(latest.current.recipe.steps[latest.current.step].text);
+  }
+
+  /** Asked for again, the step comes with its amounts. */
+  function repeatStep() {
+    const { recipe, step } = latest.current;
+    readStep();
+    const amounts = amountsAloud(recipe, step);
+    if (amounts) say(`${amounts}.`);
+  }
+
+  function startClosing(aloud: boolean) {
+    update({ phase: "closing", proposal: null });
+    setTyping(false);
+    tell(lines.closing, "", aloud);
+  }
+
+  function go(direction: 1 | -1, aloud: boolean) {
+    const now = latest.current;
+    interrupt();
+    conversation.close();
+    if (direction === 1 && now.step === now.recipe.steps.length - 1) {
+      startClosing(aloud);
+      return;
+    }
+    // From the closing talk, back means the last step again.
+    showStep(now.phase === "closing" ? now.step : now.step + direction);
+    if (aloud) readStep();
+  }
+
+  function addNote(text: string) {
+    const all = [...latest.current.notes, text.slice(0, 500)];
+    update({ notes: all.slice(-MAX_NOTES) });
+  }
+
+  function settleProposal(accept: boolean) {
+    const now = latest.current;
+    if (!now.proposal) return;
+    if (!accept) {
+      update({ proposal: null });
+      return;
+    }
+    // A timer that already runs for a changed step follows the change.
+    const running = now.timers.map((timer) => {
+      for (const { index, timer: next } of now.proposal!.steps) {
+        const old = now.recipe.steps[index].timer;
+        if (!next || old?.label !== timer.label || isRinging(timer)) continue;
+        const more = (next.minutes - old.minutes) * 60_000;
+        return { ...timer, label: next.label, endsAt: timer.endsAt + more };
+      }
+      return timer;
+    });
+    const next = applyChange(now.recipe, now.proposal);
+    update({
+      recipe: next,
+      marked: [...now.marked, ...changedSteps(now.recipe, next, now.step)],
+      proposal: null,
+      changes: now.changes + 1,
+      timers: running.sort((a, b) => a.endsAt - b.endsAt),
+    });
+    setPressing(true);
+  }
+
+  function answerProposal(accept: boolean, said: string, aloud: boolean) {
+    settleProposal(accept);
+    tell(accept ? lines.changed : lines.unchanged, said, aloud);
+  }
+
+  async function save() {
+    if (saving === "yes") return;
+    setSaving("yes");
+    const now = latest.current;
     try {
-      const response = await post(
-        "/chat",
+      await post(
+        "/finish",
         passcode,
         {
-          history: state.current.turns,
-          step: state.current.step,
-          notes: state.current.notes,
+          sessionId: now.id,
+          recipeId: now.recipeId,
+          recipe: now.recipe,
+          notes: now.notes,
+          publish: now.publish && isChanged(now),
+          draft: now.draft,
         },
-        controller.signal,
+        AbortSignal.timeout(20_000),
       );
-      const reader = response
-        .body!.pipeThrough(new TextDecoderStream())
-        .getReader();
-      let buffered = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        const lines = (buffered + value).split("\n");
-        buffered = lines.pop() ?? "";
-        for (const line of lines) {
-          const event = JSON.parse(line) as Event;
-          if (event.type === "text") {
-            answer += event.delta;
-            pending += event.delta;
-            // Speak each sentence as soon as it is complete.
-            const end = /^(.*[.!?:])\s+/s.exec(pending);
-            if (end) {
-              speak(end[1]);
-              pending = pending.slice(end[0].length);
-            }
-          } else if (event.type === "step") showStep(event.index);
-          else if (event.type === "timer") {
-            const endsAt = Date.now() + event.minutes * 60_000;
-            setTimers((all) => [...all, { label: event.label, endsAt }]);
-          } else if (event.type === "note") {
-            const note = event.text.slice(0, 500);
-            state.current.notes = [...state.current.notes, note].slice(-20);
-            setNotes(state.current.notes);
-          } else if (event.type === "error") setError(event.message);
-        }
-      }
-      if (pending.trim()) speak(pending.trim());
-    } catch (cause) {
-      if (!controller.signal.aborted) setError(String(cause));
+      setSaving("no");
+      conversation.stop();
+      conversation.close();
+      update({ phase: "saved" });
+    } catch {
+      setSaving("failed");
     }
-    if (answer) addTurn({ role: "assistant", text: answer });
-  };
+  }
 
-  const handle = (text: string) => {
-    setError("");
-    const command = matchCommand(text);
-    if (!command && getSpeaker().speaking && isFiller(text)) return;
-    interrupt();
-    if (!command) return void ask(text);
-    if (command === "stop") return;
-    if (command === "next") showStep(state.current.step + 1);
-    if (command === "back") showStep(state.current.step - 1);
-    void getSpeaker().say(sampleRecipe.steps[state.current.step]);
-  };
-
-  const stop = () => {
-    stopListening.current?.();
-    stopListening.current = null;
-    setListening(false);
-    setHeard("");
-  };
-
-  const start = async () => {
-    setError("");
-    getSpeaker().unlock();
-    setListening(true);
-    try {
-      stopListening.current = await listen(passcode, {
-        partial: (text) => {
-          setHeard(text);
-          const words = normalize(text).split(" ").length;
-          if (words >= 2 && !isFiller(text)) interrupt();
-        },
-        final: (text) => {
-          setHeard("");
-          handle(text);
-        },
-        closed: () => {
-          stop();
-          setError("Listening stopped.");
-        },
-      });
-    } catch (cause) {
-      setListening(false);
-      setError(String(cause));
+  function handleEvent(event: CookEvent) {
+    const now = latest.current;
+    if (event.type === "step") showStep(event.index);
+    else if (event.type === "timer") {
+      update({ timers: withTimer(now.timers, event.label, event.minutes) });
+    } else if (event.type === "stopTimer") {
+      update({ timers: now.timers.filter((t) => t.label !== event.label) });
+    } else if (event.type === "note") addNote(event.text);
+    else if (event.type === "proposal") {
+      update({ proposal: event.change });
+      setProposedAt(Date.now());
+    } else if (event.type === "answer") settleProposal(event.accept);
+    else if (event.type === "draft") update({ draft: event.recipe });
+    else if (event.type === "publish") update({ publish: event.publish });
+    else if (event.type === "finish") {
+      if (now.phase === "closing") void save();
+      else update({ phase: "closing", proposal: null });
     }
+  }
+
+  function handleCommand(text: string): boolean {
+    const now = latest.current;
+    const command = matchCommand(text, {
+      proposal: now.proposal !== null,
+      ringing: now.timers.some(isRinging),
+    });
+    if (!command) return false;
+    if (command === "yes" || command === "no") {
+      answerProposal(command === "yes", text, true);
+      return true;
+    }
+    if (command === "dismiss") {
+      interrupt();
+      update({ timers: now.timers.filter((timer) => !isRinging(timer)) });
+      return true;
+    }
+    // In the closing talk "weiter" and "fertig" are answers, not steps.
+    if (now.phase !== "cooking" && command === "next") return false;
+    if (command === "stop") {
+      interrupt();
+      conversation.close();
+    } else if (command === "repeat") {
+      if (now.phase === "cooking") repeatStep();
+      else return false;
+    } else go(command === "next" ? 1 : -1, true);
+    return true;
+  }
+
+  const announce = useCallback(
+    (label: string) => say(lines.timer(label)),
+    [say],
+  );
+  const now = useTimers(
+    timers,
+    latest,
+    update,
+    useMemo(() => ({ chime, announce }), [chime, announce]),
+  );
+  const startTimer = ({
+    label,
+    minutes,
+  }: {
+    label: string;
+    minutes: number;
+  }) => {
+    update({ timers: withTimer(latest.current.timers, label, minutes) });
   };
 
-  // Keep the screen on while cooking.
-  useEffect(() => {
-    if (!listening || !("wakeLock" in navigator)) return;
-    const lock = navigator.wakeLock.request("screen").catch(() => null);
-    return () => void lock.then((held) => held?.release());
-  }, [listening]);
+  // A phone that sleeps does not ring.
+  useWakeLock(phase === "cooking" || phase === "closing" || timers.length > 0);
 
   useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => {
-      clearInterval(tick);
-      stopListening.current?.();
-      request.current?.abort();
-      speaker.current?.close();
-      speaker.current = null;
+    if (!pressing) return;
+    const timeout = setTimeout(() => setPressing(false), 500);
+    return () => clearTimeout(timeout);
+  }, [pressing]);
+
+  const proposed = useMemo<CookRecipe | null>(
+    () => (proposal ? applyChange(recipe, proposal) : null),
+    [proposal, recipe],
+  );
+  const versions: Versions = { original, current: recipe, proposed };
+  const asking = phase === "cooking" && proposal !== null;
+  const open = conversation.open || asking;
+  const begun = step > 0 || session.changes > 0;
+
+  // The text of this step is on screen, its amounts may be further down.
+  const elsewhere = proposed
+    ? listDifferences(recipe, proposed, step).filter(
+        (difference) =>
+          difference.kind === "amount" || difference.step !== step,
+      )
+    : [];
+
+  // An accepted change may have been taken back since.
+  const stillChanged = changedSteps(original, recipe);
+  const marked = [
+    ...session.marked.filter((index) => stillChanged.includes(index)),
+    ...(proposed ? changedSteps(recipe, proposed, step) : []),
+  ];
+
+  /** What the buttons left and right of the microphone do. */
+  const sides = () => {
+    if (asking) {
+      const answer = (accept: boolean) => {
+        // A tap meant for Next must not accept a change that just came up.
+        if (Date.now() - proposedAt < 800) return;
+        answerProposal(accept, accept ? "Ja" : "Nein", listening);
+      };
+      return {
+        left: { label: "No", run: () => answer(false) },
+        right: { label: "Yes", run: () => answer(true) },
+      };
+    }
+    if (phase === "closing") {
+      return {
+        left: { label: "Back", run: () => go(-1, false) },
+        right:
+          saving === "yes"
+            ? { label: "Saving" }
+            : { label: "Save", run: () => void save() },
+      };
+    }
+    const last = step === recipe.steps.length - 1;
+    return {
+      left: { label: "Back", run: step ? () => go(-1, listening) : undefined },
+      right: {
+        label: last ? "Finish" : "Next",
+        run: () => go(1, listening),
+      },
     };
-  }, []);
+  };
+
+  const begin = () => {
+    update({ phase: "cooking" });
+    conversation.start();
+    readStep();
+  };
 
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-4 p-6">
-      <h1 className="text-xl font-bold">{sampleRecipe.title}</h1>
-      <p className="text-sm opacity-70">
-        Step {step + 1} of {sampleRecipe.steps.length}
-      </p>
-      <p className="text-3xl leading-snug">{sampleRecipe.steps[step]}</p>
-
-      {timers.map((timer) => {
-        const left = Math.max(0, Math.round((timer.endsAt - now) / 1000));
-        return (
-          <p key={timer.endsAt} className="text-2xl font-bold">
-            {timer.label}:{" "}
-            {left
-              ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`
-              : "done!"}
-          </p>
-        );
-      })}
-
-      <button
-        className="rounded-full border-2 p-5 text-xl font-bold"
-        onClick={() => (listening ? stop() : void start())}
-      >
-        {listening ? "Stop listening" : "Start hands-free"}
-      </button>
-      <p aria-live="polite" className="min-h-6 italic">
-        {heard}
-      </p>
-
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          getSpeaker().unlock();
-          if (typed.trim()) handle(typed.trim());
-          setTyped("");
-        }}
-      >
-        <input
-          className="min-w-0 flex-1 rounded border p-2"
-          aria-label="Type instead"
-          placeholder="Type instead…"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
+    <div className="grid h-dvh overflow-hidden grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] short:grid-cols-[minmax(0,1fr)_21rem] short:grid-rows-[auto_minmax(0,1fr)]">
+      {phase === "cooking" ? (
+        <StepHeader
+          title={recipe.title}
+          step={step}
+          steps={recipe.steps.length}
+          marked={marked}
+          changes={session.changes}
+          typing={typing}
+          onClose={() => {
+            conversation.stop();
+            interrupt();
+            conversation.close();
+            update({ phase: "ingredients" });
+          }}
+          onType={() => setTyping(!typing)}
         />
-        <button className="rounded border px-4">Send</button>
-      </form>
-
-      {error && <p role="alert">{error}</p>}
-      {latency !== undefined && (
-        <p className="text-sm opacity-70">
-          First sentence after {latency} ms (before speech synthesis)
-        </p>
+      ) : (
+        <div className="short:col-span-2" />
       )}
-      {notes.length > 0 && <p>Notes: {notes.join(" · ")}</p>}
-      {turns.map((turn, index) => (
-        <p key={index} className={turn.role === "user" ? "font-bold" : ""}>
-          {turn.text}
-        </p>
-      ))}
-    </main>
+
+      <div className="relative min-h-0">
+        <Scrollable
+          key={`${phase} ${step}`}
+          as="main"
+          className="h-full overflow-x-hidden overflow-y-auto"
+          room="h-[calc(100%-1rem)]! short:h-full!"
+          button="-bottom-4 left-1/2 h-8 w-16 -translate-x-1/2 short:right-0 short:bottom-2 short:left-auto short:h-14 short:w-8 short:translate-x-1/2"
+        >
+          <div className="relative flex min-h-full flex-col">
+            {phase === "cooking" && (
+              <div className="absolute inset-x-0 top-0 h-28 bg-chilli" />
+            )}
+            {phase === "ingredients" && (
+              <IngredientsScreen
+                versions={{ ...versions, proposed: null }}
+                changes={session.changes}
+              />
+            )}
+            {phase === "cooking" && (
+              <StepScreen
+                versions={versions}
+                step={step}
+                compact={open}
+                pressing={pressing}
+                backwards={backwards}
+                lastAnswer={conversation.exchange?.answer ?? ""}
+                timerRunning={timers.some(
+                  ({ label }) =>
+                    label === (proposed ?? recipe).steps[step].timer?.label,
+                )}
+                crowded={timers.length > 0}
+                onRead={repeatStep}
+                onStartTimer={() => startTimer(recipe.steps[step].timer!)}
+                onLastAnswer={conversation.reopen}
+              />
+            )}
+            {phase === "closing" && (
+              <ClosingScreen
+                original={original}
+                recipe={recipe}
+                changed={changed}
+                notes={notes}
+                draft={draft}
+                publish={publish}
+                canSaveIdea={askedLeftovers && !conversation.thinking}
+                onAddNote={addNote}
+                onRemoveNote={(index) =>
+                  update({ notes: notes.filter((_, at) => at !== index) })
+                }
+                onLeftovers={(text) => {
+                  setAskedLeftovers(true);
+                  void conversation.ask(`[Left over] ${text}`, text);
+                }}
+                onSaveIdea={() =>
+                  void conversation.ask(
+                    "[Save this leftover idea as a draft recipe]",
+                    "Save it as a draft",
+                  )
+                }
+                onRemoveDraft={() => update({ draft: null })}
+                onPublish={(value) => update({ publish: value })}
+              />
+            )}
+            {phase === "saved" && (
+              <SavedScreen
+                changed={changed}
+                publish={publish}
+                notes={notes}
+                draft={draft}
+              />
+            )}
+          </div>
+        </Scrollable>
+      </div>
+
+      <footer className="relative flex min-h-0 flex-col border-t-3 border-ink bg-ground pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:border-t-0 short:border-l-3 short:pt-2">
+        <Scrollable
+          className="short:min-h-0 short:overflow-y-auto"
+          room="short:mb-4"
+          button="bottom-1 left-1/2 h-6 w-16 -translate-x-1/2"
+        >
+          <div className="mx-auto grid max-w-5xl px-4 grid-cols-1 gap-3 short:gap-2">
+            <Timers
+              timers={timers}
+              now={now}
+              compact={open}
+              onStop={(id) =>
+                update({ timers: timers.filter((timer) => timer.id !== id) })
+              }
+            />
+            {(phase === "cooking" || phase === "closing") && (
+              <>
+                <ProblemNote
+                  conversation={conversation}
+                  onNewPasscode={onNewPasscode}
+                />
+                {saving === "failed" && (
+                  <p role="alert" className="text-xl font-bold text-chilli">
+                    Not saved, there is no connection. Tap Save to try again.
+                  </p>
+                )}
+                <div className="-mb-3">
+                  <ExchangePanel conversation={conversation} open={open}>
+                    {asking && (
+                      <Elsewhere
+                        differences={groupByStep(elsewhere, step)}
+                        step={step}
+                        onShowStep={showStep}
+                      />
+                    )}
+                  </ExchangePanel>
+                </div>
+                {typing && <TypeInstead onSend={conversation.handle} />}
+                <BottomBar conversation={conversation} {...sides()} />
+              </>
+            )}
+            {phase === "ingredients" && (
+              <div className="pr-1 pb-1">
+                <button
+                  className="printed-button min-h-18 w-full bg-ink text-3xl text-white"
+                  onClick={begin}
+                >
+                  {begun ? `Continue at step ${step + 1}` : "Start cooking"}
+                </button>
+                <p className="mt-3 text-center text-lg leading-snug text-soft">
+                  {begun ? (
+                    <button
+                      className="min-h-11 px-3 font-bold text-ink underline decoration-2 underline-offset-3"
+                      onClick={reset}
+                    >
+                      Start over
+                    </button>
+                  ) : (
+                    "Turns on sound and microphone. Say “weiter”, “zurück” or just ask. What is said is kept as text for 30 days."
+                  )}
+                </p>
+              </div>
+            )}
+            {phase === "saved" && (
+              <button
+                className="printed-button mr-1 mb-1 min-h-18 bg-white text-2xl"
+                onClick={() => {
+                  setAskedLeftovers(false);
+                  reset();
+                }}
+              >
+                Back to the recipe
+              </button>
+            )}
+          </div>
+        </Scrollable>
+      </footer>
+    </div>
   );
 }

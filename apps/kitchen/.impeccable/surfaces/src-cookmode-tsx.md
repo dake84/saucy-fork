@@ -74,7 +74,7 @@ without touching the phone after the start. Heard first, glanced at second.
   sticker on the words it changes. Refuses the category default of a photo card with a chat log beside it.
 - **OWN-WORLD:** Chilli red header field, white step box with a black outline and a solid printed edge,
   black number tab, ruled amount cells, egg-yolk yellow for whatever is live (timers, microphone,
-  stickers) and for nothing else. One heavy condensed sans.
+  stickers, how far the cook is) and for nothing else. One heavy condensed sans.
 - **STORY:** The cook reads the step and its amounts from 1 m away, hears the sous-chef, sees a proposed
   change where it applies, and says yes or no. At the end the version is theirs, private unless published.
 - **FIRST VIEWPORT:** Red header with title, step count and progress; the step box overlaps its lower edge

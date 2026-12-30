@@ -1,22 +1,332 @@
 @import "tailwindcss";
 
-@theme {
-  --color-light: #ffffff;
-  --color-dark: #171717;
+@font-face {
+  font-family: "Encode Sans Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/encode-sans-condensed-500-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Encode Sans Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/encode-sans-condensed-500-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Encode Sans Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/encode-sans-condensed-700-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Encode Sans Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/encode-sans-condensed-700-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Encode Sans Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("./fonts/encode-sans-condensed-800-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Encode Sans Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("./fonts/encode-sans-condensed-800-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
 }
 
-@media (prefers-color-scheme: dark) {
+@theme {
+  --font-sans: "Encode Sans Condensed", "Arial Narrow", sans-serif;
+  --color-chilli: #c81d1f;
+  --color-yolk: #ffc629;
+  --color-ink: #14110f;
+  --color-soft: #57504b;
+  --color-ground: #f4f3f0;
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* A phone lying on its side: the dock moves next to the recipe. */
+@custom-variant short (@media (max-height: 500px) and (min-width: 600px));
+
+/* A small phone: conversation and timers leave little room for the step. */
+@custom-variant low (@media (max-height: 740px) and (max-width: 639px));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    accent-color: var(--color-chilli);
+  }
+
   body {
-    color: var(--color-light);
-    background: var(--color-dark);
-    font-family: Arial, Helvetica, sans-serif;
+    color: var(--color-ink);
+    background: var(--color-ground);
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    color: var(--color-ink);
+    background: var(--color-yolk);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  .on-chilli :focus-visible {
+    outline-color: #fff;
+  }
+
+  button {
+    cursor: pointer;
   }
 }
 
-@media (prefers-color-scheme: light) {
-  body {
-    color: var(--color-dark);
-    background: var(--color-light);
-    font-family: Arial, Helvetica, sans-serif;
+/* A printed box: black outline with a solid edge, like a misregistered plate. */
+@utility printed {
+  border: 3px solid var(--color-ink);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--color-ink);
+}
+
+/* The same box as a button: pressing it closes the edge. */
+@utility printed-button {
+  border: 3px solid var(--edge, var(--color-ink));
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--edge, var(--color-ink));
+  font-weight: 700;
+  transition:
+    translate 120ms var(--ease-settle),
+    box-shadow 120ms var(--ease-settle);
+
+  &:active:not(:disabled) {
+    translate: 3px 3px;
+    box-shadow: 1px 1px 0 var(--edge, var(--color-ink));
+  }
+
+  &:disabled {
+    color: var(--color-soft);
+    border-color: var(--color-soft);
+    box-shadow: none;
+    cursor: default;
+  }
+}
+
+@utility field {
+  min-width: 0;
+  min-height: 56px;
+  flex: 1;
+  padding-inline: 14px;
+  font-size: 1.25rem;
+  background: #fff;
+  border: 3px solid var(--color-ink);
+  border-radius: 12px;
+
+  &::placeholder {
+    color: var(--color-soft);
+  }
+}
+
+/* Black tab with the slanted end that heads a ruled table. */
+@layer components {
+  .tab {
+    display: inline-block;
+    padding: 0.2em 1.4em 0.2em 0.7em;
+    color: #fff;
+    background: var(--color-ink);
+    border-radius: 8px 0 0 0;
+    clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 100%, 0 100%);
+  }
+}
+
+.sticker {
+  display: inline-block;
+  padding: 0.02em 0.3em 0.06em;
+  background: var(--color-yolk);
+  border-radius: 5px;
+  rotate: -1.6deg;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sticker:nth-of-type(even) {
+  rotate: 1.2deg;
+}
+
+/* Too long for one line: runs with the text instead of tilting. */
+.sticker-long {
+  display: inline;
+  rotate: none;
+  white-space: normal;
+  /* Lower than the line, so it does not cover the letters above. */
+  background: linear-gradient(var(--color-yolk), var(--color-yolk)) center /
+    100% 80% no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.sticker-proposed {
+  outline: 2px dashed var(--color-ink);
+  outline-offset: -4px;
+  animation: sticker-held 260ms var(--ease-settle);
+}
+
+.sticker-applied {
+  animation: sticker-press 380ms var(--ease-settle);
+}
+
+@keyframes sticker-held {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+
+/* Lifted, pushed flat, at rest. */
+@keyframes sticker-press {
+  from {
+    scale: 1.16;
+    box-shadow: 0 10px 14px rgb(20 17 15 / 0.35);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  45% {
+    scale: 0.96;
+    box-shadow: 0 0 0 rgb(20 17 15 / 0);
+  }
+}
+
+.struck {
+  color: var(--color-soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 0.09em;
+}
+
+.timer-slab {
+  background-color: var(--color-yolk);
+  background-image: radial-gradient(
+    circle,
+    rgb(200 110 0 / 0.28) 1px,
+    transparent 1.4px
+  );
+  background-size: 6px 6px;
+}
+
+.timer-ringing {
+  color: var(--color-yolk);
+  background: var(--color-ink);
+  animation: ring 1.2s steps(1) infinite;
+}
+
+@keyframes ring {
+  50% {
+    color: var(--color-ink);
+    background: var(--color-yolk);
+  }
+}
+
+/* Opens to the height of its content. */
+.rise {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 200ms var(--ease-settle),
+    visibility 200ms;
+}
+
+.rise > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rise-open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-duration: 360ms;
+}
+
+.step-in {
+  animation: step-in 240ms var(--ease-settle);
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    translate: var(--from, 24px) 0;
+  }
+}
+
+.waiting > * {
+  animation: waiting 1.2s ease-in-out infinite;
+}
+
+.waiting > :nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.waiting > :nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes waiting {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    transition: none;
+  }
+
+  .sticker-proposed,
+  .sticker-applied,
+  .step-in,
+  .waiting > * {
+    animation: none;
+  }
+
+  /* Still changes, but slowly. */
+  .timer-ringing {
+    animation-duration: 4s;
+  }
+
+  .printed-button {
+    transition: none;
   }
 }

@@ -12,31 +12,68 @@ export class Speaker {
   private generation = 0;
 
   private passcode: string;
-  private onError: (message: string) => void;
+  private onError: (cause: unknown) => void;
+  private onSpeaking: (milliseconds: number) => void;
 
-  constructor(passcode: string, onError: (message: string) => void) {
+  /** The sentences sent since the last silence. */
+  spoken = "";
+
+  constructor(
+    passcode: string,
+    onError: (cause: unknown) => void,
+    /** Told how much speech is left whenever that changes. */
+    onSpeaking: (milliseconds: number) => void,
+  ) {
     this.passcode = passcode;
     this.onError = onError;
+    this.onSpeaking = onSpeaking;
   }
 
   get speaking() {
-    return this.playing.size > 0;
+    return this.playhead > this.audio.currentTime;
   }
 
-  /** Call from a click so the browser allows sound. */
+  /** Call from a click, or the browser allows no sound. */
   unlock() {
     void this.audio.resume();
   }
 
+  /** A timer is done: two short rising tones, next to any speech. */
+  chime() {
+    this.tones(880, 1175);
+  }
+
+  /** Something failed: two low falling tones. */
+  alert() {
+    this.tones(392, 262);
+  }
+
+  private tones(...frequencies: number[]) {
+    frequencies.forEach((frequency, index) => {
+      const start = this.audio.currentTime + index * 0.2;
+      const tone = this.audio.createOscillator();
+      const volume = this.audio.createGain();
+      tone.frequency.value = frequency;
+      volume.gain.setValueAtTime(0.0001, start);
+      volume.gain.exponentialRampToValueAtTime(0.5, start + 0.02);
+      volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+      tone.connect(volume).connect(this.audio.destination);
+      tone.start(start);
+      tone.stop(start + 0.5);
+    });
+  }
+
   async say(sentence: string) {
     const generation = this.generation;
+    if (!this.speaking) this.spoken = "";
+    this.spoken += ` ${sentence}`;
     try {
       const socket = await this.connect();
       if (generation !== this.generation) return; // interrupted meanwhile
       socket.send(JSON.stringify({ type: "Generate", text: sentence + " " }));
       socket.send(JSON.stringify({ type: "Flush" }));
     } catch (error) {
-      this.onError(String(error));
+      if (generation === this.generation) this.onError(error);
     }
   }
 
@@ -44,6 +81,7 @@ export class Speaker {
     this.generation++;
     this.playing.forEach((source) => source.stop());
     this.playing.clear();
+    this.onSpeaking(0);
     this.playhead = 0;
     void this.socket?.then((socket) => {
       if (socket.readyState !== WebSocket.OPEN) return;
@@ -69,7 +107,7 @@ export class Speaker {
 
   private async open(): Promise<WebSocket> {
     const query = new URLSearchParams({
-      voice_id: "aai-magdalena",
+      voice_id: "aai-ilja",
       model_id: "assemblyai-tts-1-1",
       language: "german",
       sample_rate: String(RATE),
@@ -90,7 +128,7 @@ export class Speaker {
           this.play(message.audio);
         }
         if (message.type === "Error") {
-          this.onError(message.error ?? "Speech output failed");
+          this.onError(new Error(message.error ?? "Speech output failed"));
         }
       };
       socket.onclose = () => {
@@ -115,5 +153,6 @@ export class Speaker {
     source.start(this.playhead);
     this.playhead += buffer.duration;
     this.playing.add(source);
+    this.onSpeaking((this.playhead - this.audio.currentTime) * 1000);
   }
 }

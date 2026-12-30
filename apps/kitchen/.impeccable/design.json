@@ -1,0 +1,366 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T20:21:47.243Z",
+  "title": "Design System: Saucy Fork Kitchen",
+  "extensions": {
+    "colorMeta": {
+      "chilli": {
+        "role": "primary",
+        "displayName": "Chilli",
+        "canonical": "#c81d1f",
+        "tonalRamp": [
+          "oklch(15% 0.091 27.3)",
+          "oklch(26% 0.142 27.3)",
+          "oklch(38% 0.183 27.3)",
+          "oklch(49% 0.203 27.3)",
+          "oklch(61% 0.183 27.3)",
+          "oklch(72% 0.132 27.3)",
+          "oklch(84% 0.081 27.3)",
+          "oklch(95% 0.030 27.3)"
+        ]
+      },
+      "yolk": {
+        "role": "secondary",
+        "displayName": "Egg Yolk",
+        "canonical": "#ffc629",
+        "tonalRamp": [
+          "oklch(15% 0.075 86.2)",
+          "oklch(26% 0.116 86.2)",
+          "oklch(38% 0.149 86.2)",
+          "oklch(49% 0.166 86.2)",
+          "oklch(61% 0.149 86.2)",
+          "oklch(72% 0.108 86.2)",
+          "oklch(84% 0.066 86.2)",
+          "oklch(95% 0.025 86.2)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#14110f",
+        "tonalRamp": [
+          "oklch(15% 0.003 55.9)",
+          "oklch(26% 0.004 55.9)",
+          "oklch(38% 0.005 55.9)",
+          "oklch(49% 0.006 55.9)",
+          "oklch(61% 0.005 55.9)",
+          "oklch(72% 0.004 55.9)",
+          "oklch(84% 0.002 55.9)",
+          "oklch(95% 0.001 55.9)"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#57504b",
+        "tonalRamp": [
+          "oklch(15% 0.005 58)",
+          "oklch(26% 0.008 58)",
+          "oklch(38% 0.011 58)",
+          "oklch(49% 0.012 58)",
+          "oklch(61% 0.011 58)",
+          "oklch(72% 0.008 58)",
+          "oklch(84% 0.005 58)",
+          "oklch(95% 0.002 58)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f4f3f0",
+        "tonalRamp": [
+          "oklch(15% 0.002 91.4)",
+          "oklch(26% 0.003 91.4)",
+          "oklch(38% 0.004 91.4)",
+          "oklch(49% 0.004 91.4)",
+          "oklch(61% 0.004 91.4)",
+          "oklch(72% 0.003 91.4)",
+          "oklch(84% 0.002 91.4)",
+          "oklch(95% 0.001 91.4)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(26% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(49% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The short line that is the whole message."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Recipe title on a chilli field."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Topic tabs, large buttons, questions."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and fields."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Ingredient names, small buttons, table tab, lead-ins."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "The hint under the start button."
+      },
+      "amount": {
+        "displayName": "Amount",
+        "purpose": "Quantities under their ingredient name."
+      },
+      "step": {
+        "displayName": "Step",
+        "purpose": "Cook mode only. Step text, read from 1 m."
+      },
+      "timer": {
+        "displayName": "Timer",
+        "purpose": "Cook mode only. The next timer to finish."
+      },
+      "answer": {
+        "displayName": "Answer",
+        "purpose": "Cook mode only. The sous-chef's words."
+      }
+    },
+    "shadows": [
+      {
+        "name": "printed-edge",
+        "value": "4px 4px 0 #14110f",
+        "purpose": "Step box, timers and buttons."
+      },
+      {
+        "name": "pressed-edge",
+        "value": "1px 1px 0 #14110f",
+        "purpose": "Button while pressed, moved by 3px."
+      },
+      {
+        "name": "live-edge",
+        "value": "4px 4px 0 #c81d1f",
+        "purpose": "Live microphone, set through --edge."
+      },
+      {
+        "name": "sticker-lift",
+        "value": "0 10px 14px rgb(20 17 15 / 0.35)",
+        "purpose": "First moment of the sticker press only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-settle",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The curve for state changes."
+      },
+      {
+        "name": "button-press",
+        "value": "120ms",
+        "purpose": "Button moves and its edge closes. Reduced motion: no transition."
+      },
+      {
+        "name": "sticker-held",
+        "value": "260ms",
+        "purpose": "A proposal drops in. Reduced motion: none."
+      },
+      {
+        "name": "sticker-press",
+        "value": "380ms",
+        "purpose": "Accepted sticker is lifted, pushed flat and rests. Reduced motion: none."
+      },
+      {
+        "name": "rise",
+        "value": "360ms open, 200ms close",
+        "purpose": "Cook mode only. Conversation opens and recedes. Reduced motion: none."
+      },
+      {
+        "name": "step-in",
+        "value": "240ms",
+        "purpose": "Cook mode only. Step slides in by 24px. Reduced motion: none."
+      },
+      {
+        "name": "waiting",
+        "value": "1.2s ease-in-out infinite",
+        "purpose": "Waiting dots. Reduced motion: none."
+      },
+      {
+        "name": "ring",
+        "value": "1.2s steps(1) infinite",
+        "purpose": "Cook mode only. Finished timer. Reduced motion: 4s."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "short",
+        "value": "(max-height: 500px) and (min-width: 600px)"
+      },
+      {
+        "name": "low",
+        "value": "(max-height: 740px) and (max-width: 639px)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in a row.",
+      "html": "<button class=\"ds-btn-primary\">Next</button>",
+      "css": ".ds-btn-primary { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; font-size: 1.5rem; font-weight: 700; min-height: 72px; min-width: 120px; padding: 0 16px; color: #fff; background: var(--color-ink); border: 3px solid var(--color-ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--color-ink); cursor: pointer; transition: translate 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; } .ds-btn-primary:active:not(:disabled) { translate: 3px 3px; box-shadow: 1px 1px 0 var(--color-ink); } .ds-btn-primary:disabled { color: var(--color-soft); background: #fff; border-color: var(--color-soft); box-shadow: none; cursor: default; } @media (prefers-reduced-motion: reduce) { .ds-btn-primary { transition: none; } }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The other action. Shown with its disabled state.",
+      "html": "<div class=\"ds-btn-row\"><button class=\"ds-btn-secondary\">Back</button><button class=\"ds-btn-secondary\" disabled>Back</button></div>",
+      "css": ".ds-btn-row { display: flex; gap: 12px; padding: 0 4px 4px 0; } .ds-btn-secondary { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; font-size: 1.5rem; font-weight: 700; min-height: 72px; min-width: 120px; padding: 0 16px; color: var(--color-ink); background: #fff; border: 3px solid var(--color-ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--color-ink); cursor: pointer; transition: translate 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; } .ds-btn-secondary:active:not(:disabled) { translate: 3px 3px; box-shadow: 1px 1px 0 var(--color-ink); } .ds-btn-secondary:disabled { color: var(--color-soft); background: #fff; border-color: var(--color-soft); box-shadow: none; cursor: default; } @media (prefers-reduced-motion: reduce) { .ds-btn-secondary { transition: none; } }"
+    },
+    {
+      "name": "Live Microphone",
+      "kind": "button",
+      "refersTo": "microphone-live",
+      "description": "Cook mode only. Yolk with a chilli edge while listening, thinking or speaking.",
+      "html": "<button class=\"ds-mic\" aria-label=\"Listening. Turn the microphone off\"><span class=\"ds-mic-icon\"><svg viewBox=\"0 0 24 24\" width=\"32\" height=\"32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg></span>Listening</button>",
+      "css": ".ds-mic { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; font-size: 1.5rem; font-weight: 700; min-height: 72px; min-width: 120px; padding: 0 16px; color: var(--color-ink); background: var(--color-yolk); border: 3px solid var(--color-chilli); border-radius: 12px; box-shadow: 4px 4px 0 var(--color-chilli); cursor: pointer; transition: translate 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 1.25rem; line-height: 1.25; } .ds-mic:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; } .ds-mic:active:not(:disabled) { translate: 3px 3px; box-shadow: 1px 1px 0 var(--color-chilli); } .ds-mic:disabled { color: var(--color-soft); background: #fff; border-color: var(--color-soft); box-shadow: none; cursor: default; } @media (prefers-reduced-motion: reduce) { .ds-mic { transition: none; } } .ds-mic-icon { display: flex; color: var(--color-chilli); }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Text field with outline and no solid edge.",
+      "html": "<input class=\"ds-field\" aria-label=\"Note for next time\" placeholder=\"Your note\">",
+      "css": ".ds-field { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; width: 100%; min-height: 56px; padding: 0 14px; font-size: 1.25rem; font-weight: 500; color: var(--color-ink); background: #fff; border: 3px solid var(--color-ink); border-radius: 12px; } .ds-field::placeholder { color: var(--color-soft); opacity: 1; } .ds-field:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Ruled Table",
+      "kind": "custom",
+      "refersTo": "amount-cell",
+      "description": "Amounts under a black tab with a slanted end. The corner under the tab is square.",
+      "html": "<section class=\"ds-amounts\"><h2 class=\"ds-tab\">Ingredients</h2><ul class=\"ds-cells\"><li><span class=\"ds-name\">Weizennudeln</span><span class=\"ds-amount\">200 g</span></li><li><span class=\"ds-name\">Räuchertofu</span><span class=\"ds-amount\">200 g</span></li></ul></section>",
+      "css": ".ds-amounts { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; color: var(--color-ink); } .ds-tab { display: inline-block; margin: 0; padding: 0.2em 1.4em 0.2em 0.7em; font-size: 1.25rem; font-weight: 700; line-height: 1.4; vertical-align: bottom; color: #fff; background: var(--color-ink); border-radius: 8px 0 0 0; clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 100%, 0 100%); } .ds-cells { display: grid; grid-template-columns: 1fr 1fr; margin: -1px 0 0; padding: 0; list-style: none; overflow: hidden; background: #fff; border: 3px solid var(--color-ink); border-radius: 0 12px 12px 12px; } .ds-cells li { padding: 10px 14px; margin: -2px 0 0 -2px; border-top: 2px solid var(--color-ink); border-left: 2px solid var(--color-ink); } .ds-name { display: block; font-size: 1.25rem; font-weight: 700; line-height: 1.25; } .ds-amount { display: block; font-size: 1.875rem; font-weight: 800; line-height: 1.25; }"
+    },
+    {
+      "name": "Stickers",
+      "kind": "custom",
+      "refersTo": "sticker",
+      "description": "Struck original, then a dashed proposal or a solid applied change.",
+      "html": "<p class=\"ds-marked\"><del class=\"ds-struck\">drei</del> <ins class=\"ds-sticker ds-sticker-proposed\">vier</ins> Minuten</p><p class=\"ds-marked\"><del class=\"ds-struck\">drei</del> <ins class=\"ds-sticker\">vier</ins> Minuten</p>",
+      "css": ".ds-marked { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; margin: 0 0 8px; font-size: 1.8125rem; font-weight: 700; line-height: 1.2; color: var(--color-ink); } .ds-sticker { display: inline-block; padding: 0.02em 0.3em 0.06em; color: var(--color-ink); background: var(--color-yolk); border-radius: 5px; rotate: -1.6deg; text-decoration: none; white-space: nowrap; } .ds-sticker-proposed { outline: 2px dashed var(--color-ink); outline-offset: -4px; } .ds-struck { color: var(--color-soft); text-decoration: line-through; text-decoration-thickness: 0.09em; }"
+    },
+    {
+      "name": "Step Box",
+      "kind": "card",
+      "refersTo": "step-box",
+      "description": "Cook mode only. Numbered step with the printed edge.",
+      "html": "<section class=\"ds-step\"><h2 class=\"ds-step-number\">1</h2><p class=\"ds-step-text\">Weißkohl in feine Streifen schneiden.</p></section>",
+      "css": ".ds-step { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; position: relative; margin: 16px 4px 4px 0; padding: 44px 16px 16px; color: var(--color-ink); background: #fff; border: 3px solid var(--color-ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--color-ink); } .ds-step-number { position: absolute; top: -16px; left: 16px; display: grid; place-items: center; box-sizing: border-box; min-width: 52px; height: 52px; margin: 0; padding: 0 12px; font-size: 2.25rem; font-weight: 800; line-height: 1; color: #fff; background: var(--color-ink); border-radius: 8px; } .ds-step-text { margin: 0; font-size: 2.125rem; font-weight: 700; line-height: 1.2; }"
+    },
+    {
+      "name": "Timer",
+      "kind": "custom",
+      "refersTo": "timer",
+      "description": "Cook mode only. Yolk slab with halftone dots; the next to finish is large.",
+      "html": "<div class=\"ds-timer\"><svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 9.5v4l2.5 1.5M9.5 2.5h5M12 2.5V6M18.5 6l1.5 1.5\"/></svg><span class=\"ds-timer-text\">Kohl 3:00</span><button class=\"ds-timer-stop\" aria-label=\"Stop timer Kohl\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5l14 14M19 5L5 19\"/></svg></button></div>",
+      "css": ".ds-timer { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 8px; margin: 0 4px 4px 0; padding-left: 12px; color: var(--color-ink); background-color: var(--color-yolk); background-image: radial-gradient(circle, rgb(200 110 0 / 0.28) 1px, transparent 1.4px); background-size: 6px 6px; border: 3px solid var(--color-ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--color-ink); } .ds-timer-text { flex: 1; font-size: 2.75rem; font-weight: 800; line-height: 1; } .ds-timer-stop { display: flex; align-items: center; min-height: 64px; padding: 0 12px; color: inherit; background: none; border: 0; cursor: pointer; } .ds-timer-stop:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Scroll Cue",
+      "kind": "button",
+      "description": "Sits on the edge between two regions when content continues below.",
+      "html": "<div class=\"ds-edge\"><button class=\"ds-cue\" aria-label=\"Scroll down\"><svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 9l7 7 7-7\"/></svg></button></div>",
+      "css": ".ds-edge { position: relative; height: 32px; } .ds-edge::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; background: var(--color-ink); translate: 0 -50%; } .ds-cue { position: absolute; left: 50%; top: 0; display: grid; place-items: center; width: 64px; height: 32px; padding: 0; color: #fff; background: var(--color-ink); border: 0; border-radius: 999px; translate: -50% 0; cursor: pointer; } .ds-cue:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Live Noodle Packet",
+    "overview": "The recipe looks like the cooking instructions on a noodle packet: a chilli red field, white boxes with thick black outlines, ruled amounts, one heavy condensed sans. The conversation is live on top of that print. A change lands as a yellow sticker on the words it changes, and the old words stay readable, struck through.\n\nThe screen is read from about 1 m away with busy hands. So text is large, controls are tall, and each state has a word or a shape as well as a color.\n\n**Scope.** This file is derived from cook mode and the passcode screen, the only surfaces built so far. Entries marked *Cook mode only* are not defaults for other surfaces. Everything else is shared by the whole kitchen app.",
+    "keyCharacteristics": [
+      "Chilli red header fields, with white boxes overlapping their lower edge",
+      "3px black outlines and a solid, unblurred offset edge",
+      "Egg-yolk yellow only for what is live",
+      "Dashed is proposed, solid is applied, struck is no longer true",
+      "One condensed family in three weights, with tabular figures"
+    ],
+    "rules": [
+      {
+        "name": "The Live Yellow Rule",
+        "body": "Yolk marks what is live: stickers, change counts, timers, the active microphone and how far the cook is. It is not decoration. The only other use is the text selection highlight.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Signals Rule",
+        "body": "Color never carries a state alone. Each microphone state has its own word, and an icon or moving dots; a problem has a warning icon and a sentence.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Metre Rule",
+        "body": "In cook mode the step text never goes below 1.5rem. Across the app no text is smaller than 1.125rem.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Hierarchy comes from size and weight (500, 700, 800), not from a second typeface.",
+        "section": "typography"
+      },
+      {
+        "name": "The Edge Cue Rule",
+        "body": "When content continues below, a black pill with a down arrow appears. It sits on the edge between regions, in space kept free for it, and never covers text. It scrolls 70% of the visible height.",
+        "section": "layout"
+      },
+      {
+        "name": "The Earned Edge Rule",
+        "body": "The solid edge is for the step box, timers and buttons. Tables, topic boxes, fields and the conversation have the outline only.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Sticker State Rule",
+        "body": "Dashed is proposed, solid is applied, struck is no longer true. The connecting microphone also has a dashed outline: not settled yet.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** place a change on the words or amounts it affects, and keep the old value readable and struck.",
+      "**Do** use dashed for proposed and solid for applied, in every surface that shows changes.",
+      "**Do** give each state a word, icon or shape besides its color.",
+      "**Do** put `.on-chilli` on a chilli area with controls, so the focus outline is white.",
+      "**Do** recolor outline and solid edge together through `--edge`.",
+      "**Do** keep text at 1.125rem or larger, and step text in cook mode at 1.5rem or larger.",
+      "**Do** give every new animation a reduced-motion version."
+    ],
+    "donts": [
+      "**Don't** use yolk for anything that is not live, such as section backgrounds or ordinary buttons.",
+      "**Don't** put the solid edge on tables, topic boxes, fields or the conversation.",
+      "**Don't** let the scroll cue cover text.",
+      "**Don't** add soft shadows to resting elements.",
+      "**Don't** set yolk text on chilli below 20px bold.",
+      "**Don't** carry the cook mode type sizes, dock or `low` and `short` layouts to other surfaces by default."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "18d5c54d835b3a5e3a46623ce151bbcfc58f78072b844b47eec161cdac8958f3"
+  }
+}
