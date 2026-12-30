@@ -1,7 +1,24 @@
 import { httpRouter } from "convex/server";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { env, httpAction } from "./_generated/server";
-import { sampleRecipe } from "./sampleRecipe";
-import { cookReply, type ChatTurn, type CookEvent } from "./cook";
+import { cookReply } from "./cook";
+import {
+  isTexts,
+  parseChange,
+  parseRecipe,
+  type ChatRequest,
+  type ChatTurn,
+  type CookEvent,
+  type FinishRequest,
+  type TranscriptLine,
+  type TranscriptRequest,
+} from "./cooking";
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_SOURCE_IMAGE_BYTES,
+  parseProductPhotoInput,
+} from "./dishPhotoPrompt";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -47,29 +64,83 @@ const token = httpAction(async (_ctx, request) => {
   return Response.json({ token }, { headers: cors });
 });
 
-function isChatBody(
-  body: unknown,
-): body is { history: ChatTurn[]; step: number; notes: string[] } {
-  const b = body as { history?: unknown; step?: unknown; notes?: unknown };
-  return (
-    Array.isArray(b?.history) &&
-    b.history.length > 0 &&
-    b.history.length <= 40 &&
-    b.history.every(
-      (turn: ChatTurn) =>
-        (turn?.role === "user" || turn?.role === "assistant") &&
-        typeof turn.text === "string" &&
-        turn.text.length > 0 &&
-        turn.text.length <= 2000,
-    ) &&
-    (b.history[b.history.length - 1] as ChatTurn).role === "user" &&
-    Number.isInteger(b.step) &&
-    (b.step as number) >= 0 &&
-    (b.step as number) < sampleRecipe.steps.length &&
-    Array.isArray(b.notes) &&
-    b.notes.length <= 20 &&
-    b.notes.every((note) => typeof note === "string" && note.length <= 500)
-  );
+const isTurn = (turn: ChatTurn | null) =>
+  (turn?.role === "user" || turn?.role === "assistant") &&
+  typeof turn.text === "string" &&
+  turn.text.length > 0 &&
+  turn.text.length <= 2000;
+
+const isTimer = (timer: ChatRequest["timers"][number] | null) =>
+  typeof timer?.label === "string" &&
+  timer.label.length <= 40 &&
+  Number.isInteger(timer.secondsLeft);
+
+function parseChatRequest(body: unknown): ChatRequest | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const { history, phase, step, notes, changed, timers } = b;
+  if (!Array.isArray(history) || history.length > 40) return null;
+  if (!history.every(isTurn)) return null;
+  if ((history.at(-1) as ChatTurn | undefined)?.role !== "user") return null;
+  if (phase !== "cooking" && phase !== "closing") return null;
+  const recipe = parseRecipe(b.recipe);
+  if (!recipe) return null;
+  if (!Number.isInteger(step) || !recipe.steps[step as number]) return null;
+  if (!isTexts(notes, 20, 500) || typeof changed !== "boolean") return null;
+  if (!Array.isArray(timers) || timers.length > 20) return null;
+  if (!timers.every(isTimer)) return null;
+  const proposal = b.proposal === null ? null : parseChange(b.proposal, recipe);
+  if (typeof proposal === "string") return null;
+  return {
+    history: history as ChatTurn[],
+    phase,
+    step: step as number,
+    notes: notes,
+    recipe,
+    changed,
+    proposal,
+    timers: timers as ChatRequest["timers"],
+  };
+}
+
+const isSessionId = (value: unknown): value is string =>
+  typeof value === "string" && /^[\w-]{8,64}$/.test(value);
+
+const isRecipeId = (value: unknown): value is string =>
+  typeof value === "string" && /^\w{1,64}$/.test(value);
+
+const outcomes = ["command", "question", "ignored", "answer"];
+
+const isLine = (line: TranscriptLine | null) =>
+  Number.isSafeInteger(line?.at) &&
+  isTurn(line) &&
+  outcomes.includes(line!.outcome);
+
+function parseTranscriptRequest(body: unknown): TranscriptRequest | null {
+  const { sessionId, lines } = (body ?? {}) as Record<string, unknown>;
+  if (!isSessionId(sessionId)) return null;
+  if (!Array.isArray(lines) || lines.length > 50) return null;
+  if (!lines.every(isLine)) return null;
+  return {
+    sessionId,
+    lines: (lines as TranscriptLine[]).map(({ at, role, text, outcome }) => ({
+      at,
+      role,
+      text,
+      outcome,
+    })),
+  };
+}
+
+function parseFinishRequest(body: unknown): FinishRequest | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const { sessionId, recipeId, notes, publish } = b;
+  if (!isSessionId(sessionId)) return null;
+  if (recipeId !== null && !isRecipeId(recipeId)) return null;
+  if (!isTexts(notes, 20, 500) || typeof publish !== "boolean") return null;
+  const recipe = parseRecipe(b.recipe);
+  const draft = b.draft === null ? null : parseRecipe(b.draft);
+  if (!recipe || (b.draft !== null && !draft)) return null;
+  return { sessionId, recipeId, recipe, notes, publish, draft };
 }
 
 /** Streams Claude's answer as one JSON event per line. */
@@ -78,8 +149,8 @@ const chat = httpAction(async (_ctx, request) => {
   if (denied) return denied;
   const apiKey = env.ANTHROPIC_API_KEY;
   if (!apiKey) return fail(503, "ANTHROPIC_API_KEY is not set");
-  const body: unknown = await request.json().catch(() => null);
-  if (!isChatBody(body)) return fail(400, "Invalid request");
+  const chatRequest = parseChatRequest(await request.json().catch(() => null));
+  if (!chatRequest) return fail(400, "Invalid request");
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -92,7 +163,7 @@ const chat = httpAction(async (_ctx, request) => {
         }
       };
       try {
-        await cookReply(apiKey, body.history, body.step, body.notes, emit);
+        await cookReply(apiKey, chatRequest, emit);
         emit({ type: "done" });
       } catch (error) {
         console.error(error);
@@ -110,6 +181,123 @@ const chat = httpAction(async (_ctx, request) => {
   });
 });
 
+/** Returns a recipe to cook. */
+const recipe = httpAction(async (ctx, request) => {
+  const denied = guard(request);
+  if (denied) return denied;
+  const body = (await request.json().catch(() => null)) as {
+    recipeId?: unknown;
+  } | null;
+  if (!isRecipeId(body?.recipeId)) return fail(400, "Invalid request");
+  const found = await ctx.runQuery(internal.recipes.load, {
+    recipeId: body.recipeId,
+  });
+  if (!found) return fail(404, "There is no such recipe");
+  return Response.json(found, { headers: cors });
+});
+
+/** Stores the result of a cooking: the version, the notes and a draft. */
+const finish = httpAction(async (ctx, request) => {
+  const denied = guard(request);
+  if (denied) return denied;
+  const body = parseFinishRequest(await request.json().catch(() => null));
+  if (!body) return fail(400, "Invalid request");
+  await ctx.runMutation(internal.cookings.record, body);
+  return Response.json({}, { headers: cors });
+});
+
+/** Stores what was said, so misheard sentences can be looked up. */
+const transcript = httpAction(async (ctx, request) => {
+  const denied = guard(request);
+  if (denied) return denied;
+  const body = parseTranscriptRequest(await request.json().catch(() => null));
+  if (!body) return fail(400, "Invalid request");
+  await ctx.runMutation(internal.transcripts.add, body);
+  return Response.json({}, { headers: cors });
+});
+
+const MAX_BASE64_LENGTH = Math.ceil((MAX_SOURCE_IMAGE_BYTES * 4) / 3) + 16;
+
+function parseSourceImage(
+  raw: unknown,
+): { mimeType: string; bytes: Uint8Array<ArrayBuffer> } | null | "invalid" {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object") return "invalid";
+  const { mimeType, data } = raw as Record<string, unknown>;
+  if (typeof mimeType !== "string" || !ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
+    return "invalid";
+  }
+  if (
+    typeof data !== "string" ||
+    data.length === 0 ||
+    data.length > MAX_BASE64_LENGTH
+  ) {
+    return "invalid";
+  }
+  try {
+    const binary = atob(data);
+    if (binary.length === 0 || binary.length > MAX_SOURCE_IMAGE_BYTES) {
+      return "invalid";
+    }
+    const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return { mimeType, bytes };
+  } catch {
+    return "invalid";
+  }
+}
+
+/**
+ * Generates a Saucy Fork studio product photo from an ingredient list and an
+ * optional cooked-dish photo (adapted into the unified look by Nano Banana).
+ */
+const productPhoto = httpAction(async (ctx, request) => {
+  const denied = guard(request);
+  if (denied) return denied;
+  if (!env.TREG_TOKEN) return fail(503, "TREG_TOKEN is not set");
+
+  const raw = (await request.json().catch(() => null)) as Record<
+    string,
+    unknown
+  > | null;
+  const parsed = parseProductPhotoInput(raw);
+  if (!parsed) return fail(400, "Invalid request");
+
+  const sourceImage = parseSourceImage(raw?.sourceImage);
+  if (sourceImage === "invalid") return fail(400, "Invalid source image");
+
+  let tempSourceId: Id<"_storage"> | undefined;
+  try {
+    if (sourceImage) {
+      tempSourceId = await ctx.storage.store(
+        new Blob([sourceImage.bytes], { type: sourceImage.mimeType }),
+      );
+    }
+    const result = await ctx.runAction(
+      internal.dishPhoto.generateProductPhoto,
+      {
+        ...(parsed.title !== undefined ? { title: parsed.title } : {}),
+        ingredients: parsed.ingredients,
+        ...(parsed.ground !== undefined ? { ground: parsed.ground } : {}),
+        ...(parsed.recipeId !== undefined
+          ? { recipeId: parsed.recipeId as Id<"recipes"> }
+          : {}),
+        ...(tempSourceId !== undefined ? { sourceImageId: tempSourceId } : {}),
+      },
+    );
+    return Response.json(result, { headers: cors });
+  } catch (error) {
+    console.error(error);
+    return fail(502, "Could not generate product photo.");
+  } finally {
+    if (tempSourceId) {
+      await ctx.storage.delete(tempSourceId).catch(() => {});
+    }
+  }
+});
+
 const preflight = httpAction(
   async () => new Response(null, { status: 204, headers: cors }),
 );
@@ -118,6 +306,10 @@ const http = httpRouter();
 for (const [path, handler] of [
   ["/token", token],
   ["/chat", chat],
+  ["/recipe", recipe],
+  ["/finish", finish],
+  ["/transcript", transcript],
+  ["/product-photo", productPhoto],
 ] as const) {
   http.route({ path, method: "POST", handler });
   http.route({ path, method: "OPTIONS", handler: preflight });

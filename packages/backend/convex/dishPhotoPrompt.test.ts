@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildDishPhotoPrompt,
+  MAX_INGREDIENTS,
+  parseProductPhotoInput,
+  pickPhotoGround,
+} from "./dishPhotoPrompt";
+
+describe("dishPhotoPrompt", () => {
+  it("builds a consistent studio prompt from ingredients without a user photo", () => {
+    const prompt = buildDishPhotoPrompt({
+      title: "Protein-Waffeln",
+      ingredients: [
+        { name: "Eier", amount: "3 Stück" },
+        { name: "Skyr", amount: "250 g" },
+        { name: "Haferflocken", amount: "100 g" },
+      ],
+      ground: "yolk",
+      hasUserPhoto: false,
+    });
+
+    expect(prompt).toContain("EGG YOLK YELLOW (#ffc629)");
+    expect(prompt).toContain("45-degree");
+    expect(prompt).toContain("Protein-Waffeln");
+    expect(prompt).toContain("3 Stück Eier, 250 g Skyr, 100 g Haferflocken");
+    expect(prompt).toContain("NO text, NO logos, NO watermarks");
+    expect(prompt).not.toContain("Reference photo preservation");
+  });
+
+  it("instructs Nano Banana to preserve the user's real dish when a photo is provided", () => {
+    const prompt = buildDishPhotoPrompt({
+      title: "Sichuan-Style Döner",
+      ingredients: [{ name: "Rindfleisch" }, { name: "Räuchertofu" }],
+      ground: "chilli",
+      hasUserPhoto: true,
+    });
+
+    expect(prompt).toContain("Reference photo preservation");
+    expect(prompt).toContain("Keep the user's actual cooked dish");
+    expect(prompt).toContain("CHILLI RED (#c81d1f)");
+    expect(prompt).toContain("Rindfleisch, Räuchertofu");
+  });
+
+  it("picks a deterministic Saucy Fork ground from a seed", () => {
+    const a = pickPhotoGround("Protein-Waffeln");
+    const b = pickPhotoGround("Protein-Waffeln");
+    expect(a).toBe(b);
+    expect(["yolk", "chilli", "ink", "white"]).toContain(a);
+  });
+
+  it("validates and bounds product photo inputs", () => {
+    expect(
+      parseProductPhotoInput({
+        title: "  Moussaka  ",
+        ingredients: ["Auberginen", { name: "Kartoffeln", amount: "500 g" }],
+        ground: "ink",
+      }),
+    ).toEqual({
+      title: "Moussaka",
+      ingredients: [
+        { name: "Auberginen" },
+        { name: "Kartoffeln", amount: "500 g" },
+      ],
+      ground: "ink",
+      recipeId: undefined,
+    });
+
+    expect(parseProductPhotoInput({ ingredients: [] })).toBeNull();
+    expect(
+      parseProductPhotoInput({
+        ingredients: Array.from({ length: MAX_INGREDIENTS + 1 }, (_, i) => ({
+          name: `Zutat ${i}`,
+        })),
+      }),
+    ).toBeNull();
+    expect(
+      parseProductPhotoInput({
+        ingredients: [{ name: "Eier" }],
+        ground: "purple",
+      }),
+    ).toBeNull();
+  });
+});

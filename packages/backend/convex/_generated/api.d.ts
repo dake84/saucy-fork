@@ -8,10 +8,23 @@
  * @module
  */
 
+import type * as accounts from "../accounts.js";
 import type * as cook from "../cook.js";
+import type * as cooking from "../cooking.js";
+import type * as cookings from "../cookings.js";
+import type * as crons from "../crons.js";
+import type * as dishPhoto from "../dishPhoto.js";
+import type * as dishPhotoPrompt from "../dishPhotoPrompt.js";
 import type * as http from "../http.js";
+import type * as ingredients from "../ingredients.js";
+import type * as kitchenNames from "../kitchenNames.js";
+import type * as lineage from "../lineage.js";
 import type * as recipes from "../recipes.js";
+import type * as reviewLimits from "../reviewLimits.js";
+import type * as reviews from "../reviews.js";
 import type * as sampleRecipe from "../sampleRecipe.js";
+import type * as site from "../site.js";
+import type * as transcripts from "../transcripts.js";
 
 import type {
   ApiFromModules,
@@ -20,10 +33,23 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounts: typeof accounts;
   cook: typeof cook;
+  cooking: typeof cooking;
+  cookings: typeof cookings;
+  crons: typeof crons;
+  dishPhoto: typeof dishPhoto;
+  dishPhotoPrompt: typeof dishPhotoPrompt;
   http: typeof http;
+  ingredients: typeof ingredients;
+  kitchenNames: typeof kitchenNames;
+  lineage: typeof lineage;
   recipes: typeof recipes;
+  reviewLimits: typeof reviewLimits;
+  reviews: typeof reviews;
   sampleRecipe: typeof sampleRecipe;
+  site: typeof site;
+  transcripts: typeof transcripts;
 }>;
 
 /**
@@ -52,4 +78,8 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  siteHosting: import("@convex-dev/static-hosting/_generated/component.js").ComponentApi<"siteHosting">;
+  kitchenHosting: import("@convex-dev/static-hosting/_generated/component.js").ComponentApi<"kitchenHosting">;
+};

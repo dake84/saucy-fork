@@ -4,8 +4,13 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "env": ["VITE_CONVEX_URL", "NEXT_PUBLIC_CONVEX_URL"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "env": [
+        "VITE_CONVEX_URL",
+        "VITE_WORKOS_CLIENT_ID",
+        "VITE_WORKOS_REDIRECT_URI",
+        "STATIC_HOSTING_BASE_PATH"
+      ],
+      "outputs": ["dist/**"]
     },
     "typecheck": { "dependsOn": ["^typecheck"] },
     "dev": { "cache": false, "persistent": true }
