@@ -39,7 +39,7 @@ variants, and remembers what to change next time. In a plain AI chat that is los
 
 - Voice and typed chat, image upload, cook mode with steps and timers, saving and forking recipes,
   publishing to the recipe site.
-- Today only a voice prototype with a fixed recipe and a passcode exists. Accounts (WorkOS) are not built.
+- Only the owner can use the app, after signing in with WorkOS. Visitor accounts work on the recipe site only.
 - UI text is English; cooks speak and type in any language, German tested first.
 - Speech and model calls cost money per use. The demo includes voice, at most 3 minutes per
   visitor per day, plus a global daily cap (size open). It works on sample data only and never shows or changes the owner's data.

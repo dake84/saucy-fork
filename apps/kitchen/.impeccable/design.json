@@ -295,7 +295,7 @@
   ],
   "narrative": {
     "northStar": "The Live Noodle Packet",
-    "overview": "The recipe looks like the cooking instructions on a noodle packet: a chilli red field, white boxes with thick black outlines, ruled amounts, one heavy condensed sans. The conversation is live on top of that print. A change lands as a yellow sticker on the words it changes, and the old words stay readable, struck through.\n\nThe screen is read from about 1 m away with busy hands. So text is large, controls are tall, and each state has a word or a shape as well as a color.\n\n**Scope.** This file is derived from cook mode and the passcode screen, the only surfaces built so far. Entries marked *Cook mode only* are not defaults for other surfaces. Everything else is shared by the whole kitchen app.",
+    "overview": "The recipe looks like the cooking instructions on a noodle packet: a chilli red field, white boxes with thick black outlines, ruled amounts, one heavy condensed sans. The conversation is live on top of that print. A change lands as a yellow sticker on the words it changes, and the old words stay readable, struck through.\n\nThe screen is read from about 1 m away with busy hands. So text is large, controls are tall, and each state has a word or a shape as well as a color.\n\n**Scope.** This file is derived from cook mode and the sign-in screen, the only surfaces built so far. Entries marked *Cook mode only* are not defaults for other surfaces. Everything else is shared by the whole kitchen app.",
     "keyCharacteristics": [
       "Chilli red header fields, with white boxes overlapping their lower edge",
       "3px black outlines and a solid, unblurred offset edge",

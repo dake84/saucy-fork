@@ -20,7 +20,6 @@ export type Listener = {
 
 /** Streams the microphone to AssemblyAI until stop() is called. */
 export async function listen(
-  passcode: string,
   topic: Topic,
   handlers: Handlers,
 ): Promise<Listener> {
@@ -47,7 +46,7 @@ export async function listen(
     await audio.audioWorklet.addModule(
       `${import.meta.env.BASE_URL}pcm-worklet.js`,
     );
-    const token = await assemblyToken("streaming", passcode);
+    const token = await assemblyToken("streaming");
     const query = new URLSearchParams({
       sample_rate: "16000",
       // The server ends a session whose page froze and sends nothing.

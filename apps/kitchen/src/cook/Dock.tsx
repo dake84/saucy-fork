@@ -186,10 +186,10 @@ export function Elsewhere({
 
 export function ProblemNote({
   conversation,
-  onNewPasscode,
+  onSignIn,
 }: {
   conversation: Conversation;
-  onNewPasscode: () => void;
+  onSignIn: () => void;
 }) {
   const { problem, dismissProblem } = conversation;
   if (!problem) return null;
@@ -200,12 +200,12 @@ export function ProblemNote({
     >
       <Warning className="size-7 text-chilli" />
       <p className="flex-1 py-1.5">{problem.text}</p>
-      {problem.kind === "passcode" ? (
+      {problem.kind === "login" ? (
         <button
           className="min-h-12 px-3 underline decoration-2 underline-offset-3"
-          onClick={onNewPasscode}
+          onClick={onSignIn}
         >
-          Enter it again
+          Sign in
         </button>
       ) : (
         <button

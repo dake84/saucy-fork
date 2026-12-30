@@ -17,6 +17,7 @@ import type * as dishPhoto from "../dishPhoto.js";
 import type * as dishPhotoPrompt from "../dishPhotoPrompt.js";
 import type * as http from "../http.js";
 import type * as ingredients from "../ingredients.js";
+import type * as kitchenLimits from "../kitchenLimits.js";
 import type * as kitchenNames from "../kitchenNames.js";
 import type * as lineage from "../lineage.js";
 import type * as recipes from "../recipes.js";
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   dishPhotoPrompt: typeof dishPhotoPrompt;
   http: typeof http;
   ingredients: typeof ingredients;
+  kitchenLimits: typeof kitchenLimits;
   kitchenNames: typeof kitchenNames;
   lineage: typeof lineage;
   recipes: typeof recipes;

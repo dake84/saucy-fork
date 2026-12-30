@@ -1,16 +1,11 @@
 import { useCallback, useState } from "react";
+import { Entrance } from "./Entrance";
 import CookMode from "./CookMode";
 import { OpenRecipe } from "./cook/OpenRecipe";
 import { loadSession, storeSession, type Session } from "./cook/session";
 
 /** Opens the recipe from `?recipe=<id>`, else the one cooked last. */
-function Kitchen({
-  passcode,
-  onNewPasscode,
-}: {
-  passcode: string;
-  onNewPasscode: () => void;
-}) {
+function Kitchen({ onSignIn }: { onSignIn: () => void }) {
   const [stored] = useState(loadSession);
   const [recipeId] = useState(() =>
     new URLSearchParams(location.search).get("recipe"),
@@ -32,72 +27,37 @@ function Kitchen({
   if (!session) {
     return (
       <OpenRecipe
-        passcode={passcode}
         recipeId={recipeId!}
         running={stored}
         onOpen={open}
-        onNewPasscode={onNewPasscode}
+        onSignIn={onSignIn}
       />
     );
   }
-  return (
-    <CookMode
-      passcode={passcode}
-      initial={session}
-      onNewPasscode={onNewPasscode}
-    />
-  );
+  return <CookMode initial={session} onSignIn={onSignIn} />;
 }
 
-export default function App() {
-  const [passcode, setPasscode] = useState(
-    () => localStorage.getItem("passcode") ?? "",
-  );
-  if (passcode) {
-    return (
-      <Kitchen
-        passcode={passcode}
-        onNewPasscode={() => {
-          localStorage.removeItem("passcode");
-          setPasscode("");
-        }}
-      />
-    );
-  }
+/**
+ * Remembers that this browser was let in, so a reload at the stove works
+ * without a connection. It protects nothing: the backend checks each request.
+ */
+const ENTERED = "entered";
 
+export default function App() {
+  const [entered, setEntered] = useState(
+    () => localStorage.getItem(ENTERED) !== null,
+  );
+  const enter = useCallback(() => {
+    localStorage.setItem(ENTERED, "yes");
+    setEntered(true);
+  }, []);
+  if (!entered) return <Entrance onEnter={enter} />;
   return (
-    <form
-      className="on-chilli grid min-h-dvh content-center gap-4 bg-chilli p-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const value = new FormData(event.currentTarget).get(
-          "passcode",
-        ) as string;
-        localStorage.setItem("passcode", value);
-        setPasscode(value);
+    <Kitchen
+      onSignIn={() => {
+        localStorage.removeItem(ENTERED);
+        setEntered(false);
       }}
-    >
-      <img
-        src={`${import.meta.env.BASE_URL}sous-chef-hero.webp`}
-        alt=""
-        width={144}
-        height={144}
-        className="h-32 w-32 sm:h-36 sm:w-36"
-      />
-      <h1 className="text-6xl leading-none font-extrabold text-white">
-        Saucy Fork
-      </h1>
-      <input
-        name="passcode"
-        type="password"
-        required
-        aria-label="Passcode"
-        placeholder="Passcode"
-        className="field w-full max-w-sm flex-none"
-      />
-      <button className="printed-button min-h-14 w-full max-w-sm bg-ink text-2xl text-white">
-        Enter
-      </button>
-    </form>
+    />
   );
 }

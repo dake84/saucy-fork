@@ -11,7 +11,6 @@ export class Speaker {
   private cancelling = false;
   private generation = 0;
 
-  private passcode: string;
   private onError: (cause: unknown) => void;
   private onSpeaking: (milliseconds: number) => void;
 
@@ -19,12 +18,10 @@ export class Speaker {
   spoken = "";
 
   constructor(
-    passcode: string,
     onError: (cause: unknown) => void,
     /** Told how much speech is left whenever that changes. */
     onSpeaking: (milliseconds: number) => void,
   ) {
-    this.passcode = passcode;
     this.onError = onError;
     this.onSpeaking = onSpeaking;
   }
@@ -112,7 +109,7 @@ export class Speaker {
       language: "german",
       sample_rate: String(RATE),
       encoding: "pcm_s16le",
-      token: await assemblyToken("tts", this.passcode),
+      token: await assemblyToken("tts"),
     });
     const socket = new WebSocket(`wss://tts.us.assemblyai.com/v1/ws?${query}`);
     return new Promise((resolve, reject) => {

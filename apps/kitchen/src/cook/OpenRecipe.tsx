@@ -3,16 +3,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import { HttpError, post } from "../voice/api";
 import { isUnderway, startSession, type Session } from "./session";
 
-type Problem = "missing" | "passcode" | "connection";
+type Problem = "missing" | "login" | "connection";
 
 const problems: Record<Problem, { title: string; text: string }> = {
   missing: {
     title: "Recipe not found.",
     text: "It may have been deleted, or it is not public.",
   },
-  passcode: {
-    title: "Wrong passcode.",
-    text: "Enter it again to open the recipe.",
+  login: {
+    title: "Please sign in.",
+    text: "Sign in again to open the recipe.",
   },
   connection: {
     title: "No connection.",
@@ -22,17 +22,15 @@ const problems: Record<Problem, { title: string; text: string }> = {
 
 /** Loads the recipe from the link. Asks before it replaces a cooking. */
 export function OpenRecipe({
-  passcode,
   recipeId,
   running,
   onOpen,
-  onNewPasscode,
+  onSignIn,
 }: {
-  passcode: string;
   recipeId: string;
   running: Session;
   onOpen: (session: Session) => void;
-  onNewPasscode: () => void;
+  onSignIn: () => void;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -44,7 +42,6 @@ export function OpenRecipe({
       try {
         const response = await post(
           "/recipe",
-          passcode,
           { recipeId },
           AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
         );
@@ -57,8 +54,8 @@ export function OpenRecipe({
         if (controller.signal.aborted) return;
         const status = cause instanceof HttpError ? cause.status : 0;
         setProblem(
-          status === 401
-            ? "passcode"
+          status === 401 || status === 403
+            ? "login"
             : status === 400 || status === 404
               ? "missing"
               : "connection",
@@ -67,7 +64,7 @@ export function OpenRecipe({
     };
     void load();
     return () => controller.abort();
-  }, [attempt, onOpen, passcode, recipeId, running]);
+  }, [attempt, onOpen, recipeId, running]);
 
   if (recipe) {
     return (
@@ -88,9 +85,7 @@ export function OpenRecipe({
   if (!problem) return <Notice title="Opening the recipe…" />;
   return (
     <Notice {...problems[problem]}>
-      {problem === "passcode" && (
-        <Button onClick={onNewPasscode}>Enter passcode</Button>
-      )}
+      {problem === "login" && <Button onClick={onSignIn}>Sign in</Button>}
       {problem === "connection" && (
         <Button
           onClick={() => {

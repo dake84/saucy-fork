@@ -21,7 +21,7 @@ export type Microphone = "off" | "connecting" | "listening" | "error";
 export type Exchange = { you: string; answer: string };
 export type Problem = {
   text: string;
-  kind: "voice" | "chat" | "passcode";
+  kind: "voice" | "chat" | "login";
   /** Shown without the warning tones. */
   silent?: boolean;
 };
@@ -68,7 +68,7 @@ function microphoneProblem(cause: unknown): string | null {
 }
 
 /** Listens, asks Claude and speaks the answer. Knows nothing about recipes. */
-export function useConversation(passcode: string, handlers: Handlers) {
+export function useConversation(handlers: Handlers) {
   const [microphone, setMicrophone] = useState<Microphone>("off");
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -84,7 +84,7 @@ export function useConversation(passcode: string, handlers: Handlers) {
 
   const history = useRef<ChatTurn[]>([]);
   const speaker = useRef<Speaker>(null);
-  const [transcript] = useState(() => new Transcript(passcode));
+  const [transcript] = useState(() => new Transcript());
   const request = useRef<AbortController>(null);
   const listener = useRef<Listener>(null);
   const quiet = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -96,14 +96,18 @@ export function useConversation(passcode: string, handlers: Handlers) {
   const startedAt = useRef(0);
 
   const report = useCallback((cause: unknown, kind: Problem["kind"]) => {
-    if (cause instanceof HttpError && cause.status === 401) {
-      setProblem({ text: "This passcode is not valid.", kind: "passcode" });
+    if (cause instanceof HttpError && [401, 403].includes(cause.status)) {
+      setProblem({ text: "Please sign in again.", kind: "login" });
     } else if (kind === "voice") {
       const text = "No sound right now. Answers appear here.";
       // Every sentence fails then. Once is enough.
       setProblem((last) => (last?.text === text ? last : { text, kind }));
     } else if (cause instanceof HttpError) {
-      setProblem({ text: "The sous-chef is not available right now.", kind });
+      const text =
+        cause.status === 429
+          ? cause.message
+          : "The sous-chef is not available right now.";
+      setProblem({ text, kind });
     } else {
       setProblem({ text: NO_CONNECTION, kind });
     }
@@ -112,7 +116,6 @@ export function useConversation(passcode: string, handlers: Handlers) {
   const getSpeaker = useCallback(
     () =>
       (speaker.current ??= new Speaker(
-        passcode,
         (cause) => report(cause, "voice"),
         (milliseconds) => {
           if (milliseconds > 0) setSpeaking(true);
@@ -124,7 +127,7 @@ export function useConversation(passcode: string, handlers: Handlers) {
           );
         },
       )),
-    [passcode, report],
+    [report],
   );
 
   const say = useCallback(
@@ -218,7 +221,6 @@ export function useConversation(passcode: string, handlers: Handlers) {
         extend();
         const response = await post(
           "/chat",
-          passcode,
           { history: history.current, ...current.current.state() },
           signal,
         );
@@ -246,7 +248,7 @@ export function useConversation(passcode: string, handlers: Handlers) {
       }
       if (request.current === controller) setThinking(false);
     },
-    [addTurn, interrupt, note, passcode, report, say],
+    [addTurn, interrupt, note, report, say],
   );
 
   /** Asks Claude without looking for a command in the text. */
@@ -340,7 +342,7 @@ export function useConversation(passcode: string, handlers: Handlers) {
       };
 
       try {
-        const opened = await listen(passcode, current.current.topic(), {
+        const opened = await listen(current.current.topic(), {
           open: () => {
             openedAt = Date.now();
             setMicrophone("listening");
@@ -372,7 +374,7 @@ export function useConversation(passcode: string, handlers: Handlers) {
       }
     };
     void connect(0);
-  }, [handle, interrupt, note, passcode, pause, report]);
+  }, [handle, interrupt, note, pause, report]);
 
   const close = useCallback(() => setOpen(false), []);
   const reopen = useCallback(() => setOpen(true), []);

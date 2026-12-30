@@ -76,13 +76,11 @@ const amountsAloud = ({ ingredients, steps }: CookRecipe, step: number) =>
 const isRinging = (timer: Timer) => timer.endsAt <= Date.now();
 
 export default function CookMode({
-  passcode,
   initial,
-  onNewPasscode,
+  onSignIn,
 }: {
-  passcode: string;
   initial: Session;
-  onNewPasscode: () => void;
+  onSignIn: () => void;
 }) {
   const { session, latest, update, reset } = useSession(initial);
   const { phase, step, original, recipe, proposal } = session;
@@ -95,7 +93,7 @@ export default function CookMode({
   const [proposedAt, setProposedAt] = useState(0);
   const [saving, setSaving] = useState<"no" | "yes" | "failed">("no");
 
-  const conversation = useConversation(passcode, {
+  const conversation = useConversation({
     state: () => {
       const now = latest.current;
       return {
@@ -213,7 +211,6 @@ export default function CookMode({
     try {
       await post(
         "/finish",
-        passcode,
         {
           sessionId: now.id,
           recipeId: now.recipeId,
@@ -486,10 +483,7 @@ export default function CookMode({
             />
             {(phase === "cooking" || phase === "closing") && (
               <>
-                <ProblemNote
-                  conversation={conversation}
-                  onNewPasscode={onNewPasscode}
-                />
+                <ProblemNote conversation={conversation} onSignIn={onSignIn} />
                 {saving === "failed" && (
                   <p role="alert" className="text-xl font-bold text-chilli">
                     Not saved, there is no connection. Tap Save to try again.

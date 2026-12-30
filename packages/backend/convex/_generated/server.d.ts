@@ -33,7 +33,6 @@ type Env = {
   readonly ANTHROPIC_API_KEY: string | undefined;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
   readonly OWNER_WORKOS_USER_ID: string | undefined;
-  readonly PROTOTYPE_PASSCODE: string | undefined;
   readonly TREG_TOKEN: string | undefined;
   readonly WORKOS_API_KEY: string | undefined;
   readonly WORKOS_CLIENT_ID: string;

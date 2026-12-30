@@ -11,9 +11,8 @@ const app = defineApp({
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
     // treg team token for Nano Banana product photo generation.
     TREG_TOKEN: v.optional(v.string()),
-    // Stand-in until WorkOS login exists: guards the paid endpoints.
-    PROTOTYPE_PASSCODE: v.optional(v.string()),
-    // Visitor accounts on the recipe site, or "none" to run without them.
+    // Accounts for both apps. With "none", the site has no visitor accounts
+    // and nobody can use the kitchen app.
     // Required, because Convex refuses an auth config with an unset variable.
     WORKOS_CLIENT_ID: v.string(),
     // The `iss` of its access tokens. It can name another client than
@@ -21,7 +20,8 @@ const app = defineApp({
     WORKOS_ISSUER: v.optional(v.string()),
     // Used only to delete a visitor's account when they ask for it.
     WORKOS_API_KEY: v.optional(v.string()),
-    // The WorkOS user (`user_…`) who may delete any comment.
+    // The WorkOS user (`user_…`) who cooks in the kitchen app and may delete
+    // any comment.
     OWNER_WORKOS_USER_ID: v.optional(v.string()),
   },
 });

@@ -12,7 +12,7 @@ const TOP_FORKS = 3;
 
 const imageValidator = v.object({
   url: v.string(),
-  /** Generated. The mark burned into the file says the same. */
+  /** Generated. The page shows a mark on it, the file has none. */
   isAi: v.boolean(),
 });
 

@@ -1,7 +1,8 @@
 import { httpRouter } from "convex/server";
+import { isOwner } from "./accounts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { env, httpAction } from "./_generated/server";
+import { env, httpAction, type ActionCtx } from "./_generated/server";
 import { cookReply } from "./cook";
 import {
   isTexts,
@@ -19,36 +20,54 @@ import {
   MAX_SOURCE_IMAGE_BYTES,
   parseProductPhotoInput,
 } from "./dishPhotoPrompt";
+import { kitchenLimiter, type PaidService } from "./kitchenLimits";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Passcode",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
 const fail = (status: number, message: string) =>
   new Response(message, { status, headers: cors });
 
-/** Returns an error response unless the request carries the passcode. */
-function guard(request: Request): Response | null {
-  const passcode = env.PROTOTYPE_PASSCODE;
-  if (!passcode) return fail(503, "PROTOTYPE_PASSCODE is not set");
-  if (request.headers.get("X-Passcode") !== passcode) {
-    return fail(401, "Wrong passcode");
+/**
+ * Returns an error response unless the owner sent the request and is within
+ * the limits. Name the paid service that the request is going to use.
+ */
+async function guard(
+  ctx: ActionCtx,
+  paid?: PaidService,
+): Promise<Response | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) return fail(401, "Please sign in first.");
+  // Anyone can have an account, so being signed in is not enough.
+  if (!isOwner(identity.subject)) {
+    return fail(403, "This kitchen belongs to someone else.");
   }
-  return null;
+  if (!paid) return null;
+  const use = await kitchenLimiter.limit(ctx, paid);
+  if (use.ok) return null;
+  const minutes = Math.max(1, Math.ceil(use.retryAfter / 60_000));
+  return fail(429, `Too many requests. Try again in ${minutes} min.`);
 }
 
+/** Tells the app whether the signed-in visitor may cook here. */
+const access = httpAction(
+  async (ctx) =>
+    (await guard(ctx)) ?? new Response(null, { status: 204, headers: cors }),
+);
+
 /** Short-lived AssemblyAI token, so the API key never reaches the browser. */
-const token = httpAction(async (_ctx, request) => {
-  const denied = guard(request);
-  if (denied) return denied;
-  const key = env.ASSEMBLYAI_API_KEY;
-  if (!key) return fail(503, "ASSEMBLYAI_API_KEY is not set");
+const token = httpAction(async (ctx, request) => {
   const product = new URL(request.url).searchParams.get("product");
   if (product !== "streaming" && product !== "tts") {
     return fail(400, "Unknown product");
   }
+  const denied = await guard(ctx, product);
+  if (denied) return denied;
+  const key = env.ASSEMBLYAI_API_KEY;
+  if (!key) return fail(503, "ASSEMBLYAI_API_KEY is not set");
   const host = product === "tts" ? "token.us" : "token";
   const response = await fetch(`https://${host}.assemblyai.com/v1/token`, {
     method: "POST",
@@ -144,8 +163,8 @@ function parseFinishRequest(body: unknown): FinishRequest | null {
 }
 
 /** Streams Claude's answer as one JSON event per line. */
-const chat = httpAction(async (_ctx, request) => {
-  const denied = guard(request);
+const chat = httpAction(async (ctx, request) => {
+  const denied = await guard(ctx, "chat");
   if (denied) return denied;
   const apiKey = env.ANTHROPIC_API_KEY;
   if (!apiKey) return fail(503, "ANTHROPIC_API_KEY is not set");
@@ -183,7 +202,7 @@ const chat = httpAction(async (_ctx, request) => {
 
 /** Returns a recipe to cook. */
 const recipe = httpAction(async (ctx, request) => {
-  const denied = guard(request);
+  const denied = await guard(ctx);
   if (denied) return denied;
   const body = (await request.json().catch(() => null)) as {
     recipeId?: unknown;
@@ -198,7 +217,7 @@ const recipe = httpAction(async (ctx, request) => {
 
 /** Stores the result of a cooking: the version, the notes and a draft. */
 const finish = httpAction(async (ctx, request) => {
-  const denied = guard(request);
+  const denied = await guard(ctx);
   if (denied) return denied;
   const body = parseFinishRequest(await request.json().catch(() => null));
   if (!body) return fail(400, "Invalid request");
@@ -208,7 +227,7 @@ const finish = httpAction(async (ctx, request) => {
 
 /** Stores what was said, so misheard sentences can be looked up. */
 const transcript = httpAction(async (ctx, request) => {
-  const denied = guard(request);
+  const denied = await guard(ctx);
   if (denied) return denied;
   const body = parseTranscriptRequest(await request.json().catch(() => null));
   if (!body) return fail(400, "Invalid request");
@@ -254,7 +273,7 @@ function parseSourceImage(
  * optional cooked-dish photo (adapted into the unified look by Nano Banana).
  */
 const productPhoto = httpAction(async (ctx, request) => {
-  const denied = guard(request);
+  const denied = await guard(ctx, "productPhoto");
   if (denied) return denied;
   if (!env.TREG_TOKEN) return fail(503, "TREG_TOKEN is not set");
 
@@ -267,6 +286,15 @@ const productPhoto = httpAction(async (ctx, request) => {
 
   const sourceImage = parseSourceImage(raw?.sourceImage);
   if (sourceImage === "invalid") return fail(400, "Invalid source image");
+
+  // Before the picture is made, because making it costs money.
+  let recipeId: Id<"recipes"> | null = null;
+  if (parsed.recipeId !== undefined) {
+    recipeId = await ctx.runQuery(internal.recipes.findOwn, {
+      recipeId: parsed.recipeId,
+    });
+    if (!recipeId) return fail(404, "There is no such recipe");
+  }
 
   let tempSourceId: Id<"_storage"> | undefined;
   try {
@@ -281,9 +309,7 @@ const productPhoto = httpAction(async (ctx, request) => {
         ...(parsed.title !== undefined ? { title: parsed.title } : {}),
         ingredients: parsed.ingredients,
         ...(parsed.ground !== undefined ? { ground: parsed.ground } : {}),
-        ...(parsed.recipeId !== undefined
-          ? { recipeId: parsed.recipeId as Id<"recipes"> }
-          : {}),
+        ...(recipeId ? { recipeId } : {}),
         ...(tempSourceId !== undefined ? { sourceImageId: tempSourceId } : {}),
       },
     );
@@ -304,6 +330,7 @@ const preflight = httpAction(
 
 const http = httpRouter();
 for (const [path, handler] of [
+  ["/access", access],
   ["/token", token],
   ["/chat", chat],
   ["/recipe", recipe],

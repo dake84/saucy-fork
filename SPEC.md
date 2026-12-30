@@ -34,8 +34,8 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
 - **Gerichtfotos:** eigenes Foto nach dem Kochen; ohne eigenes Foto erzeugt die App ein Bild über treg.
   - Kleines Modell: FLUX Schnell (`replicate.image-gen.flux-schnell`), 0,003 $ pro Bild.
   - Fester Stil im Prompt passend zum Saucy-Fork-Look: Hintergrund in Chilirot, Eidottergelb, Weiß oder Schwarz.
-  - Sichtbar als KI-generiert: Das Wasserzeichen wird nach der Erzeugung auf dem Server ins Bild gebrannt,
-    gespeichert wird nur die gekennzeichnete Fassung (die Ergebnis-URL des Anbieters läuft ab).
+  - Sichtbar als KI-generiert: Die Website zeigt das Zeichen auf jedem erzeugten Bild. In der Bilddatei
+    selbst steht es nicht. Das Bild wird bei uns gespeichert, weil die Ergebnis-URL des Anbieters abläuft.
   - Token `TREG_TOKEN` nur in Convex. In der Demo wird nichts erzeugt.
 - **Bewertungen und Kommentare** auf der Rezeptseite, nur mit Konto (WorkOS). Lesen geht ohne Konto.
 - Der Besitzer kann Kommentare löschen; dazu Spamschutz und Längenbegrenzung.

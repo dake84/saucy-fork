@@ -8,7 +8,7 @@ import {
 import { parseRecipe } from "./cooking";
 import { recipeFields } from "./schema";
 
-// Stand-in until WorkOS login exists: everything belongs to one cook.
+// One cook per deployment: the WorkOS user in OWNER_WORKOS_USER_ID.
 export const OWNER = "owner";
 
 /** A recipe the cook may use: an own one or a published one. */
@@ -23,13 +23,24 @@ export async function getCookable(
   return allowed ? recipe : null;
 }
 
-/** For the kitchen app, behind the passcode. */
+/** For the kitchen app, which only the owner can use. */
 export const load = internalQuery({
   args: { recipeId: v.string() },
   returns: v.union(v.object(recipeFields), v.null()),
   // Drops everything that is not needed for cooking.
   handler: async (ctx, { recipeId }) =>
     parseRecipe(await getCookable(ctx, recipeId)),
+});
+
+/** The id of an own recipe, or null. */
+export const findOwn = internalQuery({
+  args: { recipeId: v.string() },
+  returns: v.union(v.id("recipes"), v.null()),
+  handler: async (ctx, { recipeId }) => {
+    const id = ctx.db.normalizeId("recipes", recipeId);
+    const recipe = id && (await ctx.db.get("recipes", id));
+    return recipe?.owner === OWNER ? recipe._id : null;
+  },
 });
 
 /** Allocates a short-lived upload URL for a recipe photo. */

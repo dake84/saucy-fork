@@ -1,0 +1,18 @@
+/**
+ * What the kitchen app may use of the paid services. Only the owner gets that
+ * far, so this bounds the bill when a session is stolen or the app misbehaves.
+ */
+import { DAY, RateLimiter } from "@convex-dev/rate-limiter";
+import { components } from "./_generated/api";
+
+// The capacity covers a long cooking, the rate is what comes back over a day.
+export const kitchenLimiter = new RateLimiter(components.rateLimiter, {
+  chat: { kind: "token bucket", rate: 1000, period: DAY, capacity: 150 },
+  // Speech output reconnects after a pause, so it needs about one per answer.
+  tts: { kind: "token bucket", rate: 1000, period: DAY, capacity: 150 },
+  // Each one allows up to an hour of listening.
+  streaming: { kind: "token bucket", rate: 100, period: DAY, capacity: 40 },
+  productPhoto: { kind: "token bucket", rate: 40, period: DAY, capacity: 10 },
+});
+
+export type PaidService = "chat" | "tts" | "streaming" | "productPhoto";

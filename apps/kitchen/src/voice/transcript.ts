@@ -15,11 +15,6 @@ export class Transcript {
   private timeout?: ReturnType<typeof setTimeout>;
   private sending = false;
   private lastAt = 0;
-  private passcode: string;
-
-  constructor(passcode: string) {
-    this.passcode = passcode;
-  }
 
   /** The returned line may still be changed right after the call. */
   add(
@@ -54,10 +49,13 @@ export class Transcript {
     };
     let done = true;
     try {
-      await post("/transcript", this.passcode, body, undefined, true);
+      await post("/transcript", body, undefined, true);
     } catch (cause) {
-      // What the backend refuses once, it refuses again.
-      done = cause instanceof HttpError && cause.status < 500;
+      // What the backend refuses once, it refuses again, until a new login.
+      done =
+        cause instanceof HttpError &&
+        cause.status < 500 &&
+        cause.status !== 401;
     }
     this.sending = false;
     if (done) {

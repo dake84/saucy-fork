@@ -94,7 +94,7 @@ export default defineSchema({
     /** The original this one is a version of. Never a version itself. */
     parentId: v.optional(v.id("recipes")),
     imageId: v.optional(v.id("_storage")),
-    /** The picture is generated. Its file carries a burned-in mark, too. */
+    /** The picture is generated. Every page that shows it must say so. */
     imageIsAi: v.optional(v.boolean()),
     /** Totals over the `ratings` of this version, kept by `reviews.rate`. */
     ratings: v.optional(v.object({ count: v.number(), sum: v.number() })),
