@@ -1,3 +1,4 @@
+import { startMonitoring } from "@saucy-fork/backend/browserMonitoring";
 import { ConvexReactClient } from "convex/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,7 +13,8 @@ if (location.pathname === "/kitchen") {
 }
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
-createRoot(document.getElementById("root")!).render(
+const reporting = startMonitoring("site");
+createRoot(document.getElementById("root")!, reporting).render(
   <StrictMode>
     <LoadError>
       <AccountProvider client={convex}>

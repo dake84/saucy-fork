@@ -16,6 +16,7 @@ import {
   type AiNote,
 } from "./imageVariants";
 import { r2Buckets, type R2Image } from "./photoStore";
+import { reportError } from "./monitoring";
 
 type Variant = { id: Id<"_storage">; width: number };
 
@@ -227,6 +228,7 @@ export const backfill = internalAction({
           processed++;
         } catch (error) {
           console.error(`Photo of recipe ${recipeId} failed`, error);
+          await reportError(error, "dishImages:backfill");
           failed++;
           // What was stored would stay without a recipe that uses it.
           await ctx.runMutation(internal.recipes.discardImage, {
@@ -296,6 +298,7 @@ export const migrateToR2 = internalAction({
           if (done) moved++;
         } catch (error) {
           console.error(`Photo of recipe ${recipeId} failed`, error);
+          await reportError(error, "dishImages:migrateToR2");
           failed++;
           if (r2Image) {
             await ctx.runMutation(internal.recipes.discardImage, {
@@ -448,6 +451,7 @@ export const addAiNotes = internalAction({
           if (done) remade++;
         } catch (error) {
           console.error(`Photo of recipe ${recipeId} failed`, error);
+          await reportError(error, "dishImages:addAiNotes");
           failed++;
         }
       }

@@ -16,6 +16,7 @@ import {
 } from "./_generated/server";
 import { kitchenName } from "./kitchenNames";
 import { NAME_LENGTH } from "./reviewLimits";
+import { reportError } from "./monitoring";
 
 const limiter = new RateLimiter(components.rateLimiter, {
   profile: { kind: "token bucket", rate: 30, period: HOUR, capacity: 10 },
@@ -149,6 +150,8 @@ export const remove = action({
     const { ok, status } = response;
     if (!ok && !(again && status === 404)) {
       console.error(`WorkOS: deleting a user failed, ${status}`);
+      const problem = new Error(`WorkOS answered ${status} to a deletion`);
+      await reportError(problem, "accounts:remove");
       if (!again && status < 500) {
         await ctx.runMutation(internal.accounts.cancelRemoval, { userId });
       }
