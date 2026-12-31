@@ -13,11 +13,11 @@
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T02:03:12Z
+- **Last updated:** 2026-12-31T02:33:51Z
 
 ## Partner evidence
 
-- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos, planner backend for the kitchen start page (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`)
+- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos, planner backend for the kitchen start page; a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `.github/workflows/deploy-convex.yml`)
 - **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
@@ -78,3 +78,12 @@ for console errors, outside calls and sideways scrolling. It runs on a local Con
 backend, so it needs no account or key. The kitchen app's hosted base path now ends in a
 slash so its files load (`e2e/run.mjs`, `e2e/tests/smoke.spec.ts`, `e2e/recipes.jsonl`,
 `.github/workflows/ci.yml`, `apps/kitchen/vite.config.ts`).
+
+### 2026-12-31 - 30e52ba
+Added GitHub Actions workflows that deploy the backend, the recipe site and the kitchen
+app to Convex. Each deploy runs the pull request checks first and refuses to start
+without its deploy key and sign-in client id. Staging deploys after a merge to main that
+changes the apps or backend; production starts only from a manual run. No deployment run
+is shown in the repository yet (`.github/workflows/deploy-convex.yml`,
+`.github/workflows/deploy-staging.yml`, `.github/workflows/deploy.yml`,
+`.github/workflows/ci.yml`).

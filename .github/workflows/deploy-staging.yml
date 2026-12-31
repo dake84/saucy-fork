@@ -1,0 +1,33 @@
+name: Deploy staging
+
+on:
+  push:
+    branches: [main]
+    # What ends up in a deployment, or decides how it gets there. No pull
+    # requests or schedules: Convex limits the number of deployments.
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - "turbo.json"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/deploy-convex.yml"
+      - ".github/workflows/deploy-staging.yml"
+      - "!**.md"
+
+permissions:
+  contents: read
+
+# A running deployment finishes. Of those that wait, only the newest is kept.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    uses: ./.github/workflows/deploy-convex.yml
+    with:
+      environment: convex-staging
+    # Without this, the called job does not see the environment's secret.
+    secrets: inherit

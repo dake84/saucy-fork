@@ -1,0 +1,77 @@
+name: Deploy to Convex
+
+# Called by deploy-staging.yml and deploy.yml, which decide when it runs.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: The GitHub environment with the deploy key of the target
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  # The checks of a pull request, on the commit that gets deployed.
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Only from main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Deployments start from main only."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          # No shared cache in the job that gets the deploy key.
+          package-manager-cache: false
+      - run: npm ci
+      # Without the client id, the apps would go live with no way to sign in.
+      - name: Check the settings of the environment
+        env:
+          HAS_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY != '' }}
+          VITE_WORKOS_CLIENT_ID: ${{ vars.VITE_WORKOS_CLIENT_ID }}
+        run: |
+          if [ "$HAS_DEPLOY_KEY" != "true" ] || [ -z "$VITE_WORKOS_CLIENT_ID" ]; then
+            echo "::error::The environment needs the secret CONVEX_DEPLOY_KEY and the variable VITE_WORKOS_CLIENT_ID."
+            exit 1
+          fi
+      # The deploy key alone picks the deployment, so no step passes --prod.
+      # A failed schema check prints the row that does not fit, and this log is
+      # public. So the output stays on the runner: never print or upload it.
+      - name: Deploy the backend
+        working-directory: packages/backend
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: |
+          if npx convex deploy > "$RUNNER_TEMP/deploy.log" 2>&1; then
+            echo "Backend deployed."
+          else
+            if grep -q "Schema validation failed" "$RUNNER_TEMP/deploy.log"; then
+              echo "::error::Schema validation failed: the data does not fit the schema."
+            fi
+            echo "::error::The backend was not deployed. The output is withheld, it can contain private data."
+            exit 1
+          fi
+      - name: Deploy the recipe site
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          VITE_WORKOS_CLIENT_ID: ${{ vars.VITE_WORKOS_CLIENT_ID }}
+        run: npm run upload:site -w @saucy-fork/backend
+      - name: Deploy the kitchen app
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          VITE_WORKOS_CLIENT_ID: ${{ vars.VITE_WORKOS_CLIENT_ID }}
+        run: npm run upload:kitchen -w @saucy-fork/backend

@@ -60,3 +60,6 @@ npm run upload:kitchen -w @saucy-fork/backend
 ```
 
 The site is served at `https://<deployment>.convex.site/`, the kitchen app at `/kitchen/`.
+
+GitHub Actions do this for staging after a merge and for production on a click, see
+[AGENTS.md](./AGENTS.md#deploying).

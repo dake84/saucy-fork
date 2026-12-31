@@ -2,13 +2,16 @@ name: CI
 
 on:
   pull_request:
+  # The deployment runs the same checks before it starts.
+  workflow_call:
 
 permissions:
   contents: read
 
 # A new push to a pull request cancels the run for the previous one.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  # Outside a pull request every run has a group of its own.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
