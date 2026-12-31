@@ -8,12 +8,12 @@
 - **Frontend:** Convex static hosting
 - **Convex deployment:** not deployed
 - **Components:** @convex-dev/r2, @convex-dev/rate-limiter, @convex-dev/static-hosting
-- **Partner stack:** convex, workos, treg, assemblyai, revyl
+- **Partner stack:** convex, workos, treg, assemblyai, revyl, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T16:04:40Z
+- **Last updated:** 2026-12-31T16:43:58Z
 
 ## Partner evidence
 
@@ -22,6 +22,7 @@
 - **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
 - **Revyl:** build tooling, a proof-of-change run for pull requests labelled `revyl` or commented with `@revyl proof`, and the PR preview build (`.revyl/config.yaml`)
+- **Sentry:** error reports from both apps and the backend, off until a DSN is set; the backend posts its events directly (`packages/backend/browser/monitoring.ts`, `packages/backend/convex/monitoring.ts`, `packages/backend/convex/errorReports.ts`, `packages/backend/package.json`)
 
 ## Log
 
@@ -196,3 +197,6 @@ site opens the dish in the kitchen app instead of cook mode. No test run is show
 commit (`apps/kitchen/src/home/RecipeView.tsx`, `apps/kitchen/src/CookMode.tsx`,
 `apps/kitchen/src/route.ts`, `apps/kitchen/src/App.tsx`, `apps/kitchen/src/cook/session.ts`,
 `apps/site/src/kitchen.ts`, `apps/site/src/RecipePage.tsx`, `e2e/tests/smoke.spec.ts`).
+
+### 2026-12-31 - 669aaf1
+Both apps and the backend report errors to Sentry when a DSN is set, and stay silent without one. Each event is rebuilt from an allow list: no user, IP address, request or breadcrumbs, and messages lose quoted text and data. The backend posts its events directly, because Convex's own Sentry integration sends the user id. No DSN is checked in and no Sentry event is shown in the repository. Tests are in the repository (`packages/backend/convex/monitoring.test.ts`), and no run is shown (`packages/backend/browser/monitoring.ts`, `packages/backend/convex/errorReports.ts`, `packages/backend/convex/monitoring.ts`, `packages/backend/convex/http.ts`, `apps/kitchen/src/main.tsx`, `apps/site/src/main.tsx`).
