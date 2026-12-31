@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T03:24:20Z
+- **Last updated:** 2026-12-31T04:14:00Z
 
 ## Partner evidence
 
@@ -96,3 +96,9 @@ and below 768px the tags sit as chips under the bar. The Kitchen link keeps its 
 below 640px (`apps/site/src/index.css`, `apps/site/src/App.tsx`,
 `apps/site/src/RecipePage.tsx`, `apps/site/src/CookbookPage.tsx`,
 `apps/site/src/Reviews.tsx`, `apps/site/src/AccountMenu.tsx`, `apps/site/DESIGN.md`).
+
+### 2026-12-31 - f45d07c
+Pinned ws and minimatch past known vulnerabilities with npm overrides in the root
+`package.json`, and updated the lockfile to match. This is dependency maintenance only:
+the commit changes the manifest and lockfile, not app source
+(`package.json`, `package-lock.json`).
