@@ -1,0 +1,21 @@
+name: Deploy production
+
+# Only the owner's click starts it. Keep it the only trigger.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two at once, and a running deployment is not cancelled.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  production:
+    uses: ./.github/workflows/deploy-convex.yml
+    with:
+      environment: production
+    # Without this, the called job does not see the environment's secret.
+    secrets: inherit

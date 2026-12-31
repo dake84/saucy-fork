@@ -31,6 +31,25 @@ recipe hands-free at the stove. Recipes you publish appear on a public recipe si
 Convex serves both apps (`@convex-dev/static-hosting`): the site at `/`, the kitchen app at
 `/kitchen/`, our HTTP routes under `/api`. Load files from `public/` via `import.meta.env.BASE_URL`.
 
+## Deploying
+
+GitHub Actions deploy the backend, then the recipe site, then the kitchen app, after the checks of
+`ci.yml` passed (`.github/workflows/deploy-convex.yml`).
+
+- **Staging** (environment `convex-staging`) deploys by itself after a merge to `main` that changes the
+  apps, the backend, the dependencies or these workflows. Markdown and `spec/` alone do not.
+- **Production** (environment `production`) deploys only when the owner starts it on `main`: Actions →
+  _Deploy production_ → _Run workflow_, or `gh workflow run deploy.yml`. Never add another trigger,
+  and do not start it without the owner's approval.
+
+Each environment holds the secret `CONVEX_DEPLOY_KEY` (a deploy key of its deployment that may deploy
+and run internal functions, which the upload of the apps needs) and the variable
+`VITE_WORKOS_CLIENT_ID`, both usable by `main` only. The backend's own variables are set in each
+Convex deployment. There are no preview deployments.
+
+The log of the backend step stays empty on purpose: a failed schema check would print private data
+into a public log. To see why it failed, the owner runs `npx convex deploy` with that key by hand.
+
 ## Rules
 
 - **This repository is public.** Never commit secrets, deployment names, passcodes or anything
