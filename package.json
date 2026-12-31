@@ -5,13 +5,15 @@
   "packageManager": "npm@11.21.3",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "e2e"
   ],
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "eslint . --max-warnings 0",
+    "test:e2e": "npm run test -w @saucy-fork/e2e --",
     "format": "prettier --write ."
   },
   "devDependencies": {

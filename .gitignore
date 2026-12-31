@@ -31,6 +31,10 @@ next-env.d.ts
 .playwright-mcp
 *.tsbuildinfo
 
+# The integration test's own backend, builds and results
+.e2e
+e2e/test-results
+
 # The spec page is no workspace and installs on its own
 spec/node_modules
 spec/dist

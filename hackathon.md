@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T01:37:11Z
+- **Last updated:** 2026-12-31T01:53:32Z
 
 ## Partner evidence
 
@@ -62,3 +62,11 @@ adds tables for talks and households, minutes on recipes, and indexes by owner a
 (`packages/backend/convex/plan.ts`, `packages/backend/convex/planning.ts`,
 `packages/backend/convex/household.ts`, `packages/backend/convex/kitchen.ts`,
 `packages/backend/convex/schema.ts`, `apps/kitchen/src/home/StartScreen.tsx`).
+
+### 2026-12-31 - feac457
+Added a browser test for both apps, configured to run in CI on every pull request. It
+opens the recipe site and the kitchen sign-in page at phone and desktop size and checks
+for console errors, outside calls and sideways scrolling. It runs on a local Convex
+backend, so it needs no account or key. The kitchen app's hosted base path now ends in a
+slash so its files load (`e2e/run.mjs`, `e2e/tests/smoke.spec.ts`, `e2e/recipes.jsonl`,
+`.github/workflows/ci.yml`, `apps/kitchen/vite.config.ts`).
