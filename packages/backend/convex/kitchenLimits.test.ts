@@ -83,15 +83,56 @@ describe("the kitchen routes", () => {
 
 describe("the test cook", () => {
   const asTester = (t: Test) => t.withIdentity({ subject: "user_tester" });
-  const reads = ["/access", "/recipe", "/dishes", "/household"];
+  const reads = ["/access", "/recipe", "/dishes"];
 
   it.each(paths.filter((path) => !reads.includes(path)))(
-    "%s is closed to them: it spends money or changes something",
+    "%s is closed to them: it spends, changes or is private",
     async (path) => {
       vi.stubEnv("TEST_COOK_WORKOS_USER_ID", "user_tester");
       expect((await post(asTester(setup()), path)).status).toBe(403);
     },
   );
+
+  it("sees the dishes without the cook's history", async () => {
+    vi.stubEnv("TEST_COOK_WORKOS_USER_ID", "user_tester");
+    const t = setup();
+    await t.run(async (ctx) => {
+      const soup = {
+        owner: "owner",
+        tags: [],
+        servings: 2,
+        ingredients: [{ name: "leek", amount: "1" }],
+        steps: [{ text: "Cook.", uses: ["leek"] }],
+      };
+      const recipeId = await ctx.db.insert("recipes", {
+        ...soup,
+        title: "Soup",
+        visibility: "public",
+      });
+      await ctx.db.insert("recipes", {
+        ...soup,
+        title: "Unfinished",
+        visibility: "draft",
+      });
+      await ctx.db.insert("cookings", {
+        owner: "owner",
+        sessionId: "one",
+        recipeId,
+      });
+      await ctx.db.insert("notes", {
+        owner: "owner",
+        recipeId,
+        text: "private",
+      });
+    });
+    const dishes = await (await post(asTester(t), "/dishes")).json();
+    expect(dishes).toHaveLength(1);
+    expect(dishes[0]).toMatchObject({
+      notes: [],
+      cookedAt: null,
+      timesCooked: 0,
+    });
+  });
 });
 
 describe("the limits of the paid services", () => {

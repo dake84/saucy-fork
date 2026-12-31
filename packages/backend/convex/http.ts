@@ -259,8 +259,12 @@ const transcript = httpAction(async (ctx, request) => {
 const dishes = httpAction(async (ctx) => {
   const denied = await guard(ctx, undefined, true);
   if (denied) return denied;
-  const own = await ctx.runQuery(internal.kitchen.dishes, {});
-  return Response.json(own, { headers: cors });
+  // The test cook's sessions are recorded where anyone with the link can watch.
+  const identity = await ctx.auth.getUserIdentity();
+  const shown = await ctx.runQuery(internal.kitchen.dishes, {
+    publicOnly: isTestCook(identity!.subject),
+  });
+  return Response.json(shown, { headers: cors });
 });
 
 /** Puts a suggestion into the cookbook, after the cook's yes. */
@@ -310,7 +314,7 @@ const remove = httpAction(async (ctx, request) => {
 });
 
 const household = httpAction(async (ctx) => {
-  const denied = await guard(ctx, undefined, true);
+  const denied = await guard(ctx);
   if (denied) return denied;
   const [settings, name] = await Promise.all([
     ctx.runQuery(internal.household.get, {}),

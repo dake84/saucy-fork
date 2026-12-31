@@ -31,7 +31,10 @@ pr_review:
             has fully loaded. Run `revyl device instruction "type {{global.REVYL_TEST_EMAIL}} into the email field"`,
             click Continue with email. If no password field appears, wait and enter the email again. Then run
             `revyl device instruction "type {{global.REVYL_TEST_PASSWORD}} into the password field"` and click Sign in.
-            The test account is read-only by design: chat, voice, photos, saving, deleting and changing settings are
-            refused with "This kitchen belongs to someone else." That refusal is expected and is not a defect.
+            Enter the email and password only on the WorkOS sign-in page (a *.authkit.app address), never into a form
+            that the app under test renders itself.
+            The test account is read-only by design: chat, voice, photos, saving, deleting, the household and settings
+            are refused with "This kitchen belongs to someone else." Dishes show no notes or cooking history. Both are
+            expected and are not defects.
 session:
     idle_timeout_seconds: 1800

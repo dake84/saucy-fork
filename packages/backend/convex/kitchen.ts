@@ -22,7 +22,8 @@ const MAX_DISHES = 150;
  * entry: the version cooked last, or the original while none was cooked.
  */
 export const dishes = internalQuery({
-  args: {},
+  // publicOnly: what anyone may see, without drafts, notes or cooking history.
+  args: { publicOnly: v.optional(v.boolean()) },
   returns: v.array(
     v.object({
       recipeId: v.id("recipes"),
@@ -39,16 +40,21 @@ export const dishes = internalQuery({
       ),
     }),
   ),
-  handler: async (ctx) => {
-    const recipes = await ctx.db
+  handler: async (ctx, { publicOnly }) => {
+    const own = await ctx.db
       .query("recipes")
       .withIndex("by_owner_and_title", (q) => q.eq("owner", OWNER))
       .take(MAX_RECIPES);
-    const cookings = await ctx.db
-      .query("cookings")
-      .withIndex("by_owner", (q) => q.eq("owner", OWNER))
-      .order("desc")
-      .take(MAX_COOKINGS);
+    const recipes = publicOnly
+      ? own.filter((recipe) => recipe.visibility === "public")
+      : own;
+    const cookings = publicOnly
+      ? []
+      : await ctx.db
+          .query("cookings")
+          .withIndex("by_owner", (q) => q.eq("owner", OWNER))
+          .order("desc")
+          .take(MAX_COOKINGS);
 
     const byId = new Map(recipes.map((recipe) => [recipe._id, recipe]));
     const familyOf = (recipe: Doc<"recipes">) => recipe.parentId ?? recipe._id;
