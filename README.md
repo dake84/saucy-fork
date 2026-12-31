@@ -84,6 +84,28 @@ with `npx convex run dishImages:addAiNotes` (in `packages/backend`, safe to run 
 Once photos are in R2, keep the variables set: without them these photos are not shown, and they cannot
 be replaced or deleted.
 
+## Copy recipes to another deployment
+
+Copies the published recipes of one deployment into another, for example from staging into
+production: ingredients, translations, tags, times, versions and the shown photo with its AI mark.
+Drafts, notes, talks, cookings, household, accounts, ratings, comments, raw photos and the cook's own
+source photos stay where they are.
+
+Both deployments need a backend that has `recipeCopy.ts`, and your Convex login needs access to
+both. Name the source and the target; there is no default:
+
+```bash
+npm run copy:recipes -w @saucy-fork/backend -- --from <deployment> --to <deployment>
+```
+
+This only says how many recipes and photos it would create or change. Add `--confirm` to copy. A
+deployment is whatever `npx convex run --deployment` accepts.
+
+It is safe to run again: a recipe copied before is updated, and nothing is deleted. So a recipe that
+was unpublished or deleted at the source stays at the target, one you unpublished at the target stays
+unpublished, and one you deleted there is created again. A photo you replaced at the target is kept.
+Changes made to the text of a copy at the target are overwritten.
+
 ## Host on Convex
 
 ```bash

@@ -53,8 +53,11 @@ const importRecipeValidator = v.object({
   steps: recipeFields.steps,
 });
 
-/** Inserts or updates a canonical ingredient entity by normalized key. */
-async function upsertIngredient(
+/**
+ * Inserts or updates a canonical ingredient entity by normalized key. An update
+ * keeps the aliases and names the input leaves out, unless `replace` is set.
+ */
+export async function upsertIngredient(
   ctx: MutationCtx,
   input: {
     name: string;
@@ -63,6 +66,7 @@ async function upsertIngredient(
     aliases?: string[];
     names?: Record<string, string>;
   },
+  { replace = false } = {},
 ): Promise<Id<"ingredients">> {
   const name = input.name.trim();
   const key = ingredientKey(name);
@@ -75,8 +79,10 @@ async function upsertIngredient(
       name,
       category: input.category,
       pantry: input.pantry,
-      ...(input.aliases !== undefined ? { aliases: input.aliases } : {}),
-      ...(input.names !== undefined ? { names: input.names } : {}),
+      ...(replace || input.aliases !== undefined
+        ? { aliases: input.aliases }
+        : {}),
+      ...(replace || input.names !== undefined ? { names: input.names } : {}),
     });
     return existing._id;
   }
@@ -93,7 +99,7 @@ async function upsertIngredient(
 }
 
 /** Replaces the join-table rows linking a recipe to its ingredient entities. */
-async function syncRecipeIngredients(
+export async function syncRecipeIngredients(
   ctx: MutationCtx,
   recipeId: Id<"recipes">,
   links: Array<{

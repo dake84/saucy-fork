@@ -18,6 +18,7 @@
     "dev": "convex dev",
     "typecheck": "tsc -p convex/tsconfig.json",
     "test": "vitest run",
+    "copy:recipes": "node copyRecipes.mjs",
     "upload:site": "static-hosting upload --component siteHosting --dist ../../apps/site/dist --build-command 'npm run build -w @saucy-fork/site'",
     "upload:kitchen": "static-hosting upload --component kitchenHosting --dist ../../apps/kitchen/dist --build-command 'npm run build -w @saucy-fork/kitchen'"
   },

@@ -124,9 +124,12 @@ export const setImage = internalMutation({
     ),
     uploads: v.array(v.id("_storage")),
     isAi: v.boolean(),
+    isEdit: v.optional(v.boolean()),
+    copiedImage: v.optional(v.string()),
   },
   returns: v.boolean(),
-  handler: async (ctx, { recipeId, photo, uploads, isAi }) => {
+  handler: async (ctx, args) => {
+    const { recipeId, photo, uploads, isAi, isEdit, copiedImage } = args;
     const recipe = await ctx.db.get("recipes", recipeId);
     if (!recipe) return false;
     await deleteFiles(
@@ -143,6 +146,8 @@ export const setImage = internalMutation({
       r2Image: undefined,
       ...photo,
       imageIsAi: isAi,
+      imageIsAiEdit: isEdit,
+      copiedImage,
     });
     return true;
   },
@@ -296,6 +301,7 @@ export const aiPhotos = internalQuery({
         imageSourceId: v.optional(v.id("_storage")),
         imageVariants: v.optional(imageVariantsValidator),
         r2Image: v.optional(r2ImageValidator),
+        imageIsAiEdit: v.optional(v.boolean()),
       }),
     ),
     cursor: v.string(),
@@ -308,12 +314,13 @@ export const aiPhotos = internalQuery({
     return {
       found: page
         .filter((recipe) => recipe.imageIsAi)
-        .map(({ _id, imageId, imageSourceId, imageVariants, r2Image }) => ({
-          recipeId: _id,
-          imageId,
-          imageSourceId,
-          imageVariants,
-          r2Image,
+        .map((recipe) => ({
+          recipeId: recipe._id,
+          imageId: recipe.imageId,
+          imageSourceId: recipe.imageSourceId,
+          imageVariants: recipe.imageVariants,
+          r2Image: recipe.r2Image,
+          imageIsAiEdit: recipe.imageIsAiEdit,
         })),
       cursor: continueCursor,
       isDone,
