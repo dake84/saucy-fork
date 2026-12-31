@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T15:13:18Z
+- **Last updated:** 2026-12-31T15:46:23Z
 
 ## Partner evidence
 
@@ -175,3 +175,15 @@ The route is `?write`, and the suggest endpoint takes an optional `source` (`app
 `packages/backend/convex/http.ts`, `packages/backend/convex/planning.ts`,
 `packages/backend/convex/plan.ts`, `packages/backend/convex/kitchen.test.ts`). The
 tests are in the repository, and no run of them is shown.
+
+### 2026-12-31 - 313d437
+A saved dish can be adapted instead of started over. "Adapt" opens it in the suggestion
+view with a typed or suggested wish and a preview of the changes, and "Save as variant"
+stores the result as a public variant that hangs on the original. The original stays as
+it is, and each dish page links to its variants and back to the original. An adaptation
+that is unchanged or taken back stores no copy. Adds the `/adapt` and `/save-variant`
+routes and a variant summary in the dish view (`packages/backend/convex/kitchen.ts`,
+`packages/backend/convex/http.ts`, `packages/backend/convex/lineage.ts`,
+`packages/backend/convex/plan.ts`, `packages/backend/convex/site.ts`,
+`apps/kitchen/src/home/RecipeView.tsx`, `apps/kitchen/src/home/SuggestionScreen.tsx`).
+The tests are in the repository, and no run of them is shown.
