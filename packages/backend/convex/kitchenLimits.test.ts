@@ -81,6 +81,19 @@ describe("the kitchen routes", () => {
   });
 });
 
+describe("the test cook", () => {
+  const asTester = (t: Test) => t.withIdentity({ subject: "user_tester" });
+  const reads = ["/access", "/recipe", "/dishes", "/household"];
+
+  it.each(paths.filter((path) => !reads.includes(path)))(
+    "%s is closed to them: it spends money or changes something",
+    async (path) => {
+      vi.stubEnv("TEST_COOK_WORKOS_USER_ID", "user_tester");
+      expect((await post(asTester(setup()), path)).status).toBe(403);
+    },
+  );
+});
+
 describe("the limits of the paid services", () => {
   it.each([
     ["/product-photo", 10],
