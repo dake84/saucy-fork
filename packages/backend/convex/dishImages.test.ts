@@ -11,7 +11,11 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import {
   addRecipe,
+  EDITED,
   files,
+  GENERATED,
+  NO_NOTE,
+  noteOf,
   load,
   phonePhoto,
   upload,
@@ -77,6 +81,123 @@ describe("the variants of a photo", () => {
     });
     const { imageVariants } = await load(t, recipeId);
     expect(imageVariants?.map(({ width }) => width)).toEqual([480, 600]);
+  });
+});
+
+/** A phone photo that brings XMP of its own along. */
+const photoWithXmp = async () =>
+  new Uint8Array(
+    await sharp(await phonePhoto())
+      .keepExif()
+      .withXmp(
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/"><secret>Cook</secret></x:xmpmeta>',
+      )
+      .toBuffer(),
+  );
+
+const notesOf = async (t: Test, recipeId: Id<"recipes">) => {
+  const { imageVariants = [] } = await load(t, recipeId);
+  return Promise.all(
+    imageVariants.map(async ({ id }) => noteOf(await bytesOf(t, id))),
+  );
+};
+
+/** Attaches a photo and takes the note out of its variants again. */
+async function withoutNote(t: Test, sourceId?: Id<"_storage">) {
+  const recipeId = await addRecipe(t);
+  await t.action(internal.dishImages.attach, {
+    recipeId,
+    imageId: await upload(t, await phonePhoto()),
+    ...(sourceId ? { sourceId } : {}),
+    isAi: false,
+  });
+  await t.run((ctx) => ctx.db.patch("recipes", recipeId, { imageIsAi: true }));
+  return recipeId;
+}
+
+describe("the AI note", () => {
+  it.each([
+    ["a generated picture", false, true, GENERATED],
+    ["a picture made from an own photo", true, true, EDITED],
+    ["an own photo", false, false, NO_NOTE],
+  ])(
+    "is all the metadata of %s's variants, the raw files stay",
+    async (_, fromOwn, isAi, expected) => {
+      const t = setup();
+      const recipeId = await addRecipe(t);
+      const raw = await photoWithXmp();
+      const own = await photoWithXmp();
+      const sourceId = fromOwn ? await upload(t, own) : undefined;
+      await t.action(internal.dishImages.attach, {
+        recipeId,
+        imageId: await upload(t, raw),
+        ...(sourceId ? { sourceId } : {}),
+        isAi,
+      });
+
+      expect(await notesOf(t, recipeId)).toEqual([
+        expected,
+        expected,
+        expected,
+      ]);
+      const recipe = await load(t, recipeId);
+      expect(await bytesOf(t, recipe.imageId!)).toEqual(raw);
+      if (sourceId) expect(await bytesOf(t, sourceId)).toEqual(own);
+    },
+  );
+
+  it("is added to old variants once, and the old files go", async () => {
+    const t = setup();
+    const source = await upload(t, await phonePhoto(900, 900));
+    const generated = await withoutNote(t);
+    const edited = await withoutNote(t, source);
+    const own = await addRecipe(t);
+    await t.action(internal.dishImages.attach, {
+      recipeId: own,
+      imageId: await upload(t, await phonePhoto()),
+      isAi: false,
+    });
+    const before = await load(t, edited);
+    const raw = await bytesOf(t, before.imageId!);
+    const sourceBytes = await bytesOf(t, source);
+    const ownBefore = await load(t, own);
+    const count = (await files(t)).length;
+
+    expect(await t.action(internal.dishImages.addAiNotes, {})).toEqual({
+      remade: 2,
+      failed: 0,
+    });
+    expect((await notesOf(t, generated))[0]).toEqual(GENERATED);
+    expect(await notesOf(t, edited)).toEqual([EDITED, EDITED, EDITED]);
+    expect(await load(t, own)).toEqual(ownBefore);
+    const after = await load(t, edited);
+    expect(after.imageId).toBe(before.imageId);
+    expect(after.imageSourceId).toBe(source);
+    expect(await bytesOf(t, after.imageId!)).toEqual(raw);
+    expect(await bytesOf(t, source)).toEqual(sourceBytes);
+    const left = await files(t);
+    expect(left).toHaveLength(count);
+    for (const { id } of before.imageVariants!) expect(left).not.toContain(id);
+
+    expect(await t.action(internal.dishImages.addAiNotes, {})).toEqual({
+      remade: 0,
+      failed: 0,
+    });
+    expect(await files(t)).toEqual(left);
+  });
+
+  it("is in the variants the backfill makes", async () => {
+    const t = setup();
+    const recipeId = await addRecipe(t, await upload(t, await phonePhoto()));
+    await t.run((ctx) =>
+      ctx.db.patch("recipes", recipeId, { imageIsAi: true }),
+    );
+    await t.action(internal.dishImages.backfill, {});
+    expect(await notesOf(t, recipeId)).toEqual([
+      GENERATED,
+      GENERATED,
+      GENERATED,
+    ]);
   });
 });
 

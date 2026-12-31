@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T11:55:13Z
+- **Last updated:** 2026-12-31T14:18:30Z
 
 ## Partner evidence
 
@@ -21,7 +21,7 @@
 - **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
-- **Revyl:** build tooling, a PR preview build and proof-of-change run for pull requests (`.revyl/config.yaml`)
+- **Revyl:** build tooling, a proof-of-change run for pull requests labelled `revyl` or commented with `@revyl proof`, and the PR preview build (`.revyl/config.yaml`)
 
 ## Log
 
@@ -136,3 +136,13 @@ and is not sent again by itself. Every Claude call now names one model in one fi
 (`packages/backend/convex/model.ts`, `packages/backend/convex/cook.ts`,
 `packages/backend/convex/plan.ts`, `packages/backend/convex/http.ts`,
 `apps/kitchen/src/cook/useConversation.ts`, `apps/kitchen/src/home/usePlanner.ts`).
+
+### 2026-12-31 - b65e47d
+Every WebP copy of a generated dish photo now carries a machine-readable AI note in its
+XMP metadata: IPTC digital source type "trainedAlgorithmicMedia", credit "Saucy Fork". A
+picture made from the cook's own photo says "compositeWithTrainedAlgorithmicMedia", and
+an own photo gets no note. The raw files are still never served. Copies made before this
+get the note from `dishImages:addAiNotes`, which the README says to run once per deployment
+(`packages/backend/convex/imageVariants.ts`, `packages/backend/convex/dishImages.ts`,
+`packages/backend/convex/recipes.ts`, `packages/backend/convex/dishImages.test.ts`, `README.md`).
+Tests are in the repository; this change has not run against a deployment yet.

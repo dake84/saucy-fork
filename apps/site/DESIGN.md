@@ -382,7 +382,7 @@ The site's signature. Where a dish has no photo, its first ingredients stand at 
 
 ### Dish Photo
 
-Fills its frame (`object-cover`). A generated picture always carries the label "AI image": white on ink, 1rem bold, 10px from the lower left corner. The label is the whole marking; no file carries a watermark.
+Fills its frame (`object-cover`). A generated picture always carries the label "AI image": white on ink, 1rem bold, 10px from the lower left corner. The label is the whole visible marking; no file carries a watermark, only a machine-readable AI note in its metadata.
 
 The picture comes as WebP in several widths (`srcset`); each place states in `sizes` how wide it shows it. The first photo of a page loads with high priority, the first three tiles load eagerly, all others when they come near.
 

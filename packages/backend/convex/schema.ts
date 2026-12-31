@@ -51,7 +51,7 @@ export const recipeTranslationValidator = v.object({
   steps: recipeFields.steps,
 });
 
-/** The files the pages show of a photo: WebP without metadata. */
+/** The files the pages show of a photo: WebP, no metadata but an AI note. */
 export const imageVariantsValidator = v.array(
   v.object({ id: v.id("_storage"), width: v.number() }),
 );

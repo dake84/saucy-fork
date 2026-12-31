@@ -64,3 +64,70 @@ export async function withPhoto(t: Test) {
   });
   return { recipeId, imageId, sourceId };
 }
+
+/**
+ * All the XMP of a file, what its AI note says, and that the file has no other
+ * metadata.
+ */
+export async function noteOf(file: Uint8Array) {
+  const { xmp, exif, iptc, icc, orientation } = await sharp(file).metadata();
+  const text = xmp?.toString() ?? "";
+  const said = (pattern: RegExp) => pattern.exec(text)?.[1];
+  return {
+    packet: xmp?.toString(),
+    sourceType: said(/Iptc4xmpExt:DigitalSourceType="([^"]*)"/),
+    credit: said(/photoshop:Credit="([^"]*)"/),
+    description: said(/<dc:description>.*?<rdf:li[^>]*>([^<]*)</),
+    other: [exif, iptc, icc, orientation].filter(
+      (value) => value !== undefined,
+    ),
+  };
+}
+
+const TYPES = "http://cv.iptc.org/newscodes/digitalsourcetype/";
+
+/**
+ * The whole XMP a file may hold, written out here so that nothing added to the
+ * code that writes it passes unseen.
+ */
+const packet = (
+  sourceType: string,
+  description: string,
+) => `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
+    xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+    xmlns:dc="http://purl.org/dc/elements/1.1/"
+    Iptc4xmpExt:DigitalSourceType="${TYPES}${sourceType}"
+    photoshop:Credit="Saucy Fork">
+   <dc:description><rdf:Alt><rdf:li xml:lang="x-default">${description}</rdf:li></rdf:Alt></dc:description>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="r"?>`;
+export const GENERATED = {
+  packet: packet("trainedAlgorithmicMedia", "AI-generated image by Saucy Fork"),
+  sourceType: `${TYPES}trainedAlgorithmicMedia`,
+  credit: "Saucy Fork",
+  description: "AI-generated image by Saucy Fork",
+  other: [],
+};
+export const EDITED = {
+  packet: packet(
+    "compositeWithTrainedAlgorithmicMedia",
+    "AI-edited photo by Saucy Fork",
+  ),
+  sourceType: `${TYPES}compositeWithTrainedAlgorithmicMedia`,
+  credit: "Saucy Fork",
+  description: "AI-edited photo by Saucy Fork",
+  other: [],
+};
+export const NO_NOTE = {
+  packet: undefined,
+  sourceType: undefined,
+  credit: undefined,
+  description: undefined,
+  other: [],
+};

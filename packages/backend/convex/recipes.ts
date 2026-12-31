@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -176,6 +176,7 @@ export const inStorage = internalQuery({
         imageId: v.id("_storage"),
         imageSourceId: v.optional(v.id("_storage")),
         imageVariants: v.optional(imageVariantsValidator),
+        imageIsAi: v.optional(v.boolean()),
       }),
     ),
     cursor: v.string(),
@@ -186,11 +187,21 @@ export const inStorage = internalQuery({
       .query("recipes")
       .paginate({ cursor, numItems: 100 });
     return {
-      found: page.flatMap(({ _id, imageId, imageSourceId, imageVariants }) =>
-        imageId
-          ? [{ recipeId: _id, imageId, imageSourceId, imageVariants }]
-          : [],
-      ),
+      found: page.flatMap((recipe) => {
+        const { _id, imageId, imageSourceId, imageVariants, imageIsAi } =
+          recipe;
+        return imageId
+          ? [
+              {
+                recipeId: _id,
+                imageId,
+                imageSourceId,
+                imageVariants,
+                imageIsAi,
+              },
+            ]
+          : [];
+      }),
       cursor: continueCursor,
       isDone,
     };
@@ -267,5 +278,127 @@ export const moveImage = internalMutation({
     }
     await deleteFiles(ctx, imageFiles(recipe), shared);
     return true;
+  },
+});
+
+/** A page of the recipes with a generated photo, for `dishImages.addAiNotes`. */
+export const aiPhotos = internalQuery({
+  args: { cursor: v.union(v.string(), v.null()) },
+  returns: v.object({
+    found: v.array(
+      v.object({
+        recipeId: v.id("recipes"),
+        imageId: v.optional(v.id("_storage")),
+        imageSourceId: v.optional(v.id("_storage")),
+        imageVariants: v.optional(imageVariantsValidator),
+        r2Image: v.optional(r2ImageValidator),
+      }),
+    ),
+    cursor: v.string(),
+    isDone: v.boolean(),
+  }),
+  handler: async (ctx, { cursor }) => {
+    const { page, continueCursor, isDone } = await ctx.db
+      .query("recipes")
+      .paginate({ cursor, numItems: 100 });
+    return {
+      found: page
+        .filter((recipe) => recipe.imageIsAi)
+        .map(({ _id, imageId, imageSourceId, imageVariants, r2Image }) => ({
+          recipeId: _id,
+          imageId,
+          imageSourceId,
+          imageVariants,
+          r2Image,
+        })),
+      cursor: continueCursor,
+      isDone,
+    };
+  },
+});
+
+/** The variants of a photo, where they are kept. */
+const variantsValidator = v.union(
+  v.object({ stored: imageVariantsValidator }),
+  v.object({ r2: r2ImageValidator.fields.variants }),
+);
+
+type Variants = Infer<typeof variantsValidator>;
+
+const namesOf = (variants: Variants) =>
+  "stored" in variants
+    ? variants.stored.map(({ id }) => id as string)
+    : variants.r2.map(({ key }) => key);
+
+const variantsOf = (recipe: Doc<"recipes">, kind: Variants): Variants =>
+  "stored" in kind
+    ? { stored: recipe.imageVariants ?? [] }
+    : { r2: recipe.r2Image?.variants ?? [] };
+
+async function deleteVariants(ctx: MutationCtx, variants: Variants) {
+  if ("stored" in variants) {
+    await deleteFiles(
+      ctx,
+      variants.stored.map(({ id }) => id),
+    );
+  } else {
+    await deleteObjects(
+      ctx,
+      variants.r2.map(({ key }) => ({ bucket: "public" as const, key })),
+    );
+  }
+}
+
+/**
+ * For `dishImages.addAiNotes`: the recipe now shows the variants `to`, and the
+ * files of `from` are deleted. Deletes those of `to` instead and returns false
+ * if the photo changed meanwhile.
+ */
+export const swapVariants = internalMutation({
+  args: {
+    recipeId: v.id("recipes"),
+    from: variantsValidator,
+    to: variantsValidator,
+  },
+  returns: v.boolean(),
+  handler: async (ctx, { recipeId, from, to }) => {
+    const recipe = await ctx.db.get("recipes", recipeId);
+    const unchanged =
+      recipe &&
+      namesOf(variantsOf(recipe, from)).join() === namesOf(from).join();
+    if (!unchanged) {
+      await deleteVariants(ctx, to);
+      return false;
+    }
+    if ("stored" in to) {
+      await ctx.db.patch("recipes", recipeId, { imageVariants: to.stored });
+    } else {
+      await ctx.db.patch("recipes", recipeId, {
+        r2Image: { ...recipe.r2Image!, variants: to.r2 },
+      });
+    }
+    await deleteVariants(ctx, from);
+    return true;
+  },
+});
+
+/**
+ * Deletes variants in R2 that did not become a photo's, unless the recipe has
+ * them. For those in Convex storage there is `discardImage`.
+ */
+export const dropVariants = internalMutation({
+  args: {
+    recipeId: v.id("recipes"),
+    variants: r2ImageValidator.fields.variants,
+  },
+  returns: v.null(),
+  handler: async (ctx, { recipeId, variants }) => {
+    const recipe = await ctx.db.get("recipes", recipeId);
+    const used = recipe?.r2Image?.variants.map(({ key }) => key) ?? [];
+    // They are made and swapped together: the recipe has all or none.
+    if (!variants.some(({ key }) => used.includes(key))) {
+      await deleteVariants(ctx, { r2: variants });
+    }
+    return null;
   },
 });

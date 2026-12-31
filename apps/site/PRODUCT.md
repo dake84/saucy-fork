@@ -30,7 +30,7 @@ Unlike generic static recipe blogs, every recipe says so if nobody has cooked it
 - **In scope (full final scope):**
   - Browsable, searchable index of published recipes (`visibility === "public"`).
   - Shareable individual recipe pages with servings, tags, ingredients (`name`, `amount`), steps (`text`, `uses[]`, optional `timer`), and lineage links between originals and published forks (`parentId`).
-  - Dish photography: owner-uploaded photo after cooking, or server-generated image (Nano Banana, `gemini-3.1-flash-image`, via treg). The server keeps the raw files and never delivers them; pages get WebP copies in several widths without EXIF. The page lays an "AI image" label over generated pictures, which is the whole marking: no watermark is burned into any file.
+  - Dish photography: owner-uploaded photo after cooking, or server-generated image (Nano Banana, `gemini-3.1-flash-image`, via treg). The server keeps the raw files and never delivers them; pages get WebP copies in several widths without EXIF; copies of generated pictures carry a machine-readable AI note in XMP (IPTC digital source type, credit "Saucy Fork"). The page lays an "AI image" label over generated pictures, which is the whole visible marking: no watermark is burned into any file.
   - Ratings and comments on recipe pages (readable without login; posting requires WorkOS sign-in; owner can delete comments; spam protection and length limits enforced).
   - Secondary link/entry to `/kitchen/` for visitors who want to try the hands-free cooking demo.
 - **Privacy and security constraints:**

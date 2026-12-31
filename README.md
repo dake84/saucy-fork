@@ -78,6 +78,9 @@ Optional. Without it, dish photos are served from Convex storage and count again
    npx convex run dishImages:migrateToR2   # in packages/backend
    ```
 
+Generated photos carry a machine-readable AI note in each WebP copy. Copies made before that get it
+with `npx convex run dishImages:addAiNotes` (in `packages/backend`, safe to run again), with or without R2.
+
 Once photos are in R2, keep the variables set: without them these photos are not shown, and they cannot
 be replaced or deleted.
 

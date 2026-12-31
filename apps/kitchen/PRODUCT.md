@@ -59,7 +59,7 @@ variants, and remembers what to change next time. In a plain AI chat that is los
 ## Evidence on Hand
 
 One sample recipe (`packages/backend/convex/sampleRecipe.ts`). No dish photos, users, testimonials or
-usage numbers exist yet. Dish photos are the owner's own or generated and marked as AI images. Do not
+usage numbers exist yet. Dish photos are the owner's own or generated and marked as AI images (on the page, and in the metadata of the served files). Do not
 invent users, testimonials or numbers.
 
 ## Product Principles
