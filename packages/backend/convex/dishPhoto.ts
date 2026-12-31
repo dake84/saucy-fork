@@ -59,9 +59,9 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
  * (Gemini 3.1 Flash Image via treg).
  *
  * Accepts an ingredient list (plus optional title & backdrop ground) and an optional
- * user-uploaded photo of the cooked dish (`sourceImageId`). When a user photo is
- * provided, Nano Banana preserves the real dish while restyling it into the unified
- * Saucy Fork editorial studio format.
+ * user-uploaded photo of the cooked dish (`sourceImageId`), which the recipe
+ * then keeps. When a user photo is provided, Nano Banana preserves the real dish
+ * while restyling it into the unified Saucy Fork editorial studio format.
  */
 export const generateProductPhoto = internalAction({
   args: {
@@ -76,12 +76,10 @@ export const generateProductPhoto = internalAction({
     sourceImageId: v.optional(v.id("_storage")),
     /** Optional Saucy Fork studio backdrop color. Picked deterministically if omitted. */
     ground: v.optional(photoGroundValidator),
-    /** Optional recipe to attach the generated photo to immediately. */
-    recipeId: v.optional(v.id("recipes")),
+    /** The recipe that gets the photo. No photo is stored without one. */
+    recipeId: v.id("recipes"),
   },
   returns: v.object({
-    imageId: v.id("_storage"),
-    url: v.union(v.string(), v.null()),
     ground: photoGroundValidator,
     isAi: v.boolean(),
     usedSourcePhoto: v.boolean(),
@@ -206,17 +204,15 @@ export const generateProductPhoto = internalAction({
       new Blob([imageBytes], { type: outputMime }),
     );
 
-    if (recipeId) {
-      await ctx.runMutation(internal.recipes.setImage, {
-        recipeId,
-        imageId,
-        isAi: true,
-      });
-    }
+    // The model's picture and the cook's own photo are kept as raw files.
+    await ctx.runAction(internal.dishImages.attach, {
+      recipeId,
+      imageId,
+      ...(sourceImageId ? { sourceId: sourceImageId } : {}),
+      isAi: true,
+    });
 
     return {
-      imageId,
-      url: await ctx.storage.getUrl(imageId),
       ground: chosenGround,
       isAi: true,
       usedSourcePhoto,

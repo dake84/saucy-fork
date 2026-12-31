@@ -42,8 +42,12 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
 - **Gerichtfotos:** eigenes Foto nach dem Kochen; ohne eigenes Foto erzeugt die App ein Bild über treg.
   - Modell: Nano Banana (`google-ai.image-gen.gemini-3-1-flash-image`).
   - Fester Stil im Prompt passend zum Saucy-Fork-Look: Hintergrund in Chilirot, Eidottergelb, Weiß oder Schwarz.
-  - Sichtbar als KI-generiert: Die Website zeigt das Zeichen auf jedem erzeugten Bild. In der Bilddatei
-    selbst steht es nicht. Das Bild wird bei uns gespeichert, weil die Ergebnis-URL des Anbieters abläuft.
+  - Sichtbar als KI-generiert: Die Website legt „AI image“ über jedes erzeugte Bild. Das genügt als
+    Kennzeichnung; in die Bilddatei wird kein Wasserzeichen eingebrannt.
+  - Rohbilder werden gespeichert (das erzeugte Bild, weil die Ergebnis-URL des Anbieters abläuft, und das
+    eigene Foto, aus dem es entstand), aber nie ausgeliefert: Keine öffentliche Query gibt URL oder ID zurück.
+  - Ausgeliefert werden WebP-Fassungen in mehreren Breiten (bis 480, 800 und 1200 px) ohne EXIF-Daten,
+    auf dem Server erzeugt. Wird ein Bild ersetzt oder gelöscht, verschwinden alle seine Dateien.
   - Token `TREG_TOKEN` nur in Convex. In der Demo wird nichts erzeugt.
 - **Bewertungen und Kommentare** auf der Rezeptseite, nur mit Konto (WorkOS). Lesen geht ohne Konto.
 - Der Besitzer kann Kommentare löschen; dazu Spamschutz und Längenbegrenzung.
@@ -93,16 +97,16 @@ serverseitiges `fallbacks: "default"`.
 
 ## Datenmodell
 
-| Tabelle       | Felder                                                                                                                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recipes`     | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, parentId?, imageId?, imageIsAi?, ratings? (count, sum) |
-| `cookings`    | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                |
-| `notes`       | owner, recipeId, text                                                                                                                                                                                      |
-| `transcripts` | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                           |
-| `talks`       | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                       |
-| `households`  | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                            |
-| `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                            |
-| `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                  |
+| Tabelle       | Felder                                                                                                                                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipes`     | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, parentId?, imageId? (Rohbild), imageVariants?, imageSourceId?, imageIsAi?, ratings? (count, sum) |
+| `cookings`    | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                                                          |
+| `notes`       | owner, recipeId, text                                                                                                                                                                                                                                |
+| `transcripts` | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                                                                     |
+| `talks`       | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                                                                 |
+| `households`  | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                                                                      |
+| `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                                                                      |
+| `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                                                            |
 
 Öffentlich sind nur Rezepte. `cookings`, `notes`, `talks`, `households` und `transcripts` sind immer privat. Die Demo speichert keine Transkripte.
 

@@ -23,22 +23,26 @@ export const GROUND_DESCRIPTIONS: Record<
   yolk: {
     hex: "#ffc629",
     backdrop: "EGG YOLK YELLOW (#ffc629)",
-    vesselHint: "a sleek matte white ceramic plate/bowl or a matte black cast-iron skillet",
+    vesselHint:
+      "a sleek matte white ceramic plate/bowl or a matte black cast-iron skillet",
   },
   chilli: {
     hex: "#c81d1f",
     backdrop: "CHILLI RED (#c81d1f)",
-    vesselHint: "a modern matte white ceramic bowl/plate or a matte black stoneware baking dish",
+    vesselHint:
+      "a modern matte white ceramic bowl/plate or a matte black stoneware baking dish",
   },
   ink: {
     hex: "#14110f",
     backdrop: "DEEP CHARCOAL BLACK (#14110f)",
-    vesselHint: "a bold matte white ceramic bowl or plate for crisp high contrast",
+    vesselHint:
+      "a bold matte white ceramic bowl or plate for crisp high contrast",
   },
   white: {
     hex: "#f4f3f0",
     backdrop: "WARM OFF-WHITE (#f4f3f0)",
-    vesselHint: "a bold matte charcoal-black ceramic bowl or matte black cast-iron skillet for strong graphic contrast",
+    vesselHint:
+      "a bold matte charcoal-black ceramic bowl or matte black cast-iron skillet for strong graphic contrast",
   },
 };
 
@@ -155,7 +159,8 @@ export interface ParsedProductPhotoRequest {
   title?: string;
   ingredients: PhotoIngredient[];
   ground?: PhotoGround;
-  recipeId?: string;
+  /** The recipe that gets the photo. */
+  recipeId: string;
 }
 
 /** Validates and bounds user-supplied product photo inputs. */
@@ -215,13 +220,8 @@ export function parseProductPhotoInput(
     ground = body.ground as PhotoGround;
   }
 
-  let recipeId: string | undefined;
-  if (body.recipeId !== undefined && body.recipeId !== null) {
-    if (typeof body.recipeId !== "string" || !/^\w{1,64}$/.test(body.recipeId)) {
-      return null;
-    }
-    recipeId = body.recipeId;
-  }
+  const { recipeId } = body;
+  if (typeof recipeId !== "string" || !/^\w{1,64}$/.test(recipeId)) return null;
 
   return { title, ingredients, ground, recipeId };
 }

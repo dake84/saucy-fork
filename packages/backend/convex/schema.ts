@@ -51,6 +51,11 @@ export const recipeTranslationValidator = v.object({
   steps: recipeFields.steps,
 });
 
+/** The files the pages show of a photo: WebP without metadata. */
+export const imageVariantsValidator = v.array(
+  v.object({ id: v.id("_storage"), width: v.number() }),
+);
+
 export const transcriptFields = {
   /** When it was said, in milliseconds. Unique within a session. */
   at: v.number(),
@@ -115,7 +120,12 @@ export default defineSchema({
     translations: v.optional(v.record(v.string(), recipeTranslationValidator)),
     /** The original this one is a version of. Never a version itself. */
     parentId: v.optional(v.id("recipes")),
+    /** The photo as it was uploaded or generated. Never delivered. */
     imageId: v.optional(v.id("_storage")),
+    /** Made from `imageId`, narrowest first. */
+    imageVariants: v.optional(imageVariantsValidator),
+    /** The cook's own photo a generated one was made from. Never delivered. */
+    imageSourceId: v.optional(v.id("_storage")),
     /** The picture is generated. Every page that shows it must say so. */
     imageIsAi: v.optional(v.boolean()),
     /** Totals over the `ratings` of this version, kept by `reviews.rate`. */

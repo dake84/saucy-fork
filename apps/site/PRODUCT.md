@@ -30,7 +30,7 @@ Unlike generic static recipe blogs, every recipe says so if nobody has cooked it
 - **In scope (full final scope):**
   - Browsable, searchable index of published recipes (`visibility === "public"`).
   - Shareable individual recipe pages with servings, tags, ingredients (`name`, `amount`), steps (`text`, `uses[]`, optional `timer`), and lineage links between originals and published forks (`parentId`).
-  - Dish photography: owner-uploaded photo after cooking, or server-generated image (Nano Banana, `gemini-3.1-flash-image`, via treg). The page marks generated images as AI; the file itself carries no mark.
+  - Dish photography: owner-uploaded photo after cooking, or server-generated image (Nano Banana, `gemini-3.1-flash-image`, via treg). The server keeps the raw files and never delivers them; pages get WebP copies in several widths without EXIF. The page lays an "AI image" label over generated pictures, which is the whole marking: no watermark is burned into any file.
   - Ratings and comments on recipe pages (readable without login; posting requires WorkOS sign-in; owner can delete comments; spam protection and length limits enforced).
   - Secondary link/entry to `/kitchen/` for visitors who want to try the hands-free cooking demo.
 - **Privacy and security constraints:**
@@ -60,5 +60,5 @@ Unlike generic static recipe blogs, every recipe says so if nobody has cooked it
 - **Cookbook first, app second:** Lead with real, browsable recipes; keep the `/kitchen/` app and demo as a clear but secondary path.
 - **Lineage is first-class:** Forks and parent recipes are connected parts of a dish's story, not buried metadata.
 - **Strict public/private boundary:** Only published recipe fields and public community feedback cross onto the site; personal cooking data never leaks.
-- **Honest provenance:** Real photos and AI-generated dish images are clearly distinguished by the mark that the page shows on generated ones.
+- **Honest provenance:** Real photos and AI-generated dish images are clearly distinguished by the "AI image" label that the page lays over generated ones.
 - **English chrome, multilingual recipes:** Interface labels stay clean English while accommodating arbitrary-language recipe content (including longer German compounds).

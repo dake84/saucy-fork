@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { sameRecipe } from "./cooking";
-import { getCookable, OWNER } from "./recipes";
+import { deleteImages, getCookable, OWNER } from "./recipes";
 import { sampleRecipe } from "./sampleRecipe";
 import { recipeFields } from "./schema";
 
@@ -108,6 +108,8 @@ export const record = internalMutation({
     else if (draft) {
       draftId = await ctx.db.insert("recipes", { ...draft, ...published });
     } else if (draftId) {
+      const dropped = await ctx.db.get("recipes", draftId);
+      if (dropped) await deleteImages(ctx, dropped);
       await ctx.db.delete("recipes", draftId);
       draftId = undefined;
     }

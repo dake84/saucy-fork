@@ -209,7 +209,12 @@ describe("recipe", () => {
     const t = setup();
     const recipeId = await t.run(async (ctx) => {
       const imageId = await ctx.storage.store(new Blob(["x"]));
-      return ctx.db.insert("recipes", { ...base, imageId, imageIsAi: true });
+      return ctx.db.insert("recipes", {
+        ...base,
+        imageId,
+        imageVariants: [{ id: imageId, width: 480 }],
+        imageIsAi: true,
+      });
     });
     const page = await t.query(api.site.recipe, { recipeId });
     expect(page?.image?.isAi).toBe(true);

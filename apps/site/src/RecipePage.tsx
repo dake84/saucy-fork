@@ -188,7 +188,8 @@ function RecipeHeader({
           ingredients={heading.firstIngredients}
           ground={ground}
           alt={title}
-          eager
+          sizes="(width >= 64rem) 27rem, (width >= 48rem) 20rem, calc(100vw - 2.875rem)"
+          priority
           moves
           className={`-mb-10 h-60 rounded-xl border-3 border-ink shadow-[5px_5px_0_var(--color-ink)] [--cap:3rem] @min-[48rem]/page:-mb-12 @min-[48rem]/page:h-auto @min-[48rem]/page:min-h-80 @min-[48rem]/page:@max-[64rem]/page:self-end @min-[64rem]/page:[--cap:4.75rem] ${
             // On a phone the ingredients themselves follow right away.

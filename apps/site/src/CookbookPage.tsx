@@ -16,6 +16,16 @@ import { RatingSummary } from "./RatingSummary";
 import { filterCookbook, forksPath, recipePath } from "./router";
 import { breakable, count, guessLanguage, longestWord } from "./text";
 
+/**
+ * How wide a tile shows its photo, by the columns of `.bento`. A wide tile's
+ * photo is higher than its column is wide, so its height counts.
+ */
+const photoSizes = {
+  narrow:
+    "(width >= 76rem) 23rem, (width >= 66rem) 33vw, (width >= 44rem) 50vw, calc(100vw - 2.875rem)",
+  wide: "(width >= 44rem) 28rem, calc(100vw - 2.875rem)",
+};
+
 /** Leads to a version, above the link that covers the whole tile. */
 const forkLink =
   "fork relative z-10 rounded-lg font-bold focus-visible:outline-offset-1";
@@ -66,11 +76,14 @@ function Tile({
   index,
   wide,
   moves,
+  first,
 }: {
   dish: Dish;
   index: number;
   wide: boolean;
   moves: boolean;
+  /** Has the first photo on the page. */
+  first: boolean;
 }) {
   const forks = dish.topForks.slice(0, wide ? 3 : 2);
   const more = dish.forkCount - forks.length;
@@ -84,7 +97,9 @@ function Tile({
         image={dish.image}
         ingredients={dish.firstIngredients}
         ground={groundAt(index)}
+        sizes={wide ? photoSizes.wide : photoSizes.narrow}
         eager={index < 3}
+        priority={first}
         moves={moves}
       />
       <div className="tile-text flex min-w-0 flex-col gap-5 p-gutter">
@@ -202,6 +217,7 @@ export function CookbookPage({
   const all = arrange(published);
   const found = findDishes(all, search, tag);
   const wide = wideTiles(found);
+  const firstPhoto = found.find((dish) => dish.image);
   return (
     <>
       <p
@@ -254,6 +270,7 @@ export function CookbookPage({
               index={all.indexOf(dish)}
               wide={wide.has(dish)}
               moves={opened === dish._id}
+              first={dish === firstPhoto}
             />
           ))}
         </div>

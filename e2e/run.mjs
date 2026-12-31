@@ -7,6 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { linkExternalPackages } from "../packages/backend/linkExternal.mjs";
 
 const e2e = import.meta.dirname;
 const root = dirname(e2e);
@@ -16,11 +17,12 @@ const work = join(root, ".e2e");
 const backend = join(work, "backend");
 rmSync(backend, { recursive: true, force: true });
 mkdirSync(join(work, "home"), { recursive: true });
-for (const name of ["convex", "package.json"]) {
+for (const name of ["convex", "convex.json", "package.json"]) {
   cpSync(join(root, "packages/backend", name), join(backend, name), {
     recursive: true,
   });
 }
+linkExternalPackages(backend);
 
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !/^(CONVEX|VITE)_/.test(key)),
