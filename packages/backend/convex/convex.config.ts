@@ -23,6 +23,8 @@ const app = defineApp({
     // The WorkOS user (`user_…`) who cooks in the kitchen app and may delete
     // any comment.
     OWNER_WORKOS_USER_ID: v.optional(v.string()),
+    // A second cook for UI tests. Unset in production.
+    TEST_COOK_WORKOS_USER_ID: v.optional(v.string()),
   },
 });
 

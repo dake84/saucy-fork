@@ -29,6 +29,9 @@ export const isOwner = (userId: string) =>
   env.OWNER_WORKOS_USER_ID !== "" &&
   env.OWNER_WORKOS_USER_ID === userId;
 
+export const isTestCook = (userId: string) =>
+  !!env.TEST_COOK_WORKOS_USER_ID && env.TEST_COOK_WORKOS_USER_ID === userId;
+
 export const findProfile = (ctx: QueryCtx, userId: string) =>
   ctx.db
     .query("profiles")

@@ -1,5 +1,5 @@
 import { httpRouter } from "convex/server";
-import { isOwner } from "./accounts";
+import { isOwner, isTestCook } from "./accounts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { env, httpAction, type ActionCtx } from "./_generated/server";
@@ -55,11 +55,13 @@ const fail = (status: number, message: string) =>
 async function guard(
   ctx: ActionCtx,
   paid?: PaidService,
+  reads = false,
 ): Promise<Response | null> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) return fail(401, "Please sign in first.");
   // Anyone can have an account, so being signed in is not enough.
-  if (!isOwner(identity.subject)) {
+  // The test cook only passes routes that read: nothing paid, nothing changed.
+  if (!isOwner(identity.subject) && !(reads && isTestCook(identity.subject))) {
     return fail(403, "This kitchen belongs to someone else.");
   }
   if (!paid) return null;
@@ -72,7 +74,8 @@ async function guard(
 /** Tells the app whether the signed-in visitor may cook here. */
 const access = httpAction(
   async (ctx) =>
-    (await guard(ctx)) ?? new Response(null, { status: 204, headers: cors }),
+    (await guard(ctx, undefined, true)) ??
+    new Response(null, { status: 204, headers: cors }),
 );
 
 /** Short-lived AssemblyAI token, so the API key never reaches the browser. */
@@ -219,7 +222,7 @@ const chat = httpAction(async (ctx, request) => {
 
 /** Returns a recipe to cook. */
 const recipe = httpAction(async (ctx, request) => {
-  const denied = await guard(ctx);
+  const denied = await guard(ctx, undefined, true);
   if (denied) return denied;
   const body = (await request.json().catch(() => null)) as {
     recipeId?: unknown;
@@ -254,10 +257,14 @@ const transcript = httpAction(async (ctx, request) => {
 
 /** Lists the cook's own dishes with the notes from last time. */
 const dishes = httpAction(async (ctx) => {
-  const denied = await guard(ctx);
+  const denied = await guard(ctx, undefined, true);
   if (denied) return denied;
-  const own = await ctx.runQuery(internal.kitchen.dishes, {});
-  return Response.json(own, { headers: cors });
+  // The test cook's sessions are recorded where anyone with the link can watch.
+  const identity = await ctx.auth.getUserIdentity();
+  const shown = await ctx.runQuery(internal.kitchen.dishes, {
+    publicOnly: isTestCook(identity!.subject),
+  });
+  return Response.json(shown, { headers: cors });
 });
 
 /** Puts a suggestion into the cookbook, after the cook's yes. */

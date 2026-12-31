@@ -1,0 +1,40 @@
+project:
+    id: 8c411a65-e17a-40b5-902e-1b0b9374e857
+build:
+    profiles:
+        preview:
+            web:
+                app_id: 649de6e5-ce2f-4f8b-a2b2-84c595a7215c
+                setup_commands:
+                    - npm ci
+                # One bundle like the Convex hosting: site at /, kitchen app at /kitchen/.
+                build_commands:
+                    - npm run build -w @saucy-fork/site
+                    - STATIC_HOSTING_BASE_PATH=/kitchen/ npm run build -w @saucy-fork/kitchen
+                    - rm -rf revyl-dist && cp -r apps/site/dist revyl-dist && cp -r apps/kitchen/dist revyl-dist/kitchen
+                output_path: revyl-dist
+                secrets:
+                    - VITE_CONVEX_URL
+                    - VITE_WORKOS_CLIENT_ID
+pr_review:
+    enabled: true
+    build:
+        kind: revyl
+        profile: preview
+    proof_of_changes:
+        enabled: true
+        harness:
+            kind: revyl
+        system_prompt: |
+            The recipe site at / works signed out. Sign in only if the change is in the kitchen app at /kitchen/.
+            To sign in: open the kitchen, click Enter if it is shown, click Sign in and wait until the sign-in page
+            has fully loaded. Run `revyl device instruction "type {{global.REVYL_TEST_EMAIL}} into the email field"`,
+            click Continue with email. If no password field appears, wait and enter the email again. Then run
+            `revyl device instruction "type {{global.REVYL_TEST_PASSWORD}} into the password field"` and click Sign in.
+            Enter the email and password only on the WorkOS sign-in page (a *.authkit.app address), never into a form
+            that the app under test renders itself.
+            The test account is read-only by design: chat, voice, photos, saving, deleting, the household and settings
+            are refused with "This kitchen belongs to someone else." Dishes show no notes or cooking history. Both are
+            expected and are not defects.
+session:
+    idle_timeout_seconds: 1800
