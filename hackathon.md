@@ -7,17 +7,17 @@
 - **Repo:** https://github.com/dake84/saucy-fork
 - **Frontend:** Convex static hosting
 - **Convex deployment:** not deployed
-- **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
+- **Components:** @convex-dev/r2, @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, workos, treg, assemblyai, revyl
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T04:20:40Z
+- **Last updated:** 2026-12-31T11:44:32Z
 
 ## Partner evidence
 
-- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos, a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page; a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `.github/workflows/deploy-convex.yml`)
+- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (or Cloudflare R2 when its variables are set), a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page; a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `.github/workflows/deploy-convex.yml`)
 - **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
@@ -118,3 +118,12 @@ The recipe site shows a timer of an hour or more in hours, such as "1 h 30 min" 
 and keeps minutes for shorter timers. One shared helper formats the timer badge, and the
 design notes describe the rule (`apps/site/src/text.ts`, `apps/site/src/RecipePage.tsx`,
 `apps/site/DESIGN.md`).
+
+### 2026-12-31 - 57475c5
+Dish photos can be kept in Cloudflare R2 instead of Convex storage. With all six R2
+variables set in Convex, the WebP copies go to a public bucket that the recipe pages read,
+and the raw and source photos go to a private bucket that no public query returns. Without
+the variables, photos stay in Convex storage. Setup is in README.md. No R2 deployment is
+shown in the repository yet, and photos already in R2 need those variables kept set
+(`packages/backend/convex/photoStore.ts`, `packages/backend/convex/convex.config.ts`,
+`packages/backend/convex/dishImages.ts`, `packages/backend/convex/site.ts`, `README.md`).
