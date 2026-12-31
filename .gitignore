@@ -30,3 +30,7 @@ dist-ssr
 next-env.d.ts
 .playwright-mcp
 *.tsbuildinfo
+
+# The spec page is no workspace and installs on its own
+spec/node_modules
+spec/dist

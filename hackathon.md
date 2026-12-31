@@ -5,19 +5,21 @@
 - **What it does:** An AI cookbook where you talk to a recipe hands-free while cooking, with published recipes listed on a public site.
 - **Live app:** not deployed
 - **Repo:** https://github.com/dake84/saucy-fork
-- **Frontend:** not deployed
+- **Frontend:** Convex static hosting
 - **Convex deployment:** not deployed
-- **Components:** none
-- **Partner stack:** convex, assemblyai
-- **Convex features:** schema, tables, indexes, queries, HTTP actions
-- **Auth:** none
-- **AI models:** claude-opus-5-6, assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
+- **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
+- **Partner stack:** convex, workos, treg, assemblyai
+- **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
+- **Auth:** WorkOS
+- **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-30T18:48:55Z
+- **Last updated:** 2026-12-31T01:10:46Z
 
 ## Partner evidence
 
-- **Convex:** recipe schema, public recipe query, HTTP actions for chat and speech tokens (`packages/backend/convex/schema.ts`, `packages/backend/convex/recipes.ts`, `packages/backend/convex/http.ts`)
+- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`)
+- **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
+- **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
 
 ## Log
@@ -29,3 +31,24 @@ Added a recipe schema and a Next.js site that lists published recipes. Paid endp
 sit behind a passcode until real login exists, and chat inputs are size-bounded
 (`apps/kitchen/src/CookMode.tsx`, `packages/backend/convex/cook.ts`,
 `packages/backend/convex/http.ts`, `apps/site/app/page.tsx`).
+
+### 2026-12-30 - d51ecb9
+Turned the recipe site into a Vite app on Convex with a public cookbook, recipe pages
+and fork lineage. Added the cooking backend, saved transcripts that a daily cron
+deletes, dish photos in file storage, and visitor ratings and comments behind WorkOS
+sign-in. Cook mode was rebuilt with changes and a closing talk
+(`packages/backend/convex/cook.ts`, `packages/backend/convex/crons.ts`,
+`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/reviews.ts`,
+`packages/backend/convex/lineage.ts`, `apps/site/src/AccountProvider.tsx`).
+
+### 2026-12-31 - working tree
+Added CI for pull requests: typecheck, lint, build, and backend tests for the apps,
+plus a separate build of the spec page. The spec page is set up to publish to GitHub
+Pages from main (`.github/workflows/ci.yml`, `.github/workflows/pages.yml`, `spec/src/App.tsx`).
+
+### 2026-12-31 - beabe2f
+The kitchen app opens only with the owner's WorkOS login, and the recipe site's visitor
+accounts can delete their account. Fixed repeated saving, fork names and languages, and
+kitchen state lost on save or reload. The CI commit beabe2f is the one logged above
+(`packages/backend/convex/accounts.ts`, `packages/backend/convex/auth.config.ts`,
+`apps/kitchen/src/Login.tsx`, `apps/kitchen/src/App.tsx`).

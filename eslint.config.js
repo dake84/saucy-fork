@@ -10,6 +10,7 @@ export default defineConfig([
   {
     ignores: [
       "**/dist",
+      "spec",
       "**/vite.config.ts",
       "eslint.config.js",
       "packages/backend/convex/_generated",

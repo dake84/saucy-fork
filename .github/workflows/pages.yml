@@ -1,0 +1,55 @@
+name: Spec page
+
+on:
+  push:
+    branches: [main]
+    paths: ["spec/**", "apps/site/src/fonts.css", "apps/site/src/fonts/**", ".github/workflows/pages.yml"]
+  # The dev flow starts it after it wrote the task list to the branch spec-data.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Take the task list from the branch spec-data
+        run: |
+          if git fetch --depth=1 origin spec-data; then
+            git show FETCH_HEAD:tasks.json > spec/src/tasks.json
+          fi
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: spec/package-lock.json
+      - run: npm ci
+        working-directory: spec
+      - run: npm run build
+        working-directory: spec
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: spec/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

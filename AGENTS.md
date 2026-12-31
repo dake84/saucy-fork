@@ -10,11 +10,14 @@ recipe hands-free at the stove. Recipes you publish appear on a public recipe si
 - `apps/site` – public recipe site (Vite, React)
 - `packages/backend` – Convex schema and functions, shared by both apps. Import as
   `@saucy-fork/backend/api`; `convex/_generated` is generated but committed.
+- `spec` – the plan as a page (German on purpose), published on GitHub Pages; no npm workspace,
+  install and build inside it (`npm ci && npm run build`)
 
 ## Commands (from the repo root)
 
 - `npm run dev` – all apps and `convex dev`
 - `npm run typecheck && npm run lint && npm run build` – must pass before a change is done
+- CI (`.github/workflows/ci.yml`) runs these checks, the backend tests and the `spec` build on every pull request
 - `npm run test -w @saucy-fork/backend` – what the public site may read and write
 - `npm install <pkg> -w @saucy-fork/<workspace>` – add a dependency
 - `npm run upload:site -w @saucy-fork/backend` (or `upload:kitchen`) – publish an app to the dev
