@@ -6,6 +6,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { CLAUDE_MODEL, REFUSAL_SENTENCE } from "./model";
 import { nextCookingIn } from "./plan";
 import { MAX_PHOTO_BYTES } from "./planning";
 import schema from "./schema";
@@ -15,16 +16,22 @@ const claude = vi.hoisted(() => ({
   answers: [] as { stop_reason: string; text: string }[],
   requests: [] as { system: string; messages: unknown }[],
 }));
+type Request = { system: string; messages: unknown };
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
     beta = {
       messages: {
-        stream: (request: { system: string; messages: unknown }) => {
+        stream: (request: Request) => {
           claude.requests.push(request);
           const next = claude.answers.shift();
+          let onText = (_: string) => {};
           return {
+            on: (_: "text", listener: (delta: string) => void) => {
+              onText = listener;
+            },
             finalMessage: async () => {
               if (!next) throw new Error("No answer prepared");
+              onText(next.text);
               return {
                 stop_reason: next.stop_reason,
                 content: [{ type: "text", text: next.text }],
@@ -646,5 +653,85 @@ describe("planning", () => {
     });
     expect(response.status).toBe(200);
     expect(JSON.stringify(claude.requests[0].messages)).toContain(said);
+  });
+});
+
+describe("the model", () => {
+  const chat = {
+    history: [{ role: "user", text: "Und jetzt?" }],
+    phase: "cooking",
+    step: 0,
+    notes: [],
+    recipe,
+    changed: false,
+    proposal: null,
+    timers: [],
+  };
+  const events = async (response: Response) =>
+    (await response.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as unknown);
+  it("is the same in cook mode and in planning, without a fallback", async () => {
+    claude.answers.push({ stop_reason: "end_turn", text: "Rühren." });
+    answer(directed);
+    const t = setup();
+    await events(await post(t, "/chat", chat));
+    await post(t, "/directions", asking);
+    expect(claude.requests).toHaveLength(2);
+    for (const request of claude.requests) {
+      expect(request).toMatchObject({
+        model: CLAUDE_MODEL,
+        output_config: { effort: "low" },
+      });
+      for (const key of ["fallbacks", "betas", "thinking", "temperature"]) {
+        expect(request).not.toHaveProperty(key);
+      }
+    }
+  });
+
+  it("declining in cook mode ends in a friendly sentence", async () => {
+    claude.answers.push({ stop_reason: "refusal", text: "Zuerst nimmst du" });
+    const response = await post(setup(), "/chat", chat);
+    expect(await events(response)).toEqual([
+      { type: "text", delta: "Zuerst nimmst du" },
+      { type: "refusal" },
+      { type: "text", delta: REFUSAL_SENTENCE },
+      { type: "done" },
+    ]);
+  });
+
+  const suggestion = { minutes: 20, recipe };
+  it.each([
+    ["/look", { mimeType: "image/jpeg", data: "/9j/AAAA" }],
+    ["/directions", asking],
+    ["/suggest", { ...wanted, direction: curry }],
+    [
+      "/refine",
+      { items, diet: "meat", suggestion, wishes: [], wish: "Schärfer" },
+    ],
+  ])("declining %s is a friendly sentence, asked once", async (path, body) => {
+    answer("Angefangen", "refusal");
+    const error = vi.spyOn(console, "error");
+    const response = await post(setup(), path, body);
+    expect(response.status).toBe(422);
+    expect(await response.text()).toBe(REFUSAL_SENTENCE);
+    expect(claude.requests).toHaveLength(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("declining the settings keeps the old ones and says so", async () => {
+    const t = setup();
+    answer(reading);
+    await post(t, "/household/save", { about, showName: false });
+    answer("", "refusal");
+    const response = await post(t, "/household/save", {
+      about: "Neu",
+      showName: false,
+    });
+    expect(response.status).toBe(422);
+    expect(await response.text()).toBe(REFUSAL_SENTENCE);
+    const now = await (await post(t, "/household")).json();
+    expect(now).toMatchObject({ settings: household });
   });
 });

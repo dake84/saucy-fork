@@ -72,6 +72,8 @@ export type CookEvent =
   | { type: "draft"; recipe: CookRecipe }
   | { type: "finish" }
   | { type: "error"; message: string }
+  /** Claude declines. What it said so far does not count. */
+  | { type: "refusal" }
   | { type: "done" };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

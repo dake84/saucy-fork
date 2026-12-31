@@ -190,18 +190,22 @@ export function ProblemNote({
   onSignIn,
   onRetry,
 }: {
-  conversation: Pick<Conversation, "problem" | "dismissProblem">;
+  conversation: {
+    problem: Conversation["problem"] | { kind: "reply"; text: string } | null;
+    dismissProblem: () => void;
+  };
   onSignIn: () => void;
   onRetry?: () => void;
 }) {
   const { problem, dismissProblem } = conversation;
   if (!problem) return null;
+  const reply = problem.kind === "reply";
   return (
     <div
-      role="alert"
-      className="flex items-center gap-3 rounded-xl border-3 border-chilli bg-white py-1 pl-3 text-xl leading-snug font-bold"
+      role={reply ? "status" : "alert"}
+      className={`flex items-center gap-3 rounded-xl border-3 bg-white py-1 pl-3 text-xl leading-snug font-bold ${reply ? "border-ink" : "border-chilli"}`}
     >
-      <Warning className="size-7 text-chilli" />
+      {!reply && <Warning className="size-7 text-chilli" />}
       <p className="flex-1 py-1.5">{problem.text}</p>
       {problem.kind === "login" ? (
         <button
@@ -211,7 +215,7 @@ export function ProblemNote({
         >
           Sign in
         </button>
-      ) : onRetry ? (
+      ) : onRetry && !reply ? (
         <button
           type="button"
           className="min-h-12 px-3 underline decoration-2 underline-offset-3"

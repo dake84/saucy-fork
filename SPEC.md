@@ -71,7 +71,7 @@ Die Oberfläche ist Englisch. Gesprochen und getippt wird in beliebiger Sprache,
 | Login                 | WorkOS AuthKit                                                          |
 | Sprache → Text        | AssemblyAI Streaming (`assemblyai-stt-3-7-realtime-agent`)              |
 | Text → Sprache        | AssemblyAI TTS (`assemblyai-tts-1-1`, Stimme `aai-ilja`)                |
-| LLM und Bilderkennung | Claude `claude-opus-5-6` über `@anthropic-ai/sdk`                       |
+| LLM und Bilderkennung | Claude `claude-haiku-5-5` über `@anthropic-ai/sdk`                      |
 | Fehler                | Sentry                                                                  |
 
 ## Gespräch
@@ -92,8 +92,10 @@ Mikrofon → AssemblyAI STT → Convex (Claude + Tools, Streaming) → satzweise
   nach 5 ruhigen Minuten (auch bei laufendem Timer), nach 60 Minuten am Stück und wenn das Handy es
   wegnimmt. Als Netz beendet AssemblyAI eine Sitzung, die 30 Sekunden nichts empfängt.
 
-LLM-Aufruf: Streaming, `output_config.effort: "low"`, Prompt Caching für Rezept und Profil,
-serverseitiges `fallbacks: "default"`.
+LLM-Aufruf: Streaming, `output_config.effort: "low"`, Denken bleibt an, Prompt Caching für Rezept und Profil.
+Der Modellname steht nur in `packages/backend/convex/model.ts`. Haiku 5.5 hat keinen serverseitigen Ersatz bei einer
+Ablehnung (`stop_reason: "refusal"`): Die App verwirft angefangenen Text und sagt in einem Satz, dass sie dabei
+nicht helfen kann.
 
 ## Datenmodell
 
@@ -132,12 +134,14 @@ in Screenshots oder im Demo-Video.
 
 ## Risiken
 
-- **Antwortzeit:** Ziel unter 2 s bis zum ersten Ton (ungemessen). `claude-opus-5-6` denkt immer mit.
-  Ist es zu langsam, sind `claude-sonnet-5-6` oder `claude-haiku-5-5` die schnelleren Alternativen.
+- **Antwortzeit:** Ziel unter 2 s bis zum ersten Ton (ungemessen). `claude-haiku-5-5` denkt mit, bei Aufwand
+  `low` nur kurz. Reicht die Qualität nicht, ist der Wechsel zurück eine Zeile.
 - **Echo und Lärm:** Die eigene Stimme der App oder das Radio kann als Eingabe ankommen.
 - **Kosten:** STT wird nach Sitzungsdauer abgerechnet (0,45 $/h laut AssemblyAI-Doku), TTS nach Zeichen.
   Die Sitzung endet deshalb mit dem Kochmodus und bei längerer Stille.
-- **Datenhaltung:** `claude-opus-5-6` setzt 30 Tage Data Retention bei Anthropic voraus.
+- **Datenhaltung:** `claude-haiku-5-5` ist laut Anthropic-Doku ([API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention),
+  Stand 31.12.2026) kein „Covered Model“, verlangt also keine 30 Tage Data Retention (anders als `claude-opus-5-6`).
+  Wie lange Anthropic speichert, hängt von der Vereinbarung des Kontos ab; Standard sind laut Anthropic bis zu 30 Tage.
 
 ## Konten und Keys
 

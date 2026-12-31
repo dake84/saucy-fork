@@ -42,7 +42,8 @@ import { amend, goTo, grow, plant, valueOf } from "./tree";
 export type Task = "photo" | "directions" | "suggest" | "refine" | "save";
 export type Problem = {
   text: string;
-  kind: "chat" | "login";
+  /** A reply is what the sous-chef says, and no failure. */
+  kind: "chat" | "login" | "reply";
   retry?: () => void;
   /** The words are back in the field, so it is what to try again with. */
   inField?: boolean;
@@ -159,6 +160,7 @@ export function usePlanner({
       work: (signal: AbortSignal) => Promise<T>,
       done: (answer: T) => void,
       retry: () => void,
+      aloud = false,
     ) => {
       clearTimeout(settling.current);
       request.current?.abort();
@@ -187,6 +189,20 @@ export function usePlanner({
           [401, 403].includes(cause.status)
         ) {
           setProblem({ text: "Please sign in again.", kind: "login" });
+        } else if (cause instanceof HttpError && cause.status === 422) {
+          // The AI declines. The words are not sent again by themselves.
+          unsent.current = "";
+          // A photo is no talk, so it is answered like the rest of the screen.
+          const text =
+            name === "photo"
+              ? "The sous-chef cannot help with this photo."
+              : cause.message;
+          if (name === "refine") setExchange({ you, answer: text });
+          else setProblem({ text, kind: "reply" });
+          if (aloud) say(text);
+          // Typed words go back to be changed. Spoken ones would join the
+          // next sentence and be declined again.
+          else if (name === "directions" && you) giveBack(you);
         } else {
           const text =
             name === "save"
@@ -210,7 +226,7 @@ export function usePlanner({
         }
       }
     },
-    [giveBack, unqueue],
+    [giveBack, say, unqueue],
   );
 
   const ask = useCallback(
@@ -265,6 +281,7 @@ export function usePlanner({
         );
       },
       () => write(direction, aloud),
+      aloud,
     );
   }
 
@@ -328,6 +345,7 @@ export function usePlanner({
         }
       },
       () => find(words, aloud, others),
+      aloud,
     );
   }
 
@@ -426,6 +444,7 @@ export function usePlanner({
         if (aloud) say(answer);
       },
       () => refine(id, "", aloud),
+      aloud,
     );
   }
 

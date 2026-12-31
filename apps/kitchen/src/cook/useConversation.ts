@@ -195,6 +195,7 @@ export function useConversation(handlers: Handlers) {
       let answer = "";
       let pending = "";
       let timedOut = false;
+      let refused = false;
       let deadline: ReturnType<typeof setTimeout> | undefined;
       const extend = () => {
         clearTimeout(deadline);
@@ -215,6 +216,12 @@ export function useConversation(handlers: Handlers) {
             say(end[1]);
             pending = pending.slice(end[0].length);
           }
+        } else if (event.type === "refusal") {
+          refused = true;
+          answer = pending = "";
+          speaker.current?.interrupt();
+          // Sent again, it would only be declined again.
+          history.current = history.current.slice(0, -1);
         } else if (event.type === "error") {
           setProblem({
             text: "The sous-chef is not available right now.",
@@ -249,7 +256,7 @@ export function useConversation(handlers: Handlers) {
       clearTimeout(deadline);
       if (timedOut) setProblem({ text: NO_CONNECTION, kind: "chat" });
       if (answer) {
-        addTurn({ role: "assistant", text: answer });
+        if (!refused) addTurn({ role: "assistant", text: answer });
         note("assistant", answer, "answer");
       }
       if (request.current === controller) {

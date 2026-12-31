@@ -91,6 +91,8 @@ function Settings({
   const [showName, setShowName] = useState(saved.showName);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The sous-chef declines the text. That is no failure to try again. */
+  const [declined, setDeclined] = useState(false);
   const understood = useRef<HTMLDivElement>(null);
   const isNew = about.trim() !== saved.about;
   const changed = isNew || showName !== saved.showName;
@@ -104,6 +106,7 @@ function Settings({
         if (!changed) return onDone();
         setSaving(true);
         setProblem(null);
+        setDeclined(false);
         onSave({ about, showName })
           .then(() => {
             if (!isNew) return;
@@ -112,13 +115,16 @@ function Settings({
               understood.current?.scrollIntoView({ block: "center" }),
             );
           })
-          .catch((cause) =>
+          .catch((cause) => {
+            if (cause instanceof HttpError && cause.status === 422) {
+              return setDeclined(true);
+            }
             setProblem(
               cause instanceof HttpError && cause.status === 429
                 ? "Not saved, too many requests. Try again in a few minutes."
                 : "Not saved. Your text is still here, so try again.",
-            ),
-          )
+            );
+          })
           .finally(() => setSaving(false));
       }}
     >
@@ -165,6 +171,12 @@ function Settings({
       </Box>
 
       <div className="grid gap-3 pr-1">
+        {declined && (
+          <p role="status" className="text-xl font-bold">
+            Not saved. The sous-chef cannot help with this text, so please
+            change it.
+          </p>
+        )}
         {problem && (
           <p role="alert" className="text-xl font-bold text-chilli">
             {problem}

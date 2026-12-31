@@ -21,6 +21,7 @@ import {
   parseProductPhotoInput,
 } from "./dishPhotoPrompt";
 import { kitchenLimiter, type PaidService } from "./kitchenLimits";
+import { Refusal, REFUSAL_SENTENCE } from "./model";
 import {
   findDirections,
   readHousehold,
@@ -47,6 +48,13 @@ const cors = {
 
 const fail = (status: number, message: string) =>
   new Response(message, { status, headers: cors });
+
+/** The answer when a call to Claude brought nothing. */
+function failedCall(error: unknown): Response {
+  if (error instanceof Refusal) return fail(422, REFUSAL_SENTENCE);
+  console.error(error);
+  return fail(502, "Claude is not reachable right now.");
+}
 
 /**
  * Returns an error response unless the owner sent the request and is within
@@ -342,8 +350,7 @@ const saveHousehold = httpAction(async (ctx, request) => {
     try {
       reading = await readHousehold(apiKey, about);
     } catch (error) {
-      console.error(error);
-      return fail(502, "Claude is not reachable right now.");
+      return failedCall(error);
     }
   }
   const settings = { ...input, reading };
@@ -366,8 +373,7 @@ const planning = <T>(
     try {
       return Response.json(await run(apiKey, input, ctx), { headers: cors });
     } catch (error) {
-      console.error(error);
-      return fail(502, "Claude is not reachable right now.");
+      return failedCall(error);
     }
   });
 

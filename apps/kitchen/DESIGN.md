@@ -320,6 +320,8 @@ White chevron and label at the top of a chilli field, 48px high, always named af
 
 White box with a chilli outline, a warning icon, a short bold message, and a way to act or dismiss.
 
+When the sous-chef declines a request, nothing went wrong: the same box takes an ink outline, no icon, and only the way to dismiss it.
+
 ### Step Box
 
 _Cook mode only._ White, with the printed edge. The black step number overlaps the top left, "read aloud" is at the top right, and the step text fills the rest. An optional timer button follows.
