@@ -38,7 +38,7 @@ Unlike generic static recipe blogs, every recipe says so if nobody has cooked it
   - Public repository: never commit secrets, deployment names, passcodes, or personal data.
 - **Decided:**
   - A rating belongs to one version, not to the recipe family. The index ranks the forks of a dish by it.
-  - "Cook this" on a recipe page opens that version in the kitchen app (`/kitchen/?recipe=<id>`).
+  - "Cook this" on a recipe page opens that version's dish in the kitchen app (`/kitchen/?read=<id>`), where "Step by step" and "Talk" start cooking.
 - **Out of scope for v1 / site:**
   - Inline recipe editing/publishing on `apps/site`, diff/slot views, macro databases, shopping lists, meal planners, and multi-user recipe authoring.
 

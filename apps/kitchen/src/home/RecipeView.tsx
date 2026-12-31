@@ -14,6 +14,7 @@ import { RecipeProblemNotice } from "../cook/RecipeProblemNotice";
 import type { Timer } from "../cook/session";
 import { useRecipe } from "../cook/useRecipe";
 import { useWakeLock } from "../cook/useWakeLock";
+import type { Start } from "../route";
 import { siteRecipeUrl } from "../site";
 import { HttpError, post } from "../voice/api";
 import { Box, Row, Rows, StepNumber } from "./parts";
@@ -46,7 +47,7 @@ export function RecipeView({
   adaptation,
   onOpenDraft,
   onAdapt,
-  onCookMode,
+  onCook,
   onCooked,
   onDeleted,
   onSignIn,
@@ -63,7 +64,7 @@ export function RecipeView({
   adaptation: string | undefined;
   onOpenDraft: (id: string) => void;
   onAdapt: (suggestion: Suggestion) => void;
-  onCookMode: () => void;
+  onCook: (start: Start) => void;
   onCooked: () => void;
   onDeleted: () => void;
   onSignIn: () => void;
@@ -191,19 +192,26 @@ export function RecipeView({
               <div className="grid grid-cols-2 gap-3 pr-1">
                 <button
                   className="printed-button min-h-18 bg-white px-2 text-2xl leading-tight"
-                  onClick={onCookMode}
+                  onClick={() => onCook("steps")}
                 >
-                  Cook mode
+                  Step by step
                 </button>
                 <button
-                  className="printed-button min-h-18 bg-ink px-2 text-2xl leading-tight text-white"
+                  className="printed-button min-h-18 bg-white px-2 text-2xl leading-tight"
+                  onClick={() => onCook("talk")}
+                >
+                  Talk
+                </button>
+                <button
+                  className="printed-button col-span-2 min-h-18 bg-ink px-2 text-2xl leading-tight text-white"
                   onClick={onCooked}
                 >
                   Cooked it
                 </button>
               </div>
               <p className="-mt-2 text-lg leading-snug text-soft">
-                Cook mode reads the steps to you, one by one. “Cooked it” keeps
+                “Step by step” shows one step at a time, with the microphone
+                off. “Talk” reads them to you and listens. “Cooked it” keeps
                 your notes for next time.
               </p>
               {details?.variants && (

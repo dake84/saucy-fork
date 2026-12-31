@@ -9,18 +9,36 @@ export type Route =
   | { at: "write" }
   /** A recipe on one page. */
   | { at: "read"; recipeId: string }
-  /** Cook mode. Null is the sample recipe; `cooked` goes straight to the end. */
-  | { at: "cook"; recipeId: string | null; cooked: boolean };
+  /**
+   * Cook mode. Null is the sample recipe; `cooked` goes straight to the end.
+   * Without a `start` cook mode offers both.
+   */
+  | {
+      at: "cook";
+      recipeId: string | null;
+      cooked: boolean;
+      start?: Start;
+      /** The start was tapped just now. Not in the address, so a reload has none. */
+      tapped?: boolean;
+    };
+
+/** Tapping through the steps with the microphone off, or talking. */
+export type Start = "steps" | "talk";
 
 const SAMPLE = "sample";
 
 function readRoute(): Route {
   const query = new URLSearchParams(location.search);
-  // The recipe site links to `?recipe=<id>`.
+  // Cook mode. The recipe site links to the dish, `?read=<id>`.
   const recipe = query.get("recipe");
   if (recipe) {
     const recipeId = recipe === SAMPLE ? null : recipe;
-    return { at: "cook", recipeId, cooked: query.has("cooked") };
+    const start = query.has("talk")
+      ? "talk"
+      : query.has("steps")
+        ? "steps"
+        : undefined;
+    return { at: "cook", recipeId, cooked: query.has("cooked"), start };
   }
   const read = query.get("read");
   if (read) return { at: "read", recipeId: read };
@@ -44,7 +62,7 @@ function toQuery(route: Route): string {
     case "read":
       return `?read=${encodeURIComponent(route.recipeId)}`;
     case "cook":
-      return `?recipe=${encodeURIComponent(route.recipeId ?? SAMPLE)}${route.cooked ? "&cooked" : ""}`;
+      return `?recipe=${encodeURIComponent(route.recipeId ?? SAMPLE)}${route.cooked ? "&cooked" : ""}${route.start ? `&${route.start}` : ""}`;
   }
 }
 

@@ -3,6 +3,7 @@ import CookMode from "./CookMode";
 import { Entrance } from "./Entrance";
 import { OpenRecipe } from "./cook/OpenRecipe";
 import {
+  beforeTalking,
   loadSession,
   storeSession,
   toClosing,
@@ -13,7 +14,7 @@ import { useRoute, type Route } from "./route";
 
 /** Cooks the recipe of the address, or goes on where the cook left off. */
 function Cook({
-  route: { recipeId, cooked },
+  route: { recipeId, cooked, start, tapped },
   go,
   onSignIn,
 }: {
@@ -22,25 +23,28 @@ function Cook({
   onSignIn: () => void;
 }) {
   const [stored] = useState(loadSession);
-  const [session, setSession] = useState<Session | null>(
-    recipeId === stored.recipeId ? (cooked ? toClosing(stored) : stored) : null,
-  );
+  const [session, setSession] = useState<Session | null>(() => {
+    if (recipeId !== stored.recipeId) return null;
+    if (cooked) return toClosing(stored);
+    // After a reload the cook is back at the step, with the microphone off.
+    return tapped && start === "talk" ? beforeTalking(stored) : stored;
+  });
 
   const open = useCallback(
     (opened: Session) => {
       storeSession(opened);
-      setSession(opened);
+      setSession(tapped && start === "talk" ? beforeTalking(opened) : opened);
       // A reload must bring back what is on the stove, not ask again.
-      go({ at: "cook", recipeId: opened.recipeId, cooked: false }, true);
+      go({ at: "cook", recipeId: opened.recipeId, cooked: false, start }, true);
     },
-    [go],
+    [go, start, tapped],
   );
   // "Cooked it" is a step, not a place to come back to with a reload.
   useEffect(() => {
     if (!cooked || !session) return;
     storeSession(session);
-    go({ at: "cook", recipeId, cooked: false }, true);
-  }, [cooked, go, recipeId, session]);
+    go({ at: "cook", recipeId, cooked: false, start }, true);
+  }, [cooked, go, recipeId, session, start]);
   const home = () => go({ at: "home" });
 
   if (!session) {
@@ -58,7 +62,14 @@ function Cook({
       />
     );
   }
-  return <CookMode initial={session} onHome={home} onSignIn={onSignIn} />;
+  return (
+    <CookMode
+      initial={session}
+      start={start}
+      onHome={home}
+      onSignIn={onSignIn}
+    />
+  );
 }
 
 function Kitchen(props: { onSignIn: () => void }) {

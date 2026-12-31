@@ -33,6 +33,7 @@ import { StepHeader, StepScreen } from "./cook/StepScreen";
 import { useConversation } from "./cook/useConversation";
 import { useTimers } from "./cook/useTimers";
 import { useWakeLock } from "./cook/useWakeLock";
+import type { Start } from "./route";
 import { HttpError, post } from "./voice/api";
 import { matchCommand } from "./voice/commands";
 
@@ -64,10 +65,13 @@ const isRinging = (timer: Timer) => timer.endsAt <= Date.now();
 
 export default function CookMode({
   initial,
+  start,
   onSignIn,
   onHome,
 }: {
   initial: Session;
+  /** What the cook chose at the dish. Without it both are offered here. */
+  start?: Start;
   onSignIn: () => void;
   onHome: () => void;
 }) {
@@ -368,8 +372,10 @@ export default function CookMode({
     };
   };
 
-  const begin = () => {
+  /** Step by step leaves the microphone off and reads nothing aloud. */
+  const begin = (start: Start) => {
     update({ phase: "cooking" });
+    if (start === "steps") return;
     conversation.start();
     readStep();
   };
@@ -509,26 +515,12 @@ export default function CookMode({
               </>
             )}
             {phase === "ingredients" && (
-              <div className="pr-1 pb-1">
-                <button
-                  className="printed-button min-h-18 w-full bg-ink text-3xl text-white"
-                  onClick={begin}
-                >
-                  {begun ? `Continue at step ${step + 1}` : "Start cooking"}
-                </button>
-                <p className="mt-3 text-center text-lg leading-snug text-soft">
-                  {begun ? (
-                    <button
-                      className="min-h-11 px-3 font-bold text-ink underline decoration-2 underline-offset-3"
-                      onClick={reset}
-                    >
-                      Start over
-                    </button>
-                  ) : (
-                    "Turns on sound and microphone. Say “weiter”, “zurück” or just ask. What is said is kept as text for 30 days, and with a version you change. Only you see it."
-                  )}
-                </p>
-              </div>
+              <StartButtons
+                start={start}
+                step={begun ? step : null}
+                onBegin={begin}
+                onReset={reset}
+              />
             )}
             {phase === "saved" && (
               <div className="grid grid-cols-2 gap-3 pr-1 pb-1">
@@ -552,6 +544,78 @@ export default function CookMode({
           </div>
         </Scrollable>
       </footer>
+    </div>
+  );
+}
+
+const kept =
+  "kept as text for 30 days, and with a version you change. Only you see it.";
+
+const about: Record<Start, string> = {
+  steps: `The microphone stays off, you tap through the steps. What you ask is ${kept}`,
+  talk: `Turns on sound and microphone. Say “weiter”, “zurück” or just ask. What is said is ${kept}`,
+};
+
+/** The one start chosen at the dish, or both where nothing was chosen yet. */
+function StartButtons({
+  start,
+  step,
+  onBegin,
+  onReset,
+}: {
+  start: Start | undefined;
+  /** Where cooking goes on, or null if it has not begun. */
+  step: number | null;
+  onBegin: (start: Start) => void;
+  onReset: () => void;
+}) {
+  const main = "printed-button min-h-18 w-full";
+  const resume = step === null ? null : `Continue at step ${step + 1}`;
+  return (
+    <div className="pr-1 pb-1">
+      {start ? (
+        <button
+          className={`${main} bg-ink text-3xl text-white`}
+          onClick={() => onBegin(start)}
+        >
+          {resume ??
+            (start === "talk" ? "Start talking" : "Start step by step")}
+        </button>
+      ) : (
+        <>
+          {resume && (
+            <p className="mb-2 text-center text-xl font-bold">{resume}</p>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              className={`${main} bg-white px-2 text-2xl leading-tight`}
+              onClick={() => onBegin("steps")}
+            >
+              Step by step
+            </button>
+            <button
+              className={`${main} bg-ink px-2 text-2xl leading-tight text-white`}
+              onClick={() => onBegin("talk")}
+            >
+              Talk
+            </button>
+          </div>
+        </>
+      )}
+      <p className="mt-3 text-center text-lg leading-snug text-soft">
+        {step !== null ? (
+          <button
+            className="min-h-11 px-3 font-bold text-ink underline decoration-2 underline-offset-3"
+            onClick={onReset}
+          >
+            Start over
+          </button>
+        ) : start ? (
+          about[start]
+        ) : (
+          `“Talk” turns on the microphone and reads the steps aloud, “Step by step” leaves the microphone off. What is said or typed is ${kept}`
+        )}
+      </p>
     </div>
   );
 }

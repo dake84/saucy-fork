@@ -105,7 +105,9 @@ export function Home({
         onAdapt={(result) =>
           go({ at: "new", id: store.adapt(recipeId, result) })
         }
-        onCookMode={() => go({ at: "cook", recipeId, cooked: false })}
+        onCook={(start) =>
+          go({ at: "cook", recipeId, cooked: false, start, tapped: true })
+        }
         onCooked={() => go({ at: "cook", recipeId, cooked: true })}
         onDeleted={() => {
           store.forget(recipeId);

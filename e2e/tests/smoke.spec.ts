@@ -60,6 +60,11 @@ test("find a dish by its tag, open it and go back", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Steps" })).toContainText(
     "Simmer the tomatoes",
   );
+  // To the dish in the kitchen app, not straight into cook mode.
+  await expect(page.getByRole("link", { name: "Cook this" })).toHaveAttribute(
+    "href",
+    /^\/kitchen\/\?read=\w+$/,
+  );
   await expectNoSidewaysScrolling(page);
 
   await page.goBack();

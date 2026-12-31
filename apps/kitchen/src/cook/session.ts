@@ -136,6 +136,13 @@ export const withTimer = (timers: Timer[], label: string, minutes: number) =>
     .sort((a, b) => a.endsAt - b.endsAt)
     .slice(0, MAX_TIMERS);
 
+/**
+ * The microphone needs a tap, so talking about a recipe that is already on the
+ * stove goes on from the ingredients page. The step stays.
+ */
+export const beforeTalking = (session: Session): Session =>
+  session.phase === "cooking" ? { ...session, phase: "ingredients" } : session;
+
 /** Cooked without cook mode: goes straight to the notes for next time. */
 export const toClosing = (session: Session): Session => ({
   ...session,
