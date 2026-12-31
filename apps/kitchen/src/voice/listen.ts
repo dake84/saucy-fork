@@ -1,4 +1,4 @@
-import { assemblyToken } from "./api";
+import { assemblyToken, TOKEN_TIMEOUT_MS } from "./api";
 
 type Handlers = {
   open: () => void;
@@ -13,20 +13,24 @@ type Handlers = {
 export type Topic = { prompt: string; keyterms: string[] };
 
 export type Listener = {
-  stop: () => void;
   /** Tells what the app just said, so a short answer to it is understood. */
   said: (text: string) => void;
 };
 
-/** Streams the microphone to AssemblyAI until stop() is called. */
+/** Streams the microphone to AssemblyAI until the signal ends it. */
 export async function listen(
   topic: Topic,
   handlers: Handlers,
+  signal: AbortSignal,
 ): Promise<Listener> {
   const on = { ...handlers };
   const microphone = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
   });
+  if (signal.aborted) {
+    microphone.getTracks().forEach((track) => track.stop());
+    throw signal.reason;
+  }
   const audio = new AudioContext({ sampleRate: 16000 });
   let socket: WebSocket | undefined;
 
@@ -40,13 +44,19 @@ export async function listen(
     socket?.close();
   };
 
+  // Also while it still connects: "Mic off" has to be true at once.
+  signal.addEventListener("abort", stop, { once: true });
   microphone.getAudioTracks()[0].onended = () => on.lost();
 
   try {
     await audio.audioWorklet.addModule(
       `${import.meta.env.BASE_URL}pcm-worklet.js`,
     );
-    const token = await assemblyToken("streaming");
+    const token = await assemblyToken(
+      "streaming",
+      AbortSignal.any([signal, AbortSignal.timeout(TOKEN_TIMEOUT_MS)]),
+    );
+    signal.throwIfAborted();
     const query = new URLSearchParams({
       sample_rate: "16000",
       // The server ends a session whose page froze and sends nothing.
@@ -84,11 +94,10 @@ export async function listen(
     };
     audio.createMediaStreamSource(microphone).connect(worklet);
   } catch (error) {
-    stop();
+    if (!signal.aborted) stop();
     throw error;
   }
   return {
-    stop,
     said: (text) => {
       if (socket?.readyState !== WebSocket.OPEN) return;
       socket.send(

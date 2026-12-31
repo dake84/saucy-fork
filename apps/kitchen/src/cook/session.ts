@@ -17,7 +17,6 @@ export type Timer = {
 
 export type Session = {
   id: string;
-  startedAt: number;
   phase: "ingredients" | "cooking" | "closing" | "saved";
   step: number;
   /** Null for the sample recipe. */
@@ -39,6 +38,13 @@ export type Session = {
 export const isChanged = ({ recipe, original }: Session) =>
   !sameRecipe(recipe, original);
 
+/** Nothing that is stored at the end differs. */
+export const sameResult = (a: Session, b: Session) =>
+  a.recipe === b.recipe &&
+  a.notes === b.notes &&
+  a.draft === b.draft &&
+  a.publish === b.publish;
+
 /** Something would be lost if another recipe took its place. */
 export const isUnderway = ({ phase, step, changes, notes }: Session) =>
   phase === "cooking" ||
@@ -58,7 +64,6 @@ export const startSession = (
   timers: Timer[] = [],
 ): Session => ({
   id: newId(),
-  startedAt: Date.now(),
   phase: "ingredients",
   step: 0,
   recipeId,
@@ -76,11 +81,13 @@ export const startSession = (
 const KEY = "cooking";
 const MAX_AGE = 12 * 60 * 60_000;
 
+type Stored = Session & { storedAt: number };
+
 /** A phone may drop the page in the middle of cooking, so pick it up again. */
 export function loadSession(): Session {
   const sample = startSession(null, sampleRecipe);
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "") as Session;
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? "") as Stored;
     const recipe = parseRecipe(stored.recipe);
     const original = parseRecipe(stored.original ?? sampleRecipe);
     const recipeId = stored.recipeId ?? null;
@@ -90,9 +97,12 @@ export function loadSession(): Session {
       recipe.title === original.title &&
       recipe.steps.length === original.steps.length &&
       recipe.steps[stored.step] &&
-      Date.now() - stored.startedAt < MAX_AGE &&
       Array.isArray(stored.timers) &&
-      Array.isArray(stored.notes);
+      Array.isArray(stored.notes) &&
+      // A roast may take long without a tap, its timer still counts.
+      Date.now() -
+        Math.max(stored.storedAt, ...stored.timers.map((t) => t.endsAt)) <
+        MAX_AGE;
     if (!usable) return sample;
     const fresh = startSession(recipeId, original, stored.timers);
     // Something may still be on the stove after the closing talk.
@@ -113,7 +123,8 @@ export function loadSession(): Session {
 
 export function storeSession(session: Session) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(session));
+    const stored: Stored = { ...session, storedAt: Date.now() };
+    localStorage.setItem(KEY, JSON.stringify(stored));
   } catch {
     // Private mode or a full disk: cooking works, only resuming does not.
   }

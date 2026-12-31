@@ -1,6 +1,10 @@
 import { assemblyToken } from "./api";
 
 const RATE = 24000;
+// In seconds. The recognition hears the last words a little later, and its
+// final text follows only after a pause.
+const ECHO_DELAY = 0.7;
+const FORGET_AFTER = 5;
 
 /** Speaks sentences through AssemblyAI TTS and can be cut off at any time. */
 export class Speaker {
@@ -14,8 +18,10 @@ export class Speaker {
   private onError: (cause: unknown) => void;
   private onSpeaking: (milliseconds: number) => void;
 
-  /** The sentences sent since the last silence. */
+  /** The sentences of late, to recognize an echo of them. */
   spoken = "";
+  /** Something of `spoken` was heard, so silence means that it is over. */
+  private sounded = false;
 
   constructor(
     onError: (cause: unknown) => void,
@@ -28,6 +34,11 @@ export class Speaker {
 
   get speaking() {
     return this.playhead > this.audio.currentTime;
+  }
+
+  /** The microphone may still pick up what the app says. */
+  get echoing() {
+    return this.playhead + ECHO_DELAY > this.audio.currentTime;
   }
 
   /** Call from a click, or the browser allows no sound. */
@@ -46,6 +57,8 @@ export class Speaker {
   }
 
   private tones(...frequencies: number[]) {
+    // Without a tap the clock stands still, and all tones would pile up.
+    if (this.audio.state !== "running") return;
     frequencies.forEach((frequency, index) => {
       const start = this.audio.currentTime + index * 0.2;
       const tone = this.audio.createOscillator();
@@ -62,14 +75,19 @@ export class Speaker {
 
   async say(sentence: string) {
     const generation = this.generation;
-    if (!this.speaking) this.spoken = "";
-    this.spoken += ` ${sentence}`;
+    const silence = this.audio.currentTime - this.playhead;
+    if (this.sounded && silence > FORGET_AFTER) {
+      this.spoken = "";
+      this.sounded = false;
+    }
+    this.spoken = `${this.spoken} ${sentence}`.slice(-4000);
     try {
       const socket = await this.connect();
       if (generation !== this.generation) return; // interrupted meanwhile
       socket.send(JSON.stringify({ type: "Generate", text: sentence + " " }));
       socket.send(JSON.stringify({ type: "Flush" }));
     } catch (error) {
+      this.sounded = true; // never will be
       if (generation === this.generation) this.onError(error);
     }
   }
@@ -79,7 +97,8 @@ export class Speaker {
     this.playing.forEach((source) => source.stop());
     this.playing.clear();
     this.onSpeaking(0);
-    this.playhead = 0;
+    this.playhead = Math.min(this.playhead, this.audio.currentTime);
+    this.sounded = true;
     void this.socket?.then((socket) => {
       if (socket.readyState !== WebSocket.OPEN) return;
       this.cancelling = true;
@@ -149,6 +168,7 @@ export class Speaker {
     this.playhead = Math.max(this.playhead, this.audio.currentTime);
     source.start(this.playhead);
     this.playhead += buffer.duration;
+    this.sounded = true;
     this.playing.add(source);
     this.onSpeaking((this.playhead - this.audio.currentTime) * 1000);
   }

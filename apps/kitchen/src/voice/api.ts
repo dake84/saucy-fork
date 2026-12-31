@@ -24,6 +24,14 @@ async function accessToken(): Promise<string> {
   }
 }
 
+/** Waiting for the login may take long, so that can be given up as well. */
+const aborted = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason as Error), {
+      once: true,
+    });
+  });
+
 /** The backend answered, but with an error status. */
 export class HttpError extends Error {
   status: number;
@@ -41,8 +49,10 @@ export async function post(
   /** Finishes the request even when the page closes. */
   keepalive = false,
 ): Promise<Response> {
-  const token = await accessToken();
   signal?.throwIfAborted();
+  const token = await (signal
+    ? Promise.race([accessToken(), aborted(signal)])
+    : accessToken());
   const response = await fetch(site + path, {
     method: "POST",
     headers: {
@@ -59,9 +69,12 @@ export async function post(
   return response;
 }
 
+export const TOKEN_TIMEOUT_MS = 20_000;
+
 export async function assemblyToken(
   product: "streaming" | "tts",
+  signal: AbortSignal = AbortSignal.timeout(TOKEN_TIMEOUT_MS),
 ): Promise<string> {
-  const response = await post(`/token?product=${product}`);
+  const response = await post(`/token?product=${product}`, undefined, signal);
   return ((await response.json()) as { token: string }).token;
 }

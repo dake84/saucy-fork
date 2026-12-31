@@ -90,8 +90,8 @@ export function useConversation(handlers: Handlers) {
   const quiet = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Whether the cook wants the microphone on, also while it reconnects.
   const wanted = useRef(false);
-  // Counts connections, so a late callback of an old one is ignored.
-  const connection = useRef(0);
+  // Ends the connection. A late callback of an ended one is ignored.
+  const connection = useRef<AbortController>(null);
   const lastHeardAt = useRef(0);
   const startedAt = useRef(0);
 
@@ -246,7 +246,10 @@ export function useConversation(handlers: Handlers) {
         addTurn({ role: "assistant", text: answer });
         note("assistant", answer, "answer");
       }
-      if (request.current === controller) setThinking(false);
+      if (request.current === controller) {
+        request.current = null;
+        setThinking(false);
+      }
     },
     [addTurn, interrupt, note, report, say],
   );
@@ -266,21 +269,25 @@ export function useConversation(handlers: Handlers) {
       // Written down first, because a command answers at once.
       const line = note("user", text, "command");
       if (current.current.onCommand(text)) return;
-      const murmur = speaker.current?.speaking && isFiller(text);
+      const waiting = request.current && !request.current.signal.aborted;
+      const murmur = (waiting || speaker.current?.speaking) && isFiller(text);
       line.outcome = murmur ? "ignored" : "question";
       if (!murmur) void requestAnswer(text, text);
     },
     [note, requestAnswer],
   );
 
-  const stop = useCallback(() => {
-    wanted.current = false;
-    connection.current++;
-    listener.current?.stop();
+  const disconnect = useCallback(() => {
+    connection.current?.abort();
     listener.current = null;
-    setMicrophone("off");
     setHeard("");
   }, []);
+
+  const stop = useCallback(() => {
+    wanted.current = false;
+    disconnect();
+    setMicrophone("off");
+  }, [disconnect]);
 
   /** Turns the microphone off by itself and says why. */
   const pause = useCallback(
@@ -298,24 +305,23 @@ export function useConversation(handlers: Handlers) {
     setProblem(null);
 
     const connect = async (attempt: number) => {
-      const id = ++connection.current;
-      const outdated = () => id !== connection.current;
+      disconnect();
+      const controller = new AbortController();
+      connection.current = controller;
+      const { signal } = controller;
       let openedAt = 0;
-      listener.current?.stop();
-      listener.current = null;
+      // The current sentence began while the app was talking.
+      let overlaps = false;
       setMicrophone("connecting");
-      setHeard("");
 
       const fail = (cause?: unknown) => {
-        if (outdated()) return;
+        if (signal.aborted) return;
         // A lost connection is restored only while the cook is here.
         if (document.visibilityState !== "visible") return pause(AWAY, true);
         if (Date.now() - startedAt.current >= SESSION_MS) {
           return pause(SESSION_OVER);
         }
-        connection.current++;
-        listener.current?.stop();
-        listener.current = null;
+        disconnect();
         const blocked = microphoneProblem(cause);
         const refused = cause instanceof HttpError;
         // A connection that held for a while starts counting anew.
@@ -323,17 +329,15 @@ export function useConversation(handlers: Handlers) {
         const next = stable ? 1 : attempt + 1;
         if (blocked || refused || next > RETRIES) {
           setMicrophone("error");
-          setHeard("");
           if (blocked) setProblem({ text: blocked, kind: "voice" });
           else if (refused) report(cause, "chat");
           else setProblem({ text: NO_CONNECTION, kind: "voice" });
           return;
         }
         setMicrophone("connecting");
-        const waiting = connection.current;
         setTimeout(
           () => {
-            if (wanted.current && waiting === connection.current) {
+            if (wanted.current && connection.current === controller) {
               void connect(next);
             }
           },
@@ -342,39 +346,40 @@ export function useConversation(handlers: Handlers) {
       };
 
       try {
-        const opened = await listen(current.current.topic(), {
+        const handlers = {
           open: () => {
             openedAt = Date.now();
             setMicrophone("listening");
           },
-          partial: (text) => {
+          partial: (text: string) => {
             lastHeardAt.current = Date.now();
-            const talking = speaker.current?.speaking;
-            if (talking && isEcho(text, speaker.current!.spoken)) return;
+            overlaps ||= speaker.current?.echoing ?? false;
+            // More words will tell whether it is the cook after all.
+            if (overlaps && isEcho(text, speaker.current!.spoken, 1)) return;
             setHeard(text);
             const words = normalize(text).split(" ").length;
             if (words >= 2 && !isFiller(text)) interrupt();
           },
-          final: (text) => {
+          final: (text: string) => {
             setHeard("");
-            const talking = speaker.current?.speaking;
-            if (talking && isEcho(text, speaker.current!.spoken)) {
-              note("user", text, "ignored");
-              return;
-            }
-            handle(text);
+            const echo =
+              (overlaps || speaker.current?.echoing) &&
+              isEcho(text, speaker.current!.spoken);
+            overlaps = false;
+            if (echo) note("user", text, "ignored");
+            else handle(text);
           },
           closed: () => fail(),
           lost: () => pause("The phone took the microphone. Tap it to talk."),
-        });
-        if (outdated()) opened.stop();
-        else listener.current = opened;
+        };
+        const opened = await listen(current.current.topic(), handlers, signal);
+        if (!signal.aborted) listener.current = opened;
       } catch (cause) {
         fail(cause);
       }
     };
     void connect(0);
-  }, [handle, interrupt, note, pause, report]);
+  }, [disconnect, handle, interrupt, note, pause, report]);
 
   const close = useCallback(() => setOpen(false), []);
   const reopen = useCallback(() => setOpen(true), []);
@@ -452,8 +457,7 @@ export function useConversation(handlers: Handlers) {
   useEffect(
     () => () => {
       wanted.current = false;
-      connection.current++;
-      listener.current?.stop();
+      connection.current?.abort();
       listener.current = null;
       request.current?.abort();
       clearTimeout(quiet.current);
@@ -471,6 +475,7 @@ export function useConversation(handlers: Handlers) {
     exchange,
     open: open || heard !== "",
     problem,
+    report,
     dismissProblem: useCallback(() => setProblem(null), []),
     start,
     stop,
