@@ -29,7 +29,7 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
    - „Merk dir: nächstes Mal weniger Salz“
    - „Ich hab noch Champignons, die müssen weg“ → Vorschlag direkt im Rezept, gilt erst nach „Ja“
    - „Was mache ich mit den Resten?“ im Abschlussgespräch
-5. **Import** durch Einfügen eines alten Chats → Rezeptentwurf.
+5. **„+ New recipe“** im Kopf der Startseite: Idee, eingefügter Text oder alter Chat → Vorschlag. Aus einem Chat nimmt die App nur das Rezept; stehen mehrere darin, wählst du eines. Der eingefügte Text wird nicht gespeichert.
 6. Schalter im Kopf der Startseite: Fleisch/vegetarisch, 1 Mahlzeit/Meal Prep. Meal Prep heißt: aus großen Zutatenmengen zwei bis drei Gerichte vorschlagen, bis zum nächsten Kochtag. Dazu Portionen je Mahlzeit und „Use it up“ (Zutaten verbrauchen).
    - **Einstellungen** (`?settings`, privat): ein freier Text über die eigene Küche (wer mitisst, was schmeckt, was niemand essen kann, wann gekocht wird). Die KI bekommt ihn mit jeder Anfrage zu einem Gericht. Beim Speichern liest sie ihn einmal aus und zeigt, was sie verstanden hat; daraus stellt die App Portionen, vegetarisch und die Kochtage für Meal Prep ein. Dazu öffentlich, wenn gewünscht: der Anzeigename an allen eigenen Gerichten.
 7. **Gekochte Versionen.** Mit Änderungen gekocht → neue Version (Fork) mit Verweis auf das Original, gleich öffentlich. 1:1 gekocht → nur als gekocht vermerkt. Versionen sind auf der Rezeptseite des Originals abrufbar.

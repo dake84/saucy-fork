@@ -25,6 +25,7 @@ export function Planner({
   onOpenDraft,
   onOpenSample,
   onOpenSettings,
+  onNewRecipe,
   onSaved,
   onSignIn,
 }: {
@@ -43,10 +44,13 @@ export function Planner({
   onOpenDraft: (id: string) => void;
   onOpenSample: () => void;
   onOpenSettings: () => void;
+  onNewRecipe: () => void;
   onSaved: (recipeId: string, then: "read" | "cook") => void;
   onSignIn: () => void;
 }) {
-  const draft = store.spot.drafts.find(({ id }) => id === open);
+  const draft = [...store.spot.drafts, ...store.written].find(
+    ({ id }) => id === open,
+  );
   const planner = usePlanner({
     household,
     dishes: dishes ?? [],
@@ -83,6 +87,7 @@ export function Planner({
       onOpenDraft={onOpenDraft}
       onOpenSample={onOpenSample}
       onOpenSettings={onOpenSettings}
+      onNewRecipe={onNewRecipe}
       onSignIn={onSignIn}
     />
   );

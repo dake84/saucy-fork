@@ -50,6 +50,7 @@ export function StartScreen({
   onOpenDraft,
   onOpenSample,
   onOpenSettings,
+  onNewRecipe,
   onSignIn,
 }: {
   planner: Planner;
@@ -67,9 +68,13 @@ export function StartScreen({
   onOpenDraft: (id: string) => void;
   onOpenSample: () => void;
   onOpenSettings: () => void;
+  onNewRecipe: () => void;
   onSignIn: () => void;
 }) {
   const { spots, spot, clear } = store;
+  const unsaved = store.written.filter(
+    (draft) => !valueOf(draft.versions).recipeId,
+  );
   const { items, buy, found, stale, drafts } = spot;
   const portions = portionsOf(spot, household);
   const { text, setText, task, conversation } = planner;
@@ -147,6 +152,12 @@ export function StartScreen({
               Your kitchen
             </button>
           </div>
+          <button
+            className="printed-button min-h-12 justify-self-start bg-white px-3 text-lg text-ink [--edge:var(--color-ink)]"
+            onClick={onNewRecipe}
+          >
+            + New recipe
+          </button>
           <h1 className="text-5xl leading-[1.02] font-extrabold text-balance sm:text-7xl short:text-5xl">
             What’s in the kitchen?
           </h1>
@@ -391,6 +402,27 @@ export function StartScreen({
               </button>
             )}
         </div>
+
+        {unsaved.length > 0 && (
+          <Box title="Not saved yet">
+            <Rows>
+              {unsaved.map((draft) => {
+                const { recipe, minutes } = latestOf(draft);
+                return (
+                  <Row
+                    key={draft.id}
+                    title={recipe.title}
+                    onClick={() => onOpenDraft(draft.id)}
+                  >
+                    <span>
+                      Serves {recipe.servings}, about {minutes} min
+                    </span>
+                  </Row>
+                );
+              })}
+            </Rows>
+          </Box>
+        )}
 
         {dishesFailed && (
           <Box title="Your dishes" className="p-4">

@@ -50,7 +50,7 @@ const screens: Record<ScreenId, ReactNode> = {
   new: <>
     <Head back="All dishes">New recipe</Head>
     <div className="ph-field tall">Describe a dish, or paste a recipe or an old chat</div>
-    <Row><Btn>Photo</Btn><Btn>Talk</Btn><Btn dark>Write it</Btn></Row>
+    <Btn dark>Write the recipe</Btn>
   </>,
   suggestion: <>
     <Head back="All dishes">Gebratene Nudeln mit Tofu</Head>

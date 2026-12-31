@@ -46,6 +46,9 @@ export type Draft = {
   talk: TalkLine[];
 };
 
+/** One written apart from a list: when, and for which diet. */
+export type WrittenDraft = Draft & { createdAt: number; diet: Diet };
+
 export type Found = Omit<DirectionsAnswer, "items" | "decided">;
 
 /** The start page after one message. */
@@ -68,7 +71,12 @@ export type Spot = {
   drafts: Draft[];
 };
 
-type Plan = { startedAt: number; spots: Tree<Spot> };
+type Plan = {
+  startedAt: number;
+  spots: Tree<Spot>;
+  /** Made from an idea or a text, so they belong to no list. */
+  written: WrittenDraft[];
+};
 
 export const labelOf = ({ labels }: Spot) =>
   Object.values(labels).join(", ") || "Your list";
@@ -109,6 +117,7 @@ const emptySpot = (switches: Partial<Spot> = {}): Spot => ({
 const emptyPlan = (switches?: Partial<Spot>): Plan => ({
   startedAt: Date.now(),
   spots: plant(emptySpot(switches)),
+  written: [],
 });
 
 const recipeIdOf = (value: unknown) =>
@@ -153,6 +162,15 @@ function parseFound(value: Found | null): Found | null {
   return { matches, directions, leftovers, season, wishes, enoughFor };
 }
 
+const parseDrafts = (drafts: Draft[]) =>
+  drafts.map(parseDraft).filter((draft) => draft !== null);
+
+function parseWritten(value: WrittenDraft): WrittenDraft | null {
+  const draft = parseDraft(value);
+  const { createdAt, diet } = value;
+  return draft && { ...draft, createdAt, diet };
+}
+
 function parseSpot(value: unknown): Spot | null {
   const spot = value as Spot;
   const { labels, items, buy, said, portions, diet } = spot;
@@ -160,7 +178,6 @@ function parseSpot(value: unknown): Spot | null {
   if (!isTexts(buy, MAX_ITEMS, ITEM_LENGTH)) return null;
   if (typeof said !== "string" || said.length > SAID_LENGTH) return null;
   if (!isTexts(Object.values(labels), 100, SAID_LENGTH)) return null;
-  const drafts = spot.drafts.map(parseDraft);
   return {
     labels,
     items,
@@ -172,20 +189,41 @@ function parseSpot(value: unknown): Spot | null {
     useUp: spot.useUp === true,
     found: parseFound(spot.found),
     stale: spot.stale === true,
-    drafts: drafts.filter((draft) => draft !== null).slice(0, MAX_DRAFTS),
+    drafts: parseDrafts(spot.drafts).slice(0, MAX_DRAFTS),
   };
 }
 
-/** Everything unsaved lives on this phone only, and only for the day. */
+const isFresh = (since: number) => Date.now() - since < MAX_AGE;
+
+/** Makes room for a new one: what is saved goes first, then the oldest. */
+function fitting(written: WrittenDraft[]): WrittenDraft[] {
+  const saved = (draft: Draft) => valueOf(draft.versions).recipeId !== null;
+  const leaving = [
+    ...written.filter(saved),
+    ...written.filter((draft) => !saved(draft)),
+  ].slice(0, Math.max(0, written.length - MAX_DRAFTS));
+  return written.filter((draft) => !leaving.includes(draft));
+}
+
+/**
+ * Everything unsaved lives on this phone only, and only for the day. A list
+ * counts from its start, a recipe written apart from it from its own.
+ */
 function loadPlan(): Plan {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? "") as Plan;
-    if (!(Date.now() - stored.startedAt < MAX_AGE)) {
-      localStorage.removeItem(KEY);
-      return emptyPlan();
-    }
+    // A plan stored by an earlier app has none.
+    const written = (stored.written ?? [])
+      .map(parseWritten)
+      .filter((draft) => draft !== null)
+      .filter(({ createdAt }) => isFresh(createdAt));
     const spots = parseTree(stored.spots, parseSpot);
-    return spots ? { startedAt: stored.startedAt, spots } : emptyPlan();
+    if (spots && isFresh(stored.startedAt)) {
+      return { startedAt: stored.startedAt, spots, written };
+    }
+    const next = { ...emptyPlan(), written };
+    localStorage.setItem(KEY, JSON.stringify(next));
+    return next;
   } catch {
     return emptyPlan();
   }
@@ -211,10 +249,10 @@ export function usePlan() {
   /** Adds to the current state, which stays the same step of the way. */
   const add = useCallback(
     (change: (spot: Spot) => Partial<Spot>) => {
-      const { startedAt, spots } = latest.current;
+      const { spots } = latest.current;
       const spot = valueOf(spots);
       write({
-        startedAt,
+        ...latest.current,
         spots: amend(spots, { ...spot, ...change(spot) }),
       });
     },
@@ -227,12 +265,12 @@ export function usePlan() {
    */
   const step = useCallback(
     (labels: Record<string, string>, change: Partial<Spot>) => {
-      const { startedAt, spots } = latest.current;
+      const { spots } = latest.current;
       const spot = valueOf(spots);
       const settled = spot.found !== null && !spot.stale;
       const next = { ...spot, ...change, stale: !change.found && !!spot.found };
       write({
-        startedAt,
+        ...latest.current,
         spots: settled
           ? grow(spots, { ...next, labels, drafts: [] })
           : amend(spots, {
@@ -247,8 +285,8 @@ export function usePlan() {
 
   const back = useCallback(
     (id: string) => {
-      const { startedAt, spots } = latest.current;
-      write({ startedAt, spots: goTo(spots, id) });
+      const { spots } = latest.current;
+      write({ ...latest.current, spots: goTo(spots, id) });
     },
     [write],
   );
@@ -256,8 +294,8 @@ export function usePlan() {
   /** The recipe was deleted, so its text here is unsaved again. */
   const forget = useCallback(
     (recipeId: string) => {
-      const { startedAt, spots } = latest.current;
-      const unsave = (draft: Draft): Draft => ({
+      const { spots, written } = latest.current;
+      const unsave = <T extends Draft>(draft: T): T => ({
         ...draft,
         versions: mapTree(draft.versions, (version) =>
           version.recipeId === recipeId
@@ -266,7 +304,8 @@ export function usePlan() {
         ),
       });
       write({
-        startedAt,
+        ...latest.current,
+        written: written.map(unsave),
         spots: mapTree(spots, (spot) => ({
           ...spot,
           drafts: spot.drafts.map(unsave),
@@ -277,10 +316,35 @@ export function usePlan() {
   );
 
   /** Forgets the list and what came of it, but not the switches. */
-  const clear = useCallback(() => write(emptyPlan(now())), [now, write]);
+  const clear = useCallback(() => {
+    const { written } = latest.current;
+    write({ ...emptyPlan(now()), written });
+  }, [now, write]);
 
-  const { spots } = plan;
-  return { spots, spot: valueOf(spots), now, add, step, back, clear, forget };
+  const writtenNow = useCallback(() => latest.current.written, []);
+
+  const setWritten = useCallback(
+    (change: (written: WrittenDraft[]) => WrittenDraft[]) => {
+      const written = fitting(change(latest.current.written));
+      write({ ...latest.current, written });
+    },
+    [write],
+  );
+
+  const { spots, written } = plan;
+  return {
+    spots,
+    spot: valueOf(spots),
+    written,
+    writtenNow,
+    setWritten,
+    now,
+    add,
+    step,
+    back,
+    clear,
+    forget,
+  };
 }
 
 const inLines = (said: string): TalkLine[] =>

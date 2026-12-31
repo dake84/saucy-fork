@@ -49,7 +49,7 @@ export type Problem = {
   inField?: boolean;
 };
 
-const TIMEOUT_MS = 120_000;
+export const TIMEOUT_MS = 120_000;
 /** Several taps on the switches are one question. */
 const SETTLE_MS = 900;
 const MAX_PHOTOS = 4;
@@ -69,6 +69,21 @@ const lines = {
     `Mein Vorschlag: ${recipe.title}, etwa ${minutes} Minuten.`,
   suggestions: (count: number) => `Hier sind ${count} Gerichte zum Vorkochen.`,
 };
+
+/** What the cook reads when a request to the sous-chef brought nothing. */
+export function problemOf(
+  cause: unknown,
+  offline: string,
+): Pick<Problem, "kind" | "text"> {
+  if (!(cause instanceof HttpError)) return { kind: "chat", text: offline };
+  if ([401, 403].includes(cause.status)) {
+    return { kind: "login", text: "Please sign in again." };
+  }
+  // The AI declines.
+  if (cause.status === 422) return { kind: "reply", text: cause.message };
+  if (cause.status === 429) return { kind: "chat", text: cause.message };
+  return { kind: "chat", text: "The sous-chef is not available right now." };
+}
 
 /** The date on the cook's own calendar, as YYYY-MM-DD. */
 const today = () => new Date().toLocaleDateString("sv-SE");
@@ -92,7 +107,7 @@ export function usePlanner({
   onOpenDraft: (id: string) => void;
   onSaved: (recipeId: string, then: "read" | "cook") => void;
 }) {
-  const { now, add, step } = store;
+  const { now, add, step, writtenNow, setWritten } = store;
   /** What stands in the field of the start page. */
   const [text, setText] = useState("");
   const [task, setTask] = useState<{ name: Task; you: string } | null>(null);
@@ -125,7 +140,7 @@ export function usePlanner({
         "Jemand steht vor dem Kühlschrank, zählt Zutaten mit Mengen auf und sagt der Koch-App, was für ein Gericht es werden soll.",
       keyterms: [
         ...now().items,
-        ...now().drafts.flatMap((draft) =>
+        ...[...now().drafts, ...writtenNow()].flatMap((draft) =>
           latestOf(draft).recipe.ingredients.map(({ name }) => name),
         ),
       ],
@@ -182,21 +197,22 @@ export function usePlanner({
         if (controller.signal.aborted) return;
         setTask(null);
         if (name === "photo") unqueue();
+        const known = problemOf(
+          cause,
+          "No connection. Your list is still here.",
+        );
         if (cause instanceof PhotoError) {
           setProblem({ text: cause.message, kind: "chat" });
-        } else if (
-          cause instanceof HttpError &&
-          [401, 403].includes(cause.status)
-        ) {
-          setProblem({ text: "Please sign in again.", kind: "login" });
-        } else if (cause instanceof HttpError && cause.status === 422) {
+        } else if (known.kind === "login") {
+          setProblem(known);
+        } else if (known.kind === "reply") {
           // The AI declines. The words are not sent again by themselves.
           unsent.current = "";
           // A photo is no talk, so it is answered like the rest of the screen.
           const text =
             name === "photo"
               ? "The sous-chef cannot help with this photo."
-              : cause.message;
+              : known.text;
           if (name === "refine") setExchange({ you, answer: text });
           else setProblem({ text, kind: "reply" });
           if (aloud) say(text);
@@ -204,16 +220,11 @@ export function usePlanner({
           // next sentence and be declined again.
           else if (name === "directions" && you) giveBack(you);
         } else {
-          const text =
-            name === "save"
-              ? "Not saved, there is no connection."
-              : cause instanceof HttpError
-                ? cause.status === 429
-                  ? cause.message
-                  : "The sous-chef is not available right now."
-                : "No connection. Your list is still here.";
           setProblem({
-            text,
+            text:
+              name === "save"
+                ? "Not saved, there is no connection."
+                : known.text,
             kind: "chat",
             retry,
             inField: name === "directions" && you !== "",
@@ -399,13 +410,17 @@ export function usePlanner({
     );
   }
 
-  const change = (id: string, next: (draft: Draft) => Partial<Draft>) =>
-    add(({ drafts }) => ({
-      drafts: drafts.map((draft) =>
+  /** A draft is either one of the list or one written apart from it. */
+  const change = (id: string, next: (draft: Draft) => Partial<Draft>) => {
+    const apply = <T extends Draft>(drafts: T[]) =>
+      drafts.map((draft) =>
         draft.id === id ? { ...draft, ...next(draft) } : draft,
-      ),
-    }));
-  const draftOf = (id: string) => now().drafts.find((other) => other.id === id);
+      );
+    if (writtenNow().some((draft) => draft.id === id)) setWritten(apply);
+    else add(({ drafts }) => ({ drafts: apply(drafts) }));
+  };
+  const draftOf = (id: string) =>
+    [...now().drafts, ...writtenNow()].find((other) => other.id === id);
 
   function refine(id: string, wish: string, aloud: boolean) {
     const draft = draftOf(id);
@@ -413,9 +428,11 @@ export function usePlanner({
     const words = `${unsent.current} ${wish}`.trim().slice(-WISH_LENGTH).trim();
     unsent.current = words;
     const spot = now();
+    // A recipe from a text has nothing to do with the list or its switches.
+    const apart = writtenNow().find((other) => other.id === id);
     const body: RefineRequest = {
-      items: cleanItems([...spot.items, ...spot.buy]),
-      diet: dietOf(spot, household),
+      items: apart ? [] : cleanItems([...spot.items, ...spot.buy]),
+      diet: apart ? apart.diet : dietOf(spot, household),
       suggestion: latestOf(draft),
       wishes: versionsOf(draft)
         .slice(1)

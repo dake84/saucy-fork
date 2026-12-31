@@ -24,6 +24,7 @@ import { kitchenLimiter, type PaidService } from "./kitchenLimits";
 import { Refusal, REFUSAL_SENTENCE } from "./model";
 import {
   findDirections,
+  importRecipe,
   readHousehold,
   readPhoto,
   refine,
@@ -504,9 +505,12 @@ for (const [path, handler] of [
   ],
   [
     "/suggest",
-    planning(parseSuggestRequest, async (apiKey, input, ctx) =>
-      suggest(apiKey, input, await ctx.runQuery(internal.household.get, {})),
-    ),
+    planning(parseSuggestRequest, async (apiKey, input, ctx) => {
+      const household = await ctx.runQuery(internal.household.get, {});
+      return input.source
+        ? importRecipe(apiKey, input.source, input, household)
+        : suggest(apiKey, input, household);
+    }),
   ],
   [
     "/refine",

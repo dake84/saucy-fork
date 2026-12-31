@@ -444,6 +444,8 @@ describe("a dish nobody cooked yet", () => {
   });
 });
 
+const sourceOf = (text: string) => ({ text, pick: null });
+
 describe("routes", () => {
   const suggestion = { minutes: 20, recipe };
   const huge = "/9j/".padEnd(Math.ceil(MAX_PHOTO_BYTES / 3) * 4 + 8, "A");
@@ -468,10 +470,69 @@ describe("routes", () => {
       "/refine",
       { items, diet: "meat", suggestion: { recipe }, wishes: [], wish: "Hi" },
     ],
+    ["/suggest", { ...wanted, direction: curry, source: null }],
+    ["/suggest", { ...wanted, direction: curry, source: { text: "Curry" } }],
+    ["/suggest", { ...wanted, direction: curry, source: sourceOf(" ") }],
+    [
+      "/suggest",
+      { ...wanted, direction: curry, source: sourceOf("x".repeat(100_001)) },
+    ],
   ])("%s refuses a bad request (%#)", async (path, body) => {
     const response = await post(setup(), path, body);
     expect(response.status).toBe(400);
     expect(claude.requests).toHaveLength(0);
+  });
+});
+
+describe("a new recipe from a text", () => {
+  const chat = "Ich: Was koche ich heute? Meine Schwester Kim kommt.";
+  const asked = (pick: string | null = null) => ({
+    ...wanted,
+    direction: curry,
+    source: { text: chat, pick },
+  });
+  const written = { ...recipe, minutes: 20, ideas: ["Schärfer"] };
+  const found = [{ title: "Tomatensuppe", note: "warm" }];
+
+  /** Nothing that was sent may be left in any table. */
+  const stored = (t: Test) =>
+    t.run(async (ctx) => {
+      const tables = ["recipes", "talks", "transcripts", "notes"] as const;
+      const rows = await Promise.all(
+        tables.map((table) => ctx.db.query(table).collect()),
+      );
+      return rows.flat();
+    });
+
+  it("answers with the recipe and stores nothing", async () => {
+    const t = setup();
+    answer({ found, recipe: written });
+    const response = await post(t, "/suggest", asked());
+    expect(await response.json()).toMatchObject({
+      choices: [],
+      suggestion: { minutes: 20, recipe: { title: recipe.title } },
+    });
+    expect(await stored(t)).toEqual([]);
+  });
+
+  it("lets the cook choose among several, then writes that one", async () => {
+    const t = setup();
+    const several = [...found, { title: "Curry", note: "mild" }];
+    answer({ found: several, recipe: null });
+    const first = await post(t, "/suggest", asked());
+    expect(await first.json()).toEqual({ choices: several, suggestion: null });
+
+    answer({ found: several, recipe: written });
+    const second = await post(t, "/suggest", asked("Curry"));
+    expect(await second.json()).toMatchObject({ choices: [] });
+    expect(JSON.stringify(claude.requests[1].messages)).toContain("<chosen>");
+    expect(await stored(t)).toEqual([]);
+  });
+
+  it("says so when there is nothing to cook", async () => {
+    answer({ found: [], recipe: null });
+    const response = await post(setup(), "/suggest", asked());
+    expect(await response.json()).toEqual({ choices: [], suggestion: null });
   });
 });
 
