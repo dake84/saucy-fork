@@ -7,6 +7,7 @@
     "./api": "./convex/_generated/api.js",
     "./dataModel": "./convex/_generated/dataModel.d.ts",
     "./cooking": "./convex/cooking.ts",
+    "./planning": "./convex/planning.ts",
     "./lineage": "./convex/lineage.ts",
     "./reviewLimits": "./convex/reviewLimits.ts",
     "./sampleRecipe": "./convex/sampleRecipe.ts"

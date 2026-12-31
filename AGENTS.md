@@ -31,6 +31,7 @@ Convex serves both apps (`@convex-dev/static-hosting`): the site at `/`, the kit
   personal (names, addresses, household, diet, chat exports). Such data lives in the database only.
 - API keys are Convex environment variables. The browser gets short-lived tokens, never keys.
 - Public functions check who is calling and bound the size of every input.
+- Recipes are public from the start. Notes, talks and the household never are.
 - Public queries return only published recipes and only the fields the page needs.
 - UI text and code are English; cooks may speak and type in any language.
 - Write new code; do not copy from earlier projects (Build Break requires a new app).

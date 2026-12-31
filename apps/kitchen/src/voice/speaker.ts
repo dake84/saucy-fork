@@ -32,7 +32,8 @@ export class Speaker {
 
   /** Call from a click, or the browser allows no sound. */
   unlock() {
-    void this.audio.resume();
+    // Waits for a tap if need be, and fails when closed before that.
+    this.audio.resume().catch(() => {});
   }
 
   /** A timer is done: two short rising tones, next to any speech. */

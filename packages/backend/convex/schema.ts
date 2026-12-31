@@ -65,6 +65,26 @@ export const transcriptFields = {
   ),
 };
 
+export const talkFields = {
+  role: v.union(v.literal("user"), v.literal("assistant")),
+  text: v.string(),
+};
+
+export const householdFields = {
+  /** How many people eat like that. */
+  eaters: v.object({
+    flexible: v.number(),
+    vegetarian: v.number(),
+    vegan: v.number(),
+  }),
+  /** Weekdays, 0 is Sunday. */
+  cookingDays: v.array(v.number()),
+  /** Likes and dislikes, in the cook's own words. */
+  taste: v.string(),
+  /** Shows the cook's display name on every published dish. */
+  showName: v.boolean(),
+};
+
 export default defineSchema({
   /** Canonical ingredient entities in the cookbook's ingredient database. */
   ingredients: defineTable({
@@ -87,6 +107,8 @@ export default defineSchema({
     owner: v.string(),
     tags: v.array(v.string()),
     visibility: v.union(v.literal("draft"), v.literal("public")),
+    /** Estimated for a dish the app suggested. */
+    minutes: v.optional(v.number()),
     /** BCP-47 language code of the primary recipe text (e.g. "de", "en"). */
     language: v.optional(v.string()),
     /** Additional languages keyed by BCP-47 code (e.g. "en", "fr", "es"). */
@@ -122,7 +144,12 @@ export default defineSchema({
     /** Set by the app, so a repeated request is not stored twice. */
     sessionId: v.string(),
     recipeId: v.id("recipes"),
-  }).index("by_owner_and_session", ["owner", "sessionId"]),
+  })
+    .index("by_owner_and_session", ["owner", "sessionId"])
+    // Sorted by time, which the index above is not.
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes
+    .index("by_owner", ["owner"])
+    .index("by_recipe", ["recipeId"]),
 
   /** What to do differently next time. Always private. */
   notes: defineTable({
@@ -130,6 +157,19 @@ export default defineSchema({
     recipeId: v.id("recipes"),
     text: v.string(),
   }).index("by_recipe", ["recipeId"]),
+
+  /** How a version came about: wishes and answers. Always private. */
+  talks: defineTable({
+    owner: v.string(),
+    recipeId: v.id("recipes"),
+    lines: v.array(v.object(talkFields)),
+  }).index("by_recipe", ["recipeId"]),
+
+  /** Who eats and when there is cooking. One per cook, always private. */
+  households: defineTable({
+    owner: v.string(),
+    ...householdFields,
+  }).index("by_owner", ["owner"]),
 
   /** What was said while cooking. Always private, deleted after 30 days. */
   transcripts: defineTable({

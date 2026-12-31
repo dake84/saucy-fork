@@ -1,40 +1,70 @@
-import { useCallback, useState } from "react";
-import { Entrance } from "./Entrance";
+import { useCallback, useEffect, useState } from "react";
 import CookMode from "./CookMode";
+import { Entrance } from "./Entrance";
 import { OpenRecipe } from "./cook/OpenRecipe";
-import { loadSession, storeSession, type Session } from "./cook/session";
+import {
+  loadSession,
+  storeSession,
+  toClosing,
+  type Session,
+} from "./cook/session";
+import { Home } from "./home/Home";
+import { useRoute, type Route } from "./route";
 
-/** Opens the recipe from `?recipe=<id>`, else the one cooked last. */
-function Kitchen({ onSignIn }: { onSignIn: () => void }) {
+/** Cooks the recipe of the address, or goes on where the cook left off. */
+function Cook({
+  route: { recipeId, cooked },
+  go,
+  onSignIn,
+}: {
+  route: Extract<Route, { at: "cook" }>;
+  go: (route: Route, replace?: boolean) => void;
+  onSignIn: () => void;
+}) {
   const [stored] = useState(loadSession);
-  const [recipeId] = useState(() =>
-    new URLSearchParams(location.search).get("recipe"),
-  );
   const [session, setSession] = useState<Session | null>(
-    recipeId && recipeId !== stored.recipeId ? null : stored,
+    recipeId === stored.recipeId ? (cooked ? toClosing(stored) : stored) : null,
   );
 
-  const open = useCallback((opened: Session) => {
-    // A reload must bring back what is on the stove, not ask again.
-    const url = new URL(location.href);
-    if (opened.recipeId) url.searchParams.set("recipe", opened.recipeId);
-    else url.searchParams.delete("recipe");
-    history.replaceState(null, "", url);
-    storeSession(opened);
-    setSession(opened);
-  }, []);
+  const open = useCallback(
+    (opened: Session) => {
+      storeSession(opened);
+      setSession(opened);
+      // A reload must bring back what is on the stove, not ask again.
+      go({ at: "cook", recipeId: opened.recipeId, cooked: false }, true);
+    },
+    [go],
+  );
+  // "Cooked it" is a step, not a place to come back to with a reload.
+  useEffect(() => {
+    if (!cooked || !session) return;
+    storeSession(session);
+    go({ at: "cook", recipeId, cooked: false }, true);
+  }, [cooked, go, recipeId, session]);
+  const home = () => go({ at: "home" });
 
   if (!session) {
     return (
       <OpenRecipe
-        recipeId={recipeId!}
+        recipeId={recipeId}
         running={stored}
-        onOpen={open}
+        onOpen={(opened) =>
+          open(
+            cooked && opened.recipeId === recipeId ? toClosing(opened) : opened,
+          )
+        }
+        onHome={home}
         onSignIn={onSignIn}
       />
     );
   }
-  return <CookMode initial={session} onSignIn={onSignIn} />;
+  return <CookMode initial={session} onHome={home} onSignIn={onSignIn} />;
+}
+
+function Kitchen(props: { onSignIn: () => void }) {
+  const { route, go } = useRoute();
+  if (route.at !== "cook") return <Home {...props} route={route} go={go} />;
+  return <Cook key={route.recipeId ?? ""} {...props} route={route} go={go} />;
 }
 
 /**

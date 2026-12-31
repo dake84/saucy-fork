@@ -2,7 +2,9 @@
 import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
+import { findCookName, findHousehold } from "./household";
 import { describeChanges } from "./lineage";
+import { OWNER } from "./recipes";
 import { recipeFields } from "./schema";
 
 /** The newest versions the cookbook looks at. */
@@ -52,7 +54,7 @@ export async function getPublished(
   return recipe?.visibility === "public" ? recipe : null;
 }
 
-const ratingOf = ({ ratings }: Doc<"recipes">) =>
+export const ratingOf = ({ ratings }: Doc<"recipes">) =>
   ratings && ratings.count > 0
     ? { average: ratings.sum / ratings.count, count: ratings.count }
     : null;
@@ -240,6 +242,20 @@ export const cookbook = query({
   },
 });
 
+/** The cook's display name, only while they allow it for all their dishes. */
+async function cookName(ctx: QueryCtx): Promise<string | null> {
+  const household = await findHousehold(ctx);
+  return household?.showName ? await findCookName(ctx) : null;
+}
+
+/** Only a dish the app wrote, with its estimated time, may be untried. */
+const wasCooked = async (ctx: QueryCtx, { _id, minutes }: Doc<"recipes">) =>
+  minutes === undefined ||
+  (await ctx.db
+    .query("cookings")
+    .withIndex("by_recipe", (q) => q.eq("recipeId", _id))
+    .first()) !== null;
+
 /** One published recipe with its lineage, or null. */
 export const recipe = query({
   // A string, because the id comes from a link that may be mistyped.
@@ -253,6 +269,10 @@ export const recipe = query({
       languages: v.array(v.string()),
       image: v.union(imageValidator, v.null()),
       rating: v.union(ratingValidator, v.null()),
+      /** Who cooks it, if the cook wants to be named. */
+      cook: v.union(v.string(), v.null()),
+      /** False for a dish the app wrote and nobody cooked yet. */
+      cooked: v.boolean(),
       /** The dish this is a version of. Null if it stands for the dish. */
       head: v.union(
         v.object({
@@ -305,6 +325,8 @@ export const recipe = query({
       languages: languagesOf(found),
       image: await imageOf(ctx, found),
       rating: ratingOf(found),
+      cook: found.owner === OWNER ? await cookName(ctx) : null,
+      cooked: await wasCooked(ctx, found),
       head: isHead
         ? null
         : {

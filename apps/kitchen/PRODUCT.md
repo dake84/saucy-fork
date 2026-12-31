@@ -28,8 +28,8 @@ variants, and remembers what to change next time. In a plain AI chat that is los
 
 ## Operating Context
 
-- Flow: ingredient photo or text, matching own dishes or a new suggestion, refine in chat, cook mode,
-  closing talk (note, leftovers, publish a changed version or not).
+- Flow: ingredient photo and words together, directions to choose from (own dishes and new ideas), the
+  recipe of the chosen one, refine it, cook from the page or in cook mode, closing talk (note, leftovers).
 - At the stove the app is heard more than read: "next step", "how was that with the noodles again?",
   "how could we refine this?".
 - Kitchen noise, the app's own voice reaching the microphone, and a screen that must stay awake.
@@ -44,7 +44,8 @@ variants, and remembers what to change next time. In a plain AI chat that is los
 - Speech and model calls cost money per use. The demo includes voice, at most 3 minutes per
   visitor per day, plus a global daily cap (size open). It works on sample data only and never shows or changes the owner's data.
 - The recipe site is public.
-- Dishes cooked with changes are kept as private versions; published versions appear with the original on the site.
+- Recipes are public as soon as they are saved, also before anyone cooked them. Changed ones appear with the original.
+- The cook sets who eats, the cooking days and their taste. The AI gets that; a recipe never mentions it.
 - Ratings and comments by visitors with an account (WorkOS) are planned for the finale, not version 1.
 - Terms: recipe, fork or version (a copy linked to its original), note, cook mode, draft, public.
 - Required by Build Break: Convex and partner services, public repository, live URL.
@@ -63,8 +64,10 @@ invent users, testimonials or numbers.
 
 ## Product Principles
 
-1. Usable without hands: whatever matters while cooking works by voice.
+1. Usable without hands: whatever matters while cooking works by voice. Cook mode is an extra, though:
+   the plain recipe page is enough to cook from.
 2. Brief by default: one next action, explanations when asked.
 3. Build on the cook's own dishes before generating new ones.
 4. Nothing changes a saved recipe without the cook's yes.
-5. Private by default: profile, notes and chats stay private; publishing is a deliberate act.
+5. Recipes are shared, people are not: household, notes and talks stay private, and a dish names its cook
+   only if the cook turned that on.

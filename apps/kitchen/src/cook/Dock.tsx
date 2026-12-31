@@ -91,7 +91,7 @@ export function ExchangePanel({
   open,
   children,
 }: {
-  conversation: Conversation;
+  conversation: Pick<Conversation, "exchange" | "heard" | "thinking">;
   open: boolean;
   /** A proposed change. The cook's own words make room for it. */
   children?: ReactNode;
@@ -187,9 +187,11 @@ export function Elsewhere({
 export function ProblemNote({
   conversation,
   onSignIn,
+  onRetry,
 }: {
-  conversation: Conversation;
+  conversation: Pick<Conversation, "problem" | "dismissProblem">;
   onSignIn: () => void;
+  onRetry?: () => void;
 }) {
   const { problem, dismissProblem } = conversation;
   if (!problem) return null;
@@ -207,6 +209,13 @@ export function ProblemNote({
         >
           Sign in
         </button>
+      ) : onRetry ? (
+        <button
+          className="min-h-12 px-3 underline decoration-2 underline-offset-3"
+          onClick={onRetry}
+        >
+          Try again
+        </button>
       ) : (
         <button
           className="grid size-12 place-items-center"
@@ -220,11 +229,27 @@ export function ProblemNote({
   );
 }
 
-function MicrophoneButton({ conversation }: { conversation: Conversation }) {
+type Talk = Pick<
+  Conversation,
+  "microphone" | "thinking" | "speaking" | "start" | "stop" | "interrupt"
+>;
+
+export function MicrophoneButton({
+  conversation,
+  invite = false,
+}: {
+  conversation: Talk;
+  /** Says "Talk" while off. In cook mode it matters more that it is off. */
+  invite?: boolean;
+}) {
   const { microphone, thinking, speaking, start, stop, interrupt } =
     conversation;
   const idle = {
-    off: { label: "Mic off", action: "Turn the microphone on", run: start },
+    off: {
+      label: invite ? "Talk" : "Mic off",
+      action: "Turn the microphone on",
+      run: start,
+    },
     connecting: { label: "Connecting", action: "Cancel", run: stop },
     listening: {
       label: "Listening",
@@ -259,7 +284,9 @@ function MicrophoneButton({ conversation }: { conversation: Conversation }) {
           <i className="size-2.5 rounded-full bg-chilli" />
           <i className="size-2.5 rounded-full bg-chilli" />
         </span>
-      ) : microphone === "listening" || microphone === "connecting" ? (
+      ) : microphone === "listening" ||
+        microphone === "connecting" ||
+        (invite && microphone === "off") ? (
         <Microphone className={`size-8 ${live ? "text-chilli" : ""}`} />
       ) : microphone === "error" ? (
         <Warning className="size-8 text-chilli" />
@@ -276,10 +303,12 @@ type Side = { label: string; run?: () => void };
 /** Back, microphone, Next. A proposed change turns them into No and Yes. */
 export function BottomBar({
   conversation,
+  invite,
   left,
   right,
 }: {
-  conversation: Conversation;
+  conversation: Talk;
+  invite?: boolean;
   left: Side;
   right: Side;
 }) {
@@ -292,9 +321,9 @@ export function BottomBar({
       >
         {left.label}
       </button>
-      <MicrophoneButton conversation={conversation} />
+      <MicrophoneButton conversation={conversation} invite={invite} />
       <button
-        className="printed-button min-h-18 bg-ink text-[min(1.5rem,6.2vw)] text-white disabled:bg-white"
+        className="printed-button min-h-18 bg-ink text-[min(1.5rem,6.2vw)] leading-tight text-white disabled:bg-white"
         disabled={!right.run}
         onClick={right.run}
       >

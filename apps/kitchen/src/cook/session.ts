@@ -7,6 +7,7 @@ import {
 } from "@saucy-fork/backend/cooking";
 import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
 import { useCallback, useRef, useState } from "react";
+import { newId } from "../id";
 
 export type Timer = {
   id: string;
@@ -33,7 +34,6 @@ export type Session = {
   timers: Timer[];
   notes: string[];
   draft: CookRecipe | null;
-  publish: boolean;
 };
 
 export const isChanged = ({ recipe, original }: Session) =>
@@ -44,12 +44,6 @@ export const isUnderway = ({ phase, step, changes, notes }: Session) =>
   phase === "cooking" ||
   phase === "closing" ||
   (phase === "ingredients" && (step > 0 || changes > 0 || notes.length > 0));
-
-/** `crypto.randomUUID` is missing on plain http. */
-export const newId = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
 
 /** Running timers go on with the next recipe, they belong to the stove. */
 export const startSession = (
@@ -70,7 +64,6 @@ export const startSession = (
   timers,
   notes: [],
   draft: null,
-  publish: false,
 });
 
 const KEY = "cooking";
@@ -118,6 +111,30 @@ export function storeSession(session: Session) {
     // Private mode or a full disk: cooking works, only resuming does not.
   }
 }
+
+const MAX_TIMERS = 20;
+
+/** Adds a running timer, next to finish first. */
+export const withTimer = (timers: Timer[], label: string, minutes: number) =>
+  [
+    ...timers,
+    {
+      id: newId(),
+      label,
+      endsAt: Date.now() + minutes * 60_000,
+      announced: false,
+    },
+  ]
+    .sort((a, b) => a.endsAt - b.endsAt)
+    .slice(0, MAX_TIMERS);
+
+/** Cooked without cook mode: goes straight to the notes for next time. */
+export const toClosing = (session: Session): Session => ({
+  ...session,
+  phase: "closing",
+  step: session.recipe.steps.length - 1,
+  proposal: null,
+});
 
 type Update = Partial<Session> | ((session: Session) => Partial<Session>);
 

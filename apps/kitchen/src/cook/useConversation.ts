@@ -27,7 +27,8 @@ export type Problem = {
 };
 
 type Handlers = {
-  sessionId: () => string;
+  /** Under which id the talk is kept as text. Null keeps nothing. */
+  sessionId: () => string | null;
   /** Everything Claude needs to know, except the history. */
   state: () => Omit<ChatRequest, "history">;
   onEvent: (event: CookEvent) => void;
@@ -151,7 +152,12 @@ export function useConversation(handlers: Handlers) {
       role: TranscriptLine["role"],
       text: string,
       outcome: TranscriptLine["outcome"],
-    ) => transcript.add(current.current.sessionId(), role, text, outcome),
+    ) => {
+      const sessionId = current.current.sessionId();
+      // Nothing is kept, but the caller may still change the line.
+      if (sessionId === null) return { at: Date.now(), role, text, outcome };
+      return transcript.add(sessionId, role, text, outcome);
+    },
     [transcript],
   );
 

@@ -1,0 +1,542 @@
+import {
+  cleanItems,
+  MAX_SHOWN,
+  MAX_WISHES,
+  TEXT_LENGTH,
+  WISH_LENGTH,
+  type Direction,
+  type DirectionsAnswer,
+  type DirectionsRequest,
+  type Dish,
+  type Household,
+  type RefineAnswer,
+  type RefineRequest,
+  type SuggestRequest,
+  type Suggestion,
+} from "@saucy-fork/backend/planning";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { HttpError, post } from "../voice/api";
+import { isFiller, matchCommand } from "../voice/commands";
+import { useConversation } from "../cook/useConversation";
+import { PhotoError, preparePhoto } from "./photo";
+import {
+  dietOf,
+  latestOf,
+  newestLines,
+  portionsOf,
+  talkBefore,
+  versionsOf,
+  type Draft,
+  type Spot,
+  type usePlan,
+} from "./plan";
+import { newId } from "../id";
+import { amend, goTo, grow, plant, valueOf } from "./tree";
+
+export type Task = "photo" | "directions" | "suggest" | "refine" | "save";
+export type Problem = {
+  text: string;
+  kind: "chat" | "login";
+  retry?: () => void;
+  /** The words are back in the field, so it is what to try again with. */
+  inField?: boolean;
+};
+
+const TIMEOUT_MS = 120_000;
+/** Several taps on the switches are one question. */
+const SETTLE_MS = 900;
+const MAX_PHOTOS = 4;
+
+// The voice is a German one, like in cook mode.
+const lines = {
+  directions: (own: string[], fresh: string[]) =>
+    [
+      own.length > 0 && `Von dir passt: ${own.join(", ")}.`,
+      fresh.length > 0 &&
+        `${own.length > 0 ? "Oder neu" : "Meine Ideen"}: ${fresh.join(", ")}.`,
+      "Worauf hast du Lust?",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  suggestion: ({ recipe, minutes }: Suggestion) =>
+    `Mein Vorschlag: ${recipe.title}, etwa ${minutes} Minuten.`,
+  suggestions: (count: number) => `Hier sind ${count} Gerichte zum Vorkochen.`,
+};
+
+/** The date on the cook's own calendar, as YYYY-MM-DD. */
+const today = () => new Date().toLocaleDateString("sv-SE");
+
+const clip = (text: string) => text.trim().slice(-TEXT_LENGTH).trim();
+
+/** Finds a dish: listens, asks the backend and keeps what comes of it. */
+export function usePlanner({
+  household,
+  dishes,
+  store,
+  open,
+  onOpenDraft,
+  onSaved,
+}: {
+  household: Household | null;
+  dishes: Dish[];
+  store: ReturnType<typeof usePlan>;
+  /** The suggestion on screen, if there is one. */
+  open: string | null;
+  onOpenDraft: (id: string) => void;
+  onSaved: (recipeId: string, then: "read" | "cook") => void;
+}) {
+  const { now, add, step } = store;
+  /** What stands in the field of the start page. */
+  const [text, setText] = useState("");
+  const [task, setTask] = useState<{ name: Task; you: string } | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [exchange, setExchange] = useState<{
+    you: string;
+    answer: string;
+  } | null>(null);
+  /** The moment a change sticks to the print. */
+  const [pressing, setPressing] = useState(false);
+  const request = useRef<AbortController>(null);
+  // Said, but not worked in yet. A cook who goes on talking adds to it.
+  const unsent = useRef("");
+  /** Sent while the photo was still being read. */
+  const queued = useRef<{ text: string; aloud: boolean }>(null);
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const typed = useRef(text);
+
+  const heard = useRef<(text: string) => boolean>(() => true);
+  const conversation = useConversation({
+    sessionId: () => null,
+    // Never called: every sentence is a command to the start page.
+    state: () => {
+      throw new Error("The start page answers by itself");
+    },
+    onEvent: () => {},
+    onCommand: (text) => heard.current(text),
+    topic: () => ({
+      prompt:
+        "Jemand steht vor dem Kühlschrank, zählt Zutaten mit Mengen auf und sagt der Koch-App, was für ein Gericht es werden soll.",
+      keyterms: [
+        ...now().items,
+        ...now().drafts.flatMap((draft) =>
+          latestOf(draft).recipe.ingredients.map(({ name }) => name),
+        ),
+      ],
+    }),
+  });
+  const { say, interrupt: hush } = conversation;
+
+  const cancel = useCallback(() => {
+    clearTimeout(settling.current);
+    request.current?.abort();
+    unsent.current = "";
+    queued.current = null;
+    setTask(null);
+  }, []);
+
+  /** One request at a time: a new one takes the place of the last. */
+  const run = useCallback(
+    async <T>(
+      name: Task,
+      you: string,
+      work: (signal: AbortSignal) => Promise<T>,
+      done: (answer: T) => void,
+      retry: () => void,
+    ) => {
+      clearTimeout(settling.current);
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      setTask({ name, you });
+      setProblem(null);
+      setExchange(null);
+      try {
+        const answer = await work(
+          AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]),
+        );
+        if (controller.signal.aborted) return;
+        setTask(null);
+        done(answer);
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        setTask(null);
+        if (cause instanceof PhotoError) {
+          setProblem({ text: cause.message, kind: "chat" });
+        } else if (
+          cause instanceof HttpError &&
+          [401, 403].includes(cause.status)
+        ) {
+          setProblem({ text: "Please sign in again.", kind: "login" });
+        } else {
+          const text =
+            name === "save"
+              ? "Not saved, there is no connection."
+              : cause instanceof HttpError
+                ? cause.status === 429
+                  ? cause.message
+                  : "The sous-chef is not available right now."
+                : "No connection. Your list is still here.";
+          setProblem({
+            text,
+            kind: "chat",
+            retry,
+            inField: name === "directions" && you !== "",
+          });
+          if (name === "directions" && you) {
+            // Back into the field, where it can be changed.
+            unsent.current = "";
+            setText(you);
+          }
+        }
+      }
+    },
+    [],
+  );
+
+  const ask = useCallback(
+    async <T>(path: string, body: unknown, signal: AbortSignal) =>
+      (await (await post(path, body, signal)).json()) as T,
+    [],
+  );
+
+  /** Everything settled about the meal, as the backend wants it. */
+  const wanted = () => {
+    const spot = now();
+    const { items, buy, said, meals, useUp } = spot;
+    return {
+      items,
+      buy,
+      said,
+      meals,
+      useUp,
+      diet: dietOf(spot, household),
+      portions: portionsOf(spot, household),
+      today: today(),
+    };
+  };
+
+  /** Writes the recipe of a direction, or opens it if it is written. */
+  function write(direction: Direction, aloud: boolean) {
+    const { title, note } = direction;
+    const written = now().drafts.filter((draft) => draft.direction === title);
+    if (written.length > 0) {
+      onOpenDraft(written[0].id);
+      return;
+    }
+    const talk = talkBefore(now(), direction);
+    const body: SuggestRequest = { ...wanted(), direction: { title, note } };
+    void run(
+      "suggest",
+      "",
+      (signal) => ask<Suggestion[]>("/suggest", body, signal),
+      (suggestions) => {
+        const drafts = suggestions.map((result): Draft => {
+          const version = { wish: "", result, recipeId: null };
+          const versions = plant(version);
+          return { id: newId(), direction: title, versions, talk };
+        });
+        add((spot) => ({ drafts: [...spot.drafts, ...drafts] }));
+        if (drafts.length === 1) onOpenDraft(drafts[0].id);
+        if (!aloud) return;
+        say(
+          suggestions.length === 1
+            ? lines.suggestion(suggestions[0])
+            : lines.suggestions(suggestions.length),
+        );
+      },
+      () => write(direction, aloud),
+    );
+  }
+
+  /** Looks for dishes. While a photo is being read, the words wait for it. */
+  function search(text: string, aloud: boolean, others = false) {
+    if (task?.name === "photo") {
+      const earlier = queued.current?.text ?? "";
+      queued.current = { text: clip(`${earlier} ${text}`), aloud };
+      setTask({ name: "photo", you: queued.current.text });
+      setText("");
+    } else find(text, aloud, others);
+  }
+
+  /** Shows where it could go. The recipe is written once the cook chose. */
+  function find(text: string, aloud: boolean, others = false) {
+    const words = clip(`${unsent.current} ${text}`);
+    setText("");
+    unsent.current = words;
+    const { found } = now();
+    const titleOf = (recipeId: string) =>
+      dishes.find((dish) => dish.recipeId === recipeId)?.title ?? [];
+    const body: DirectionsRequest = {
+      ...wanted(),
+      text: words || null,
+      shown: [
+        ...(found?.directions ?? []).map(({ title }) => title),
+        ...(found?.matches ?? []).flatMap((match) => titleOf(match.recipeId)),
+      ].slice(0, MAX_SHOWN),
+      others,
+    };
+    void run(
+      "directions",
+      words,
+      (signal) => ask<DirectionsAnswer>("/directions", body, signal),
+      ({ items, decided, ...found }) => {
+        unsent.current = "";
+        const labels: Record<string, string> = {};
+        if (words) labels.words = words;
+        if (others) labels.others = "Other ideas";
+        step(labels, { items, found, said: clip(`${now().said} ${words}`) });
+        if (decided) write(found.directions[0], aloud);
+        else if (aloud) {
+          say(
+            lines.directions(
+              found.matches.flatMap((match) => titleOf(match.recipeId)),
+              found.directions.map(({ title }) => title),
+            ),
+          );
+        }
+      },
+      () => find(words, aloud, others),
+    );
+  }
+
+  /** What was found no longer fits after a change, so it looks again. */
+  function choose(labels: Record<string, string>, change: Partial<Spot>) {
+    const searching = task !== null && task.name !== "photo";
+    const again = now().found !== null || searching;
+    step(labels, change);
+    // A photo being read is followed by a search anyway.
+    if (!again || task?.name === "photo") return;
+    clearTimeout(settling.current);
+    request.current?.abort();
+    setProblem(null);
+    setTask({ name: "directions", you: unsent.current });
+    settling.current = setTimeout(() => findLater.current(), SETTLE_MS);
+  }
+
+  function look(files: File[]) {
+    const chosen = files.slice(0, MAX_PHOTOS);
+    void run(
+      "photo",
+      "",
+      (signal) =>
+        Promise.all(
+          chosen.map(async (file) =>
+            ask<string[]>("/look", await preparePhoto(file), signal),
+          ),
+        ),
+      (lists) => {
+        const next = queued.current;
+        queued.current = null;
+        const found = lists.flat();
+        if (found.length === 0) {
+          if (next) setText(next.text);
+          setProblem({
+            text: "No food found in this photo. Try another one, or type what you have.",
+            kind: "chat",
+          });
+          return;
+        }
+        const items = cleanItems([...now().items, ...found]);
+        step({ photo: chosen.length > 1 ? "Photos" : "Photo" }, { items });
+        // Someone who is typing has more to say first.
+        const typing =
+          document.activeElement instanceof HTMLTextAreaElement ||
+          typed.current !== "";
+        if (next) findNow.current(next.text, next.aloud);
+        else if (!typing) findNow.current("", false);
+      },
+      () => look(chosen),
+    );
+  }
+
+  const change = (id: string, next: (draft: Draft) => Partial<Draft>) =>
+    add(({ drafts }) => ({
+      drafts: drafts.map((draft) =>
+        draft.id === id ? { ...draft, ...next(draft) } : draft,
+      ),
+    }));
+  const draftOf = (id: string) => now().drafts.find((other) => other.id === id);
+
+  function refine(id: string, wish: string, aloud: boolean) {
+    const draft = draftOf(id);
+    if (!draft) return;
+    const words = `${unsent.current} ${wish}`.trim().slice(-WISH_LENGTH).trim();
+    unsent.current = words;
+    const spot = now();
+    const body: RefineRequest = {
+      items: cleanItems([...spot.items, ...spot.buy]),
+      diet: dietOf(spot, household),
+      suggestion: latestOf(draft),
+      wishes: versionsOf(draft)
+        .slice(1)
+        .map(({ value }) => value.wish)
+        .slice(-MAX_WISHES),
+      wish: words,
+    };
+    void run(
+      "refine",
+      words,
+      (signal) => ask<RefineAnswer>("/refine", body, signal),
+      ({ answer, suggestion: result }) => {
+        unsent.current = "";
+        change(id, ({ versions, talk }) => ({
+          versions: result
+            ? grow(versions, { wish: words, result, recipeId: null })
+            : versions,
+          talk: newestLines([
+            ...talk,
+            { role: "user", text: words },
+            { role: "assistant", text: answer },
+          ]),
+        }));
+        if (result) setPressing(true);
+        setExchange({ you: words, answer });
+        if (aloud) say(answer);
+      },
+      () => refine(id, "", aloud),
+    );
+  }
+
+  /** Back to an earlier version, or over to another attempt. */
+  function showVersion(id: string, version: string) {
+    hush();
+    cancel();
+    setExchange(null);
+    setProblem(null);
+    change(id, ({ versions }) => ({ versions: goTo(versions, version) }));
+  }
+
+  /** The same for the start page. */
+  function showSpot(id: string) {
+    hush();
+    cancel();
+    setProblem(null);
+    store.back(id);
+  }
+
+  /** The cook's yes. Until here nothing left this phone for the cookbook. */
+  function save(id: string, then: "read" | "cook") {
+    const draft = draftOf(id);
+    if (!draft) return;
+    hush();
+    const version = valueOf(draft.versions);
+    if (version.recipeId) return onSaved(version.recipeId, then);
+    void run(
+      "save",
+      "",
+      (signal) =>
+        ask<{ recipeId: string }>(
+          "/save",
+          { ...version.result, talk: draft.talk },
+          signal,
+        ),
+      ({ recipeId }) => {
+        change(id, ({ versions }) => ({
+          versions: amend(versions, { ...version, recipeId }),
+        }));
+        onSaved(recipeId, then);
+      },
+      () => save(id, then),
+    );
+  }
+
+  // Both run after a wait, when the functions of that render are out of date.
+  const findNow = useRef(find);
+  const findLater = useRef(() => {});
+  useLayoutEffect(() => {
+    findNow.current = find;
+    typed.current = text;
+    findLater.current = () => find("", false);
+  });
+
+  useLayoutEffect(() => {
+    const typed = text;
+    heard.current = (text) => {
+      const command = matchCommand(text, {
+        proposal: open !== null,
+        ringing: false,
+      });
+      if (command === "stop") {
+        hush();
+        cancel();
+      } else if (command === "yes") {
+        // While a change is on its way, the yes would save the version before.
+        if (open !== null && !task) save(open, "cook");
+      } else if (command) hush();
+      else if (isFiller(text)) return true;
+      else if (open !== null) refine(open, text, true);
+      else search(`${typed} ${text}`, true);
+      return true;
+    };
+  });
+
+  useEffect(() => {
+    if (!pressing) return;
+    const timeout = setTimeout(() => setPressing(false), 500);
+    return () => clearTimeout(timeout);
+  }, [pressing]);
+
+  // The answer recedes once it is read.
+  useEffect(() => {
+    if (!exchange || conversation.speaking) return;
+    const timeout = setTimeout(
+      () => setExchange(null),
+      Math.max(6000, exchange.answer.length * 80),
+    );
+    return () => clearTimeout(timeout);
+  }, [exchange, conversation.speaking]);
+
+  useEffect(() => () => clearTimeout(settling.current), []);
+
+  // What was asked on one page must not change another.
+  useEffect(
+    () => () => {
+      cancel();
+      setExchange(null);
+      setProblem(null);
+    },
+    [cancel, open],
+  );
+
+  return {
+    text,
+    setText,
+    task,
+    problem: problem ?? conversation.problem,
+    retry:
+      problem?.inField && text ? () => search(text, false) : problem?.retry,
+    dismissProblem: () => {
+      setProblem(null);
+      conversation.dismissProblem();
+    },
+    exchange:
+      exchange ??
+      (task?.name === "refine" ? { you: task.you, answer: "" } : null),
+    pressing,
+    search,
+    choose,
+    write,
+    look,
+    refine,
+    showVersion,
+    showSpot,
+    save,
+    cancel,
+    conversation: {
+      ...conversation,
+      thinking: task !== null,
+      interrupt: () => {
+        hush();
+        cancel();
+      },
+    },
+  };
+}
+
+export type Planner = ReturnType<typeof usePlanner>;

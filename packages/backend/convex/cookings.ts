@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { sameRecipe } from "./cooking";
@@ -6,11 +7,15 @@ import { getCookable, OWNER } from "./recipes";
 import { sampleRecipe } from "./sampleRecipe";
 import { recipeFields } from "./schema";
 
-const privately = {
+// Recipes are public from the start. Notes and talks never are.
+const published = {
   owner: OWNER,
   tags: [],
-  visibility: "draft" as const,
+  visibility: "public" as const,
 };
+
+/** The app may still be sending the last sentences when a cooking ends. */
+const TALK_DELAY = 60_000;
 
 /** The sample recipe, stored the first time it is cooked. */
 async function getSample(ctx: MutationCtx): Promise<Doc<"recipes"> | null> {
@@ -22,7 +27,7 @@ async function getSample(ctx: MutationCtx): Promise<Doc<"recipes"> | null> {
     )
     .first();
   if (stored) return stored;
-  const id = await ctx.db.insert("recipes", { ...sampleRecipe, ...privately });
+  const id = await ctx.db.insert("recipes", { ...sampleRecipe, ...published });
   return await ctx.db.get("recipes", id);
 }
 
@@ -36,12 +41,11 @@ export const record = internalMutation({
     recipeId: v.union(v.string(), v.null()),
     recipe: v.object(recipeFields),
     notes: v.array(v.string()),
-    publish: v.boolean(),
     draft: v.union(v.object(recipeFields), v.null()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { sessionId, recipe, notes, publish, draft } = args;
+    const { sessionId, recipe, notes, draft } = args;
     const recorded = await ctx.db
       .query("cookings")
       .withIndex("by_owner_and_session", (q) =>
@@ -60,11 +64,14 @@ export const record = internalMutation({
     else {
       recipeId = await ctx.db.insert("recipes", {
         ...recipe,
-        ...privately,
-        visibility: publish ? "public" : "draft",
+        ...published,
         // All versions hang on the original. Without it, for example because it
         // was deleted meanwhile, the result is kept as a recipe of its own.
         parentId: cooked ? (cooked.parentId ?? cooked._id) : undefined,
+      });
+      await ctx.scheduler.runAfter(TALK_DELAY, internal.talks.keepCooking, {
+        sessionId,
+        recipeId,
       });
     }
 
@@ -72,7 +79,7 @@ export const record = internalMutation({
     for (const text of notes) {
       await ctx.db.insert("notes", { owner: OWNER, recipeId, text });
     }
-    if (draft) await ctx.db.insert("recipes", { ...draft, ...privately });
+    if (draft) await ctx.db.insert("recipes", { ...draft, ...published });
     return null;
   },
 });

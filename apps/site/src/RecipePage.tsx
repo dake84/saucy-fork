@@ -140,6 +140,7 @@ function RecipeHeader({
               </a>
             )}
             <span>{count(heading.servings, "serving")}</span>
+            {recipe?.cook && <span className="words">by {recipe.cook}</span>}
             {forks > 0 && !recipe?.head && (
               <a
                 href="#forks"
@@ -159,6 +160,11 @@ function RecipeHeader({
               </Link>
             ))}
           </div>
+          {recipe && !recipe.cooked && (
+            <p className="mt-3 w-fit rounded-lg bg-yolk px-2.5 py-1 text-lg leading-snug font-bold text-ink">
+              Not cooked yet. The AI wrote it, nobody has tried it.
+            </p>
+          )}
           <div className="no-print mt-6 flex flex-wrap gap-3 sm:gap-4">
             <a
               href={cookUrl(heading._id)}
@@ -170,7 +176,8 @@ function RecipeHeader({
             <CopyLinkButton />
           </div>
           <p className="no-print mt-4 text-lg leading-snug">
-            Opens in the hands-free kitchen app, which asks for a passcode.
+            Opens in the hands-free kitchen app. For now only its owner can sign
+            in there.
           </p>
         </div>
         <DishPhoto

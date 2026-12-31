@@ -1,0 +1,568 @@
+// @vitest-environment edge-runtime
+/// <reference types="vite/client" />
+import rateLimiter from "@convex-dev/rate-limiter/test";
+import type { WithoutSystemFields } from "convex/server";
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { nextCookingIn } from "./plan";
+import { MAX_PHOTO_BYTES } from "./planning";
+import schema from "./schema";
+
+// What Claude answers, one entry per request, and what it was asked.
+const claude = vi.hoisted(() => ({
+  answers: [] as { stop_reason: string; text: string }[],
+  requests: [] as { system: string; messages: unknown }[],
+}));
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: class {
+    beta = {
+      messages: {
+        stream: (request: { system: string; messages: unknown }) => {
+          claude.requests.push(request);
+          const next = claude.answers.shift();
+          return {
+            finalMessage: async () => {
+              if (!next) throw new Error("No answer prepared");
+              return {
+                stop_reason: next.stop_reason,
+                content: [{ type: "text", text: next.text }],
+              };
+            },
+          };
+        },
+      },
+    };
+  },
+}));
+const answer = (value: unknown, stop_reason = "end_turn") =>
+  claude.answers.push({ stop_reason, text: JSON.stringify(value) });
+
+const modules = import.meta.glob("./**/*.*s");
+const setup = () => {
+  const t = convexTest(schema, modules);
+  rateLimiter.register(t);
+  return t;
+};
+type Test = ReturnType<typeof setup>;
+type Recipe = WithoutSystemFields<Doc<"recipes">>;
+
+const items = ["Tomaten"];
+const recipe = {
+  title: "Tomatensuppe",
+  servings: 2,
+  ingredients: [
+    { name: "Tomaten", amount: "400 g" },
+    { name: "Basilikum", amount: "1 Bund" },
+  ],
+  steps: [{ text: "Alles kochen.", uses: ["Tomaten", "Basilikum"] }],
+};
+const add = (t: Test, change: Partial<Recipe> = {}): Promise<Id<"recipes">> =>
+  t.run((ctx) =>
+    ctx.db.insert("recipes", {
+      ...recipe,
+      owner: "owner",
+      tags: [],
+      visibility: "draft",
+      ...change,
+    }),
+  );
+const cook = (
+  t: Test,
+  recipeId: Id<"recipes">,
+  sessionId: string,
+  notes: string[] = [],
+) =>
+  t.run(async (ctx) => {
+    await ctx.db.insert("cookings", { owner: "owner", sessionId, recipeId });
+    for (const text of notes) {
+      await ctx.db.insert("notes", { owner: "owner", recipeId, text });
+    }
+  });
+
+const post = (t: Test, path: string, body?: unknown) =>
+  t.withIdentity({ subject: "user_owner" }).fetch(path, {
+    method: "POST",
+    body: JSON.stringify(body ?? null),
+  });
+/** Everything a visitor of the site can read about a recipe. */
+const publicView = async (t: Test, recipeId: string) =>
+  JSON.stringify([
+    await t.query(api.site.cookbook, {}),
+    await t.query(api.site.recipe, { recipeId }),
+  ]);
+
+const wanted = {
+  items,
+  buy: [] as string[],
+  said: "",
+  diet: "meat",
+  meals: "one",
+  portions: 2,
+  useUp: false,
+  today: "2026-12-31",
+};
+const asking = { ...wanted, text: null, shown: [] as string[], others: false };
+const directed = {
+  items,
+  matches: [] as { dish: number; missing: string[] }[],
+  directions: [
+    { title: "Curry", note: "mild", minutes: 30, uses: ["Tomaten"] },
+  ],
+  decided: false,
+  season: ["Lauch"],
+  leftovers: [] as { name: string; from: string }[],
+  enoughFor: 6,
+  ideas: ["Mehr Säure"],
+};
+const curry = { title: "Curry", note: "mild" };
+const household = {
+  eaters: { flexible: 1, vegetarian: 0, vegan: 2 },
+  cookingDays: [0, 3],
+  taste: "Kein Koriander",
+  showName: false,
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubEnv("OWNER_WORKOS_USER_ID", "user_owner");
+  vi.stubEnv("ANTHROPIC_API_KEY", "test");
+  claude.answers.length = 0;
+  claude.requests.length = 0;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("own dishes", () => {
+  it("shows each dish once, as the version cooked last with its notes", async () => {
+    const t = setup();
+    const soup = await add(t);
+    const spicy = await add(t, { title: "Scharfe Suppe", parentId: soup });
+    await add(t, { title: "Nie gekocht" });
+    await cook(t, soup, "session-1", ["Mehr Salz"]);
+    vi.advanceTimersByTime(60_000);
+    await cook(t, spicy, "session-2", ["Weniger Chili", "Mehr Basilikum"]);
+
+    const dishes = await t.query(internal.kitchen.dishes, {});
+    expect(dishes.map(({ title }) => title)).toEqual([
+      "Scharfe Suppe",
+      "Nie gekocht",
+    ]);
+    expect(dishes[0].notes).toEqual(["Weniger Chili", "Mehr Basilikum"]);
+    expect(dishes[0].timesCooked).toBe(2);
+    expect(dishes[1]).toMatchObject({
+      cookedAt: null,
+      notes: [],
+      timesCooked: 0,
+    });
+  });
+
+  it("shows only the notes of the last evening that had some", async () => {
+    const t = setup();
+    const soup = await add(t);
+    await cook(t, soup, "session-1", ["Alt"]);
+    vi.advanceTimersByTime(60_000);
+    await cook(t, soup, "session-2", ["Neu"]);
+    vi.advanceTimersByTime(60_000);
+    await cook(t, soup, "session-3");
+
+    const [dish] = await t.query(internal.kitchen.dishes, {});
+    expect(dish.notes).toEqual(["Neu"]);
+  });
+
+  it("leaves out what belongs to somebody else", async () => {
+    const t = setup();
+    await add(t, { owner: "other", visibility: "public" });
+    expect(await t.query(internal.kitchen.dishes, {})).toEqual([]);
+  });
+});
+
+describe("saving", () => {
+  const talk = [
+    { role: "user", text: "Bitte ohne Zwiebeln, Oma mag keine" },
+    { role: "assistant", text: "Ohne Zwiebeln." },
+  ];
+
+  it("publishes a suggestion once, and never the talk about it", async () => {
+    const t = setup();
+    const first = await post(t, "/save", { minutes: 20, recipe, talk });
+    const again = await post(t, "/save", { minutes: 20, recipe, talk });
+    const { recipeId } = (await first.json()) as { recipeId: string };
+    expect(await again.json()).toEqual({ recipeId });
+    const stored = await t.run((ctx) => ctx.db.query("recipes").collect());
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ visibility: "public", minutes: 20 });
+
+    const details = await post(t, "/details", { recipeId });
+    expect(await details.json()).toEqual({ isPublic: true, talk });
+    const seen = await publicView(t, recipeId);
+    expect(seen).toContain("Tomatensuppe");
+    expect(seen).not.toContain("Oma");
+  });
+
+  it.each([
+    { minutes: 20, recipe: { title: "x" }, talk: [] },
+    { minutes: 20, recipe },
+    { minutes: 20, recipe, talk: [{ role: "system", text: "x" }] },
+    { minutes: 20, recipe, talk: Array(81).fill(talk[0]) },
+  ])("refuses a bad request (%#)", async (body) => {
+    expect((await post(setup(), "/save", body)).status).toBe(400);
+  });
+
+  it("keeps questions and answers of a cooking with the new version", async () => {
+    const t = setup();
+    const soup = await add(t, { visibility: "public" });
+    const sessionId = "session-1";
+    const line = (at: number, outcome: string, role: string, text: string) => ({
+      at,
+      role,
+      text,
+      outcome,
+    });
+    await post(t, "/transcript", {
+      sessionId,
+      lines: [
+        line(1, "question", "user", "Geht auch Minze?"),
+        line(2, "answer", "assistant", "Ja, die Hälfte."),
+        line(3, "ignored", "user", "Mach mal die Tür zu"),
+        line(4, "command", "user", "weiter"),
+      ],
+    });
+    const changed = {
+      ...recipe,
+      ingredients: [recipe.ingredients[0], { name: "Minze", amount: "½ Bund" }],
+      steps: [{ text: "Alles kochen.", uses: ["Tomaten", "Minze"] }],
+    };
+    const done = { sessionId, recipeId: soup, notes: ["Salz!"], draft: null };
+    await post(t, "/finish", { ...done, recipe: changed });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const version = await t.run((ctx) =>
+      ctx.db.query("recipes").order("desc").first(),
+    );
+    expect(version).toMatchObject({ parentId: soup, visibility: "public" });
+    const response = await post(t, "/details", { recipeId: version!._id });
+    expect(await response.json()).toMatchObject({
+      talk: [
+        { role: "user", text: "Geht auch Minze?" },
+        { role: "assistant", text: "Ja, die Hälfte." },
+      ],
+    });
+    const seen = await publicView(t, version!._id);
+    expect(seen).toContain("Minze");
+    for (const secret of ["Hälfte", "Tür", "Salz!"]) {
+      expect(seen).not.toContain(secret);
+    }
+  });
+
+  it("publishes the drafts from before", async () => {
+    const t = setup();
+    const draft = await add(t);
+    expect(await publicView(t, draft)).not.toContain("Tomatensuppe");
+    expect(await t.mutation(internal.kitchen.publishDrafts, {})).toBe(1);
+    expect(await publicView(t, draft)).toContain("Tomatensuppe");
+  });
+});
+
+describe("deleting", () => {
+  it("takes the notes, the talk and the reviews along, but no version", async () => {
+    const t = setup();
+    const soup = await add(t, { visibility: "public" });
+    const fork = await add(t, { parentId: soup, visibility: "public" });
+    await cook(t, soup, "session-1", ["Mehr Salz"]);
+    await t.run(async (ctx) => {
+      const by = { recipeId: soup, author: "user_visitor" };
+      await ctx.db.insert("ratings", { ...by, stars: 5 });
+      await ctx.db.insert("comments", { ...by, name: "x", text: "Gut" });
+      await ctx.db.insert("talks", {
+        owner: "owner",
+        recipeId: soup,
+        lines: [{ role: "user", text: "Hi" }],
+      });
+    });
+    expect((await post(t, "/delete", { recipeId: soup })).status).toBe(200);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const left = await t.run(async (ctx) => [
+      ...(await ctx.db.query("notes").collect()),
+      ...(await ctx.db.query("talks").collect()),
+      ...(await ctx.db.query("cookings").collect()),
+      ...(await ctx.db.query("ratings").collect()),
+      ...(await ctx.db.query("comments").collect()),
+    ]);
+    expect(left).toEqual([]);
+    const recipes = await t.run((ctx) => ctx.db.query("recipes").collect());
+    expect(recipes.map(({ _id }) => _id)).toEqual([fork]);
+    expect(await publicView(t, fork)).toContain(fork);
+    const [dish] = await t.query(internal.kitchen.dishes, {});
+    expect(dish.recipeId).toBe(fork);
+  });
+
+  it("leaves alone what belongs to somebody else", async () => {
+    const t = setup();
+    const theirs = await add(t, { owner: "other", visibility: "public" });
+    expect((await post(t, "/delete", { recipeId: theirs })).status).toBe(404);
+    const details = await post(t, "/details", { recipeId: theirs });
+    expect(await details.json()).toBeNull();
+  });
+});
+
+describe("the household", () => {
+  it("is remembered, and reaches only Claude", async () => {
+    const t = setup();
+    const read = async () => (await post(t, "/household")).json();
+    expect(await read()).toEqual({ settings: null, name: null });
+    await post(t, "/household/save", { ...household, taste: "Egal" });
+    await post(t, "/household/save", household);
+    expect(await read()).toEqual({ settings: household, name: null });
+
+    const soup = await add(t, { visibility: "public" });
+    const seen = await publicView(t, soup);
+    for (const secret of ["Koriander", "eaters", "vegan", "showName"]) {
+      expect(seen).not.toContain(secret);
+    }
+    answer(directed);
+    await post(t, "/directions", asking);
+    expect(JSON.stringify(claude.requests[0].messages)).toContain("Koriander");
+  });
+
+  it("names the cook on a dish only if they want that", async () => {
+    const t = setup();
+    const soup = await add(t, { visibility: "public" });
+    const theirs = await add(t, { owner: "other", visibility: "public" });
+    await t.run((ctx) =>
+      ctx.db.insert("profiles", { userId: "user_owner", name: "Kochlöffel" }),
+    );
+    const cookOf = async (recipeId: string) =>
+      (await t.query(api.site.recipe, { recipeId }))!.cook;
+    expect(await cookOf(soup)).toBeNull();
+    await post(t, "/household/save", household);
+    expect(await cookOf(soup)).toBeNull();
+    await post(t, "/household/save", { ...household, showName: true });
+    expect(await cookOf(soup)).toBe("Kochlöffel");
+    expect(await cookOf(theirs)).toBeNull();
+  });
+
+  it.each([
+    { ...household, eaters: { flexible: 1, vegetarian: 0 } },
+    { ...household, eaters: { flexible: 99, vegetarian: 0, vegan: 0 } },
+    { ...household, cookingDays: [7] },
+    { ...household, taste: "x".repeat(501) },
+    { ...household, showName: "yes" },
+  ])("refuses a bad request (%#)", async (body) => {
+    expect((await post(setup(), "/household/save", body)).status).toBe(400);
+  });
+
+  it("knows when there is cooking again", () => {
+    // A Thursday, with cooking on Sunday and Wednesday.
+    expect(nextCookingIn(household, "2026-12-31")).toBe(3);
+    // On a cooking day the next one counts.
+    expect(nextCookingIn(household, "2027-01-03")).toBe(3);
+    expect(nextCookingIn(household, "2027-01-06")).toBe(4);
+    expect(
+      nextCookingIn({ ...household, cookingDays: [4] }, "2026-12-31"),
+    ).toBe(7);
+    expect(nextCookingIn(null, "2026-12-31")).toBeNull();
+  });
+});
+
+describe("a dish nobody cooked yet", () => {
+  it("says so on the site until somebody did", async () => {
+    const t = setup();
+    const soup = await add(t, { visibility: "public", minutes: 20 });
+    const older = await add(t, { visibility: "public" });
+    const cooked = async (recipeId: string) =>
+      (await t.query(api.site.recipe, { recipeId }))!.cooked;
+    expect([await cooked(soup), await cooked(older)]).toEqual([false, true]);
+    await cook(t, soup, "session-1");
+    expect(await cooked(soup)).toBe(true);
+  });
+});
+
+describe("routes", () => {
+  const suggestion = { minutes: 20, recipe };
+  const huge = "/9j/".padEnd(Math.ceil(MAX_PHOTO_BYTES / 3) * 4 + 8, "A");
+  it.each([
+    ["/look", { mimeType: "image/gif", data: "R0lGODlh" }],
+    ["/look", { mimeType: "image/jpeg", data: "iVBORw0KGgoA" }],
+    ["/look", { mimeType: "image/jpeg", data: "/9j/<svg" }],
+    ["/look", { mimeType: "image/jpeg", data: huge }],
+    ["/directions", { ...asking, items: [] }],
+    ["/directions", { ...asking, text: "x".repeat(1001) }],
+    ["/directions", { ...asking, items: Array(41).fill("x") }],
+    ["/directions", { ...asking, buy: undefined }],
+    ["/directions", { ...asking, diet: "keto" }],
+    ["/directions", { ...asking, portions: 0 }],
+    ["/directions", { ...asking, today: "tomorrow" }],
+    ["/directions", { ...asking, shown: Array(13).fill("x") }],
+    ["/suggest", { ...wanted, direction: null }],
+    ["/suggest", { ...wanted, meals: "ten", direction: curry }],
+    ["/suggest", { ...wanted, direction: { title: "" } }],
+    ["/refine", { items, diet: "meat", suggestion, wishes: [], wish: "" }],
+    [
+      "/refine",
+      { items, diet: "meat", suggestion: { recipe }, wishes: [], wish: "Hi" },
+    ],
+  ])("%s refuses a bad request (%#)", async (path, body) => {
+    const response = await post(setup(), path, body);
+    expect(response.status).toBe(400);
+    expect(claude.requests).toHaveLength(0);
+  });
+});
+
+describe("planning", () => {
+  it("reads a photo into a clean list", async () => {
+    answer({ items: ["Karotten, 4", " karotten, 4 ", "", "Lauch"] });
+    const response = await post(setup(), "/look", {
+      mimeType: "image/jpeg",
+      data: "/9j/AAAA",
+    });
+    expect(await response.json()).toEqual(["Karotten, 4", "Lauch"]);
+  });
+
+  it("offers only own dishes that exist, the best fitting first", async () => {
+    const t = setup();
+    const bare = await add(t, { title: "A" });
+    const good = await add(t, { title: "B", ratings: { count: 2, sum: 9 } });
+    const often = await add(t, { title: "C" });
+    await cook(t, bare, "session-1");
+    await cook(t, often, "session-2");
+    await cook(t, often, "session-3");
+    const dishes = await t.query(internal.kitchen.dishes, {});
+    const at = (id: string) =>
+      dishes.findIndex(({ recipeId }) => recipeId === id);
+    answer({
+      ...directed,
+      matches: [
+        { dish: 7, missing: [] },
+        { dish: at(bare), missing: [] },
+        { dish: at(often), missing: [] },
+        { dish: at(good), missing: [] },
+        { dish: at(good), missing: ["Basilikum"] },
+      ],
+    });
+    const response = await post(t, "/directions", asking);
+    const { matches } = (await response.json()) as {
+      matches: { recipeId: string }[];
+    };
+    expect(matches.map(({ recipeId }) => recipeId)).toEqual([
+      good,
+      often,
+      bare,
+    ]);
+  });
+
+  it("says what is missing, and asks about leftovers of real dishes only", async () => {
+    const t = setup();
+    const soup = await add(t);
+    await cook(t, soup, "session-1");
+    answer({
+      ...directed,
+      items: ["Tomaten", "tomaten "],
+      matches: [{ dish: 0, missing: ["Basilikum", "Erfunden"] }],
+      leftovers: [
+        { name: "Basilikum", from: "Tomatensuppe" },
+        { name: "Sahne", from: "Erfunden" },
+      ],
+    });
+    const response = await post(t, "/directions", {
+      ...asking,
+      items: [],
+      text: "Ich habe Tomaten",
+    });
+    const { ideas, ...rest } = directed;
+    expect(await response.json()).toEqual({
+      ...rest,
+      wishes: ideas,
+      matches: [{ recipeId: soup, have: ["Tomaten"], missing: ["Basilikum"] }],
+      leftovers: [{ name: "Basilikum", from: "Tomatensuppe" }],
+    });
+  });
+
+  it("does not ask about leftovers from long ago", async () => {
+    const t = setup();
+    await cook(t, await add(t), "session-1");
+    vi.advanceTimersByTime(9 * 24 * 60 * 60_000);
+    answer({
+      ...directed,
+      leftovers: [{ name: "Basilikum", from: "Tomatensuppe" }],
+    });
+    const response = await post(t, "/directions", asking);
+    expect(await response.json()).toMatchObject({ leftovers: [] });
+  });
+
+  it("plans portions and days for cooking ahead", async () => {
+    const t = setup();
+    await post(t, "/household/save", household);
+    answer(directed);
+    await post(t, "/directions", { ...asking, meals: "prep", useUp: true });
+    const [{ system }] = claude.requests;
+    expect(system).toContain("2 portions per meal, for the next 3 days");
+    expect(system).toContain("use things up");
+  });
+
+  const rest = {
+    text: "Ziehen lassen.",
+    uses: [],
+    timer: { label: "Suppe", minutes: 5 },
+  };
+  // Claude names an ingredient that is not listed.
+  const written = {
+    ...recipe,
+    minutes: 20,
+    ideas: ["Mehr Säure", "x".repeat(41), "Mehr Säure"],
+    steps: [{ text: "Kochen.", uses: ["Tomaten", "Salz"], timer: null }, rest],
+  };
+  const read = {
+    minutes: 20,
+    ideas: ["Mehr Säure"],
+    recipe: { ...recipe, steps: [{ text: "Kochen.", uses: items }, rest] },
+  };
+
+  it("writes the chosen direction, and stores nothing", async () => {
+    const t = setup();
+    answer({ dishes: [written, written] });
+    const response = await post(t, "/suggest", {
+      ...wanted,
+      diet: "vegetarian",
+      direction: curry,
+    });
+    expect(await response.json()).toEqual([read]);
+    expect(claude.requests[0].system).toContain("Vegetarian only.");
+    const stored = await t.run((ctx) => ctx.db.query("recipes").collect());
+    expect(stored).toEqual([]);
+  });
+
+  it("asks again after an unusable answer, then gives up", async () => {
+    const t = setup();
+    const body = { ...wanted, meals: "prep", direction: curry };
+    answer({ dishes: [] });
+    answer({ dishes: [written, written] });
+    expect(await (await post(t, "/suggest", body)).json()).toHaveLength(2);
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    answer({}, "schema_enforcement_failed");
+    answer({ dishes: [] });
+    expect((await post(t, "/suggest", body)).status).toBe(502);
+    answer({ dishes: [written] }, "max_tokens");
+    expect((await post(t, "/suggest", body)).status).toBe(502);
+  });
+
+  it("answers a question without touching the recipe", async () => {
+    answer({ answer: "Etwa zwanzig Minuten.", recipe: null });
+    const response = await post(setup(), "/refine", {
+      items,
+      diet: "meat",
+      suggestion: read,
+      wishes: ["Mehr Säure"],
+      wish: "Wie lange dauert das?",
+    });
+    expect(await response.json()).toEqual({
+      answer: "Etwa zwanzig Minuten.",
+      suggestion: null,
+    });
+  });
+});

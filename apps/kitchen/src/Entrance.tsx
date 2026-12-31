@@ -1,10 +1,7 @@
 import { useAuth } from "@workos-inc/authkit-react";
 import { useEffect, useState } from "react";
+import { siteUrl } from "./site";
 import { HttpError, post } from "./voice/api";
-
-const siteUrl = import.meta.env.DEV
-  ? `${location.protocol}//${location.hostname}:3000/`
-  : "/";
 
 type Refusal = "expired" | "stranger" | "connection";
 

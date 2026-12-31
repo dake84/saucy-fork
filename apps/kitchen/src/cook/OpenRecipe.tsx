@@ -1,5 +1,7 @@
 import { parseRecipe, type CookRecipe } from "@saucy-fork/backend/cooking";
-import { useEffect, useState, type ReactNode } from "react";
+import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
+import { useEffect, useState } from "react";
+import { Button, Notice } from "./Notice";
 import { HttpError, post } from "../voice/api";
 import { isUnderway, startSession, type Session } from "./session";
 
@@ -20,16 +22,18 @@ const problems: Record<Problem, { title: string; text: string }> = {
   },
 };
 
-/** Loads the recipe from the link. Asks before it replaces a cooking. */
+/** Loads the recipe to cook, null for the sample. Asks before it replaces a cooking. */
 export function OpenRecipe({
   recipeId,
   running,
   onOpen,
+  onHome,
   onSignIn,
 }: {
-  recipeId: string;
+  recipeId: string | null;
   running: Session;
   onOpen: (session: Session) => void;
+  onHome: () => void;
   onSignIn: () => void;
 }) {
   const [attempt, setAttempt] = useState(0);
@@ -40,12 +44,21 @@ export function OpenRecipe({
     const controller = new AbortController();
     const load = async () => {
       try {
-        const response = await post(
-          "/recipe",
-          { recipeId },
-          AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
-        );
-        const loaded = parseRecipe(await response.json());
+        const loaded =
+          recipeId === null
+            ? sampleRecipe
+            : parseRecipe(
+                await (
+                  await post(
+                    "/recipe",
+                    { recipeId },
+                    AbortSignal.any([
+                      controller.signal,
+                      AbortSignal.timeout(20_000),
+                    ]),
+                  )
+                ).json(),
+              );
         if (controller.signal.aborted) return;
         if (!loaded) setProblem("missing");
         else if (isUnderway(running)) setRecipe(loaded);
@@ -96,59 +109,9 @@ export function OpenRecipe({
           Try again
         </Button>
       )}
-      <Button quiet={problem !== "missing"} onClick={() => onOpen(running)}>
-        Open “{running.recipe.title}”
+      <Button quiet={problem !== "missing"} onClick={onHome}>
+        All dishes
       </Button>
     </Notice>
-  );
-}
-
-function Notice({
-  title,
-  text,
-  children,
-}: {
-  title: string;
-  text?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <main
-      role="status"
-      className="on-chilli grid min-h-dvh content-center bg-chilli px-6 py-12 text-white"
-    >
-      <div className="mx-auto grid w-full max-w-3xl gap-4">
-        <h1 className="text-6xl leading-none font-extrabold text-balance">
-          {title}
-        </h1>
-        {text && (
-          <p className="text-2xl leading-snug font-bold wrap-anywhere">
-            {text}
-          </p>
-        )}
-        <div className="mt-4 grid max-w-lg gap-4 pr-1">{children}</div>
-      </div>
-    </main>
-  );
-}
-
-function Button({
-  quiet = false,
-  onClick,
-  children,
-}: {
-  quiet?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      className={`printed-button min-h-16 w-full px-4 py-2 text-2xl leading-tight wrap-anywhere ${
-        quiet ? "bg-white text-ink" : "bg-ink text-white"
-      }`}
-      onClick={onClick}
-    >
-      {children}
-    </button>
   );
 }

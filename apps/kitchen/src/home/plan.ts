@@ -1,0 +1,311 @@
+import { isTexts } from "@saucy-fork/backend/cooking";
+import {
+  eatersOf,
+  ITEM_LENGTH,
+  LINE_LENGTH,
+  MAX_ITEMS,
+  MAX_LINES,
+  MAX_PORTIONS,
+  parseSuggestion,
+  parseTalk,
+  TEXT_LENGTH,
+  type Diet,
+  type DirectionsAnswer,
+  type Household,
+  type Meals,
+  type Suggestion,
+  type TalkLine,
+} from "@saucy-fork/backend/planning";
+import { useCallback, useRef, useState } from "react";
+import {
+  amend,
+  goTo,
+  grow,
+  mapTree,
+  parseTree,
+  pathOf,
+  plant,
+  valueOf,
+  type Tree,
+} from "./tree";
+
+/** A version of a suggestion, and the wish it came from. */
+export type Version = {
+  wish: string;
+  result: Suggestion;
+  /** Set once this very version is saved. */
+  recipeId: string | null;
+};
+
+/** A written recipe with everything the cook tried with it. Not saved yet. */
+export type Draft = {
+  id: string;
+  /** The title of the direction it was written for. */
+  direction: string;
+  versions: Tree<Version>;
+  /** What was said on the way here. Saved with the recipe, for the cook. */
+  talk: TalkLine[];
+};
+
+export type Found = Omit<DirectionsAnswer, "items" | "decided">;
+
+/** The start page after one message. */
+export type Spot = {
+  /** What led here: words, or the name of a switch. */
+  labels: Record<string, string>;
+  items: string[];
+  buy: string[];
+  /** The cook's own words so far. */
+  said: string;
+  /** Null as long as the household decides. */
+  diet: Diet | null;
+  portions: number | null;
+  meals: Meals;
+  useUp: boolean;
+  /** Null while nobody looked for a dish. */
+  found: Found | null;
+  /** Something has changed since then. */
+  stale: boolean;
+  drafts: Draft[];
+};
+
+type Plan = { startedAt: number; spots: Tree<Spot> };
+
+export const labelOf = ({ labels }: Spot) =>
+  Object.values(labels).join(", ") || "Your list";
+
+export const dietOf = ({ diet }: Spot, household: Household | null): Diet =>
+  diet ??
+  (eatersOf(household) && household?.eaters.flexible === 0
+    ? "vegetarian"
+    : "meat");
+
+export const portionsOf = ({ portions }: Spot, household: Household | null) =>
+  portions ?? eatersOf(household) ?? 2;
+
+export const latestOf = (draft: Draft): Suggestion =>
+  valueOf(draft.versions).result;
+
+export const newestLines = (lines: TalkLine[]) =>
+  lines
+    .filter(({ text }) => text.trim() !== "")
+    .map(({ role, text }) => ({ role, text: text.slice(0, LINE_LENGTH) }))
+    .slice(-MAX_LINES);
+
+const KEY = "planning";
+const MAX_AGE = 12 * 60 * 60_000;
+const MAX_DRAFTS = 9;
+
+const emptySpot = (switches: Partial<Spot> = {}): Spot => ({
+  labels: {},
+  items: [],
+  buy: [],
+  said: "",
+  diet: switches.diet ?? null,
+  portions: switches.portions ?? null,
+  meals: switches.meals ?? "one",
+  useUp: switches.useUp ?? false,
+  found: null,
+  stale: false,
+  drafts: [],
+});
+
+const emptyPlan = (switches?: Partial<Spot>): Plan => ({
+  startedAt: Date.now(),
+  spots: plant(emptySpot(switches)),
+});
+
+const recipeIdOf = (value: unknown) =>
+  typeof value === "string" ? value : null;
+
+function parseVersion(value: unknown): Version | null {
+  const { wish, result, recipeId } = value as Version;
+  const parsed = parseSuggestion(result);
+  if (!parsed || typeof wish !== "string") return null;
+  return { wish, result: parsed, recipeId: recipeIdOf(recipeId) };
+}
+
+function parseDraft(value: Draft): Draft | null {
+  const { id, direction } = value;
+  const versions = parseTree(value.versions, parseVersion);
+  const talk = parseTalk(value.talk);
+  if (typeof id !== "string" || typeof direction !== "string") return null;
+  return versions && talk && { id, direction, versions, talk };
+}
+
+const isCount = (value: unknown) => typeof value === "number" && value > 0;
+
+function parseFound(value: Found | null): Found | null {
+  if (!value) return null;
+  const matches = value.matches.filter(
+    (match) =>
+      typeof match.recipeId === "string" &&
+      isTexts(match.have, 60, 100) &&
+      isTexts(match.missing, 60, 100),
+  );
+  const directions = value.directions.filter(
+    ({ title, note, minutes, uses }) =>
+      isTexts([title], 1, 200) &&
+      typeof note === "string" &&
+      isCount(minutes) &&
+      isTexts(uses, MAX_ITEMS, ITEM_LENGTH),
+  );
+  const leftovers = value.leftovers.filter(({ name, from }) =>
+    isTexts([name, from], 2, 200),
+  );
+  if (!isTexts(value.season, 4, ITEM_LENGTH)) return null;
+  if (!isTexts(value.wishes, 8, ITEM_LENGTH)) return null;
+  const enoughFor = isCount(value.enoughFor) ? value.enoughFor : null;
+  const { season, wishes } = value;
+  return { matches, directions, leftovers, season, wishes, enoughFor };
+}
+
+function parseSpot(value: unknown): Spot | null {
+  const spot = value as Spot;
+  const { labels, items, buy, said, portions, diet } = spot;
+  if (!isTexts(items, MAX_ITEMS, ITEM_LENGTH)) return null;
+  if (!isTexts(buy, MAX_ITEMS, ITEM_LENGTH)) return null;
+  if (typeof said !== "string" || said.length > TEXT_LENGTH) return null;
+  if (!isTexts(Object.values(labels), 100, TEXT_LENGTH)) return null;
+  const drafts = spot.drafts.map(parseDraft);
+  return {
+    labels,
+    items,
+    buy,
+    said,
+    diet: diet === "meat" || diet === "vegetarian" ? diet : null,
+    portions: isCount(portions) && portions! <= MAX_PORTIONS ? portions : null,
+    meals: spot.meals === "prep" ? "prep" : "one",
+    useUp: spot.useUp === true,
+    found: parseFound(spot.found),
+    stale: spot.stale === true,
+    drafts: drafts.filter((draft) => draft !== null).slice(0, MAX_DRAFTS),
+  };
+}
+
+/** Everything unsaved lives on this phone only, and only for the day. */
+function loadPlan(): Plan {
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? "") as Plan;
+    if (!(Date.now() - stored.startedAt < MAX_AGE)) {
+      localStorage.removeItem(KEY);
+      return emptyPlan();
+    }
+    const spots = parseTree(stored.spots, parseSpot);
+    return spots ? { startedAt: stored.startedAt, spots } : emptyPlan();
+  } catch {
+    return emptyPlan();
+  }
+}
+
+export function usePlan() {
+  const [plan, setPlan] = useState(loadPlan);
+  // Answers arrive long after a render, so they read the latest state here.
+  const latest = useRef(plan);
+
+  const write = useCallback((next: Plan) => {
+    latest.current = next;
+    setPlan(next);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      // Private mode or a full disk: only a reload loses the plan.
+    }
+  }, []);
+
+  const now = useCallback(() => valueOf(latest.current.spots), []);
+
+  /** Adds to the current state, which stays the same step of the way. */
+  const add = useCallback(
+    (change: (spot: Spot) => Partial<Spot>) => {
+      const { startedAt, spots } = latest.current;
+      const spot = valueOf(spots);
+      write({
+        startedAt,
+        spots: amend(spots, { ...spot, ...change(spot) }),
+      });
+    },
+    [write],
+  );
+
+  /**
+   * The next step. What was found stays a step to come back to; as long as
+   * nobody has looked, several changes are one step.
+   */
+  const step = useCallback(
+    (labels: Record<string, string>, change: Partial<Spot>) => {
+      const { startedAt, spots } = latest.current;
+      const spot = valueOf(spots);
+      const settled = spot.found !== null && !spot.stale;
+      const next = { ...spot, ...change, stale: !change.found && !!spot.found };
+      write({
+        startedAt,
+        spots: settled
+          ? grow(spots, { ...next, labels, drafts: [] })
+          : amend(spots, {
+              ...next,
+              labels: { ...spot.labels, ...labels },
+              drafts: change.found ? [] : spot.drafts,
+            }),
+      });
+    },
+    [write],
+  );
+
+  const back = useCallback(
+    (id: string) => {
+      const { startedAt, spots } = latest.current;
+      write({ startedAt, spots: goTo(spots, id) });
+    },
+    [write],
+  );
+
+  /** The recipe was deleted, so its text here is unsaved again. */
+  const forget = useCallback(
+    (recipeId: string) => {
+      const { startedAt, spots } = latest.current;
+      const unsave = (draft: Draft): Draft => ({
+        ...draft,
+        versions: mapTree(draft.versions, (version) =>
+          version.recipeId === recipeId
+            ? { ...version, recipeId: null }
+            : version,
+        ),
+      });
+      write({
+        startedAt,
+        spots: mapTree(spots, (spot) => ({
+          ...spot,
+          drafts: spot.drafts.map(unsave),
+        })),
+      });
+    },
+    [write],
+  );
+
+  /** Forgets the list and what came of it, but not the switches. */
+  const clear = useCallback(() => write(emptyPlan(now())), [now, write]);
+
+  const { spots } = plan;
+  return { spots, spot: valueOf(spots), now, add, step, back, clear, forget };
+}
+
+/** The talk so far, as it is kept with a recipe. */
+export const talkBefore = (
+  { said, items, buy }: Spot,
+  direction: { title: string; note: string },
+): TalkLine[] =>
+  newestLines([
+    { role: "user", text: said },
+    {
+      role: "user",
+      text: items.length > 0 ? `There is: ${items.join(", ")}` : "",
+    },
+    { role: "user", text: buy.length > 0 ? `To buy: ${buy.join(", ")}` : "" },
+    {
+      role: "assistant",
+      text: [direction.title, direction.note].filter(Boolean).join(": "),
+    },
+  ]);
+
+export const versionsOf = (draft: Draft) => pathOf(draft.versions);

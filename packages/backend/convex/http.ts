@@ -21,6 +21,16 @@ import {
   parseProductPhotoInput,
 } from "./dishPhotoPrompt";
 import { kitchenLimiter, type PaidService } from "./kitchenLimits";
+import { findDirections, readPhoto, refine, suggest } from "./plan";
+import {
+  parseDirectionsRequest,
+  parseHousehold,
+  parsePhoto,
+  parseRefineRequest,
+  parseSuggestion,
+  parseSuggestRequest,
+  parseTalk,
+} from "./planning";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -152,14 +162,14 @@ function parseTranscriptRequest(body: unknown): TranscriptRequest | null {
 
 function parseFinishRequest(body: unknown): FinishRequest | null {
   const b = (body ?? {}) as Record<string, unknown>;
-  const { sessionId, recipeId, notes, publish } = b;
+  const { sessionId, recipeId, notes } = b;
   if (!isSessionId(sessionId)) return null;
   if (recipeId !== null && !isRecipeId(recipeId)) return null;
-  if (!isTexts(notes, 20, 500) || typeof publish !== "boolean") return null;
+  if (!isTexts(notes, 20, 500)) return null;
   const recipe = parseRecipe(b.recipe);
   const draft = b.draft === null ? null : parseRecipe(b.draft);
   if (!recipe || (b.draft !== null && !draft)) return null;
-  return { sessionId, recipeId, recipe, notes, publish, draft };
+  return { sessionId, recipeId, recipe, notes, draft };
 }
 
 /** Streams Claude's answer as one JSON event per line. */
@@ -215,7 +225,7 @@ const recipe = httpAction(async (ctx, request) => {
   return Response.json(found, { headers: cors });
 });
 
-/** Stores the result of a cooking: the version, the notes and a draft. */
+/** Stores the result of a cooking: the version, the notes and a new recipe. */
 const finish = httpAction(async (ctx, request) => {
   const denied = await guard(ctx);
   if (denied) return denied;
@@ -234,6 +244,99 @@ const transcript = httpAction(async (ctx, request) => {
   await ctx.runMutation(internal.transcripts.add, body);
   return Response.json({}, { headers: cors });
 });
+
+/** Lists the cook's own dishes with the notes from last time. */
+const dishes = httpAction(async (ctx) => {
+  const denied = await guard(ctx);
+  if (denied) return denied;
+  const own = await ctx.runQuery(internal.kitchen.dishes, {});
+  return Response.json(own, { headers: cors });
+});
+
+/** Puts a suggestion into the cookbook, after the cook's yes. */
+const save = httpAction(async (ctx, request) => {
+  const denied = await guard(ctx);
+  if (denied) return denied;
+  const body = (await request.json().catch(() => null)) as {
+    talk?: unknown;
+  } | null;
+  const suggestion = parseSuggestion(body);
+  const talk = parseTalk(body?.talk);
+  if (!suggestion || !talk) return fail(400, "Invalid request");
+  const { recipe, minutes } = suggestion;
+  const recipeId = await ctx.runMutation(internal.kitchen.saveRecipe, {
+    recipe,
+    minutes,
+    talk,
+  });
+  return Response.json({ recipeId }, { headers: cors });
+});
+
+const readRecipeId = async (request: Request) => {
+  const body = (await request.json().catch(() => null)) as {
+    recipeId?: unknown;
+  } | null;
+  return isRecipeId(body?.recipeId) ? body.recipeId : null;
+};
+
+/** What only the cook sees next to a recipe: how it came about. */
+const details = httpAction(async (ctx, request) => {
+  const denied = await guard(ctx);
+  if (denied) return denied;
+  const recipeId = await readRecipeId(request);
+  if (!recipeId) return fail(400, "Invalid request");
+  const found = await ctx.runQuery(internal.kitchen.details, { recipeId });
+  return Response.json(found, { headers: cors });
+});
+
+const remove = httpAction(async (ctx, request) => {
+  const denied = await guard(ctx);
+  if (denied) return denied;
+  const recipeId = await readRecipeId(request);
+  if (!recipeId) return fail(400, "Invalid request");
+  const removed = await ctx.runMutation(internal.kitchen.remove, { recipeId });
+  if (!removed) return fail(404, "There is no such recipe");
+  return Response.json({}, { headers: cors });
+});
+
+const household = httpAction(async (ctx) => {
+  const denied = await guard(ctx);
+  if (denied) return denied;
+  const [settings, name] = await Promise.all([
+    ctx.runQuery(internal.household.get, {}),
+    ctx.runQuery(internal.household.cookName, {}),
+  ]);
+  return Response.json({ settings, name }, { headers: cors });
+});
+
+const saveHousehold = httpAction(async (ctx, request) => {
+  const denied = await guard(ctx);
+  if (denied) return denied;
+  const settings = parseHousehold(await request.json().catch(() => null));
+  if (!settings) return fail(400, "Invalid request");
+  await ctx.runMutation(internal.household.save, settings);
+  return Response.json({}, { headers: cors });
+});
+
+/** A route that checks its input and answers with what Claude makes of it. */
+const planning = <T>(
+  parse: (body: unknown) => T | null,
+  run: (apiKey: string, input: T, ctx: ActionCtx) => Promise<unknown>,
+) =>
+  httpAction(async (ctx, request) => {
+    const denied = await guard(ctx, "chat");
+    if (denied) return denied;
+    const apiKey = env.ANTHROPIC_API_KEY;
+    if (!apiKey) return fail(503, "ANTHROPIC_API_KEY is not set");
+    const input = parse(await request.json().catch(() => null));
+    if (input === null) return fail(400, "Invalid request");
+    try {
+      return Response.json(await run(apiKey, input, ctx), { headers: cors });
+    } catch (error) {
+      console.error(error);
+      return fail(502, "Claude is not reachable right now.");
+    }
+  });
 
 const MAX_BASE64_LENGTH = Math.ceil((MAX_SOURCE_IMAGE_BYTES * 4) / 3) + 16;
 
@@ -335,6 +438,37 @@ for (const [path, handler] of [
   ["/chat", chat],
   ["/recipe", recipe],
   ["/finish", finish],
+  ["/dishes", dishes],
+  ["/save", save],
+  ["/details", details],
+  ["/delete", remove],
+  ["/household", household],
+  ["/household/save", saveHousehold],
+  // The photo is only read. It is not stored.
+  ["/look", planning(parsePhoto, readPhoto)],
+  [
+    "/directions",
+    planning(parseDirectionsRequest, async (apiKey, input, ctx) =>
+      findDirections(
+        apiKey,
+        input,
+        await ctx.runQuery(internal.kitchen.dishes, {}),
+        await ctx.runQuery(internal.household.get, {}),
+      ),
+    ),
+  ],
+  [
+    "/suggest",
+    planning(parseSuggestRequest, async (apiKey, input, ctx) =>
+      suggest(apiKey, input, await ctx.runQuery(internal.household.get, {})),
+    ),
+  ],
+  [
+    "/refine",
+    planning(parseRefineRequest, async (apiKey, input, ctx) =>
+      refine(apiKey, input, await ctx.runQuery(internal.household.get, {})),
+    ),
+  ],
   ["/transcript", transcript],
   ["/product-photo", productPhoto],
 ] as const) {

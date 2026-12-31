@@ -192,8 +192,7 @@ export function CookbookPage({
           Nothing is published yet
         </h2>
         <p className="mt-4 text-xl leading-snug text-pretty">
-          A dish appears here once it has been cooked and published in the
-          kitchen app.
+          A dish appears here as soon as it is saved in the kitchen app.
         </p>
       </section>
     );
