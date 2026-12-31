@@ -1,3 +1,4 @@
+import { v } from "convex/values";
 import { sameStep, type CookRecipe } from "./cooking";
 
 /** How an ingredient of a version differs from the original. */
@@ -9,6 +10,23 @@ export type IngredientChange = {
   /** The original amount, if both have the ingredient. */
   was: string | null;
 };
+
+/** What `describeChanges` returns, for the functions that hand it out. */
+export const changesValidator = v.object({
+  ingredients: v.array(
+    v.object({
+      kind: v.union(
+        v.literal("added"),
+        v.literal("removed"),
+        v.literal("amount"),
+      ),
+      name: v.string(),
+      amount: v.string(),
+      was: v.union(v.string(), v.null()),
+    }),
+  ),
+  steps: v.number(),
+});
 
 type Cookable = Pick<CookRecipe, "ingredients" | "steps">;
 

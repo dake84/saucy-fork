@@ -3,7 +3,7 @@ import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { findCookName, findHousehold } from "./household";
-import { describeChanges } from "./lineage";
+import { changesValidator, describeChanges } from "./lineage";
 import { publicUrl } from "./photoStore";
 import { OWNER } from "./recipes";
 import { recipeFields } from "./schema";
@@ -31,21 +31,7 @@ const versionValidator = v.object({
   renamed: v.boolean(),
   rating: v.union(ratingValidator, v.null()),
   /** Compared with the dish the version is listed under. */
-  changes: v.object({
-    ingredients: v.array(
-      v.object({
-        kind: v.union(
-          v.literal("added"),
-          v.literal("removed"),
-          v.literal("amount"),
-        ),
-        name: v.string(),
-        amount: v.string(),
-        was: v.union(v.string(), v.null()),
-      }),
-    ),
-    steps: v.number(),
-  }),
+  changes: changesValidator,
 });
 
 type Version = Infer<typeof versionValidator>;

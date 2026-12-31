@@ -47,8 +47,11 @@ export function SuggestionScreen({
   onSignIn: () => void;
 }) {
   const { task, pressing, conversation } = planner;
-  const [typing, setTyping] = useState(false);
   const { id, versions } = draft;
+  const adapting = draft.of !== undefined;
+  // Who adapts has a wish, so the field is there, without raising a keyboard.
+  const [typing, setTyping] = useState(adapting);
+  const [asked, setAsked] = useState(false);
   const path = useMemo(() => pathOf(versions), [versions]);
   const changes = useMemo(
     () => path.slice(1).map(({ value }) => value),
@@ -60,6 +63,7 @@ export function SuggestionScreen({
   const retitled = recipe.title !== first.recipe.title;
   const sticker = `sticker ${pressing ? "sticker-applied" : ""}`;
   const saving = task?.name === "save";
+  const unchanged = adapting && changes.length === 0;
 
   // A sticker nobody sees is no answer, so the page moves to what changed.
   const amounts = useRef<HTMLDivElement>(null);
@@ -92,7 +96,7 @@ export function SuggestionScreen({
   const wish = (text: string) => planner.refine(id, text, false);
   const named = ({ id, value }: (typeof path)[number]) => ({
     id,
-    label: value.wish || "First version",
+    label: value.wish || (adapting ? "Original" : "First version"),
   });
 
   return (
@@ -106,7 +110,9 @@ export function SuggestionScreen({
         >
           <header className="on-chilli bg-chilli pt-[max(0.75rem,env(safe-area-inset-top))] pb-16 text-white">
             <div className="mx-auto max-w-3xl px-4">
-              <BackButton onClick={onBack}>All dishes</BackButton>
+              <BackButton onClick={onBack}>
+                {adapting ? "Back to the dish" : "All dishes"}
+              </BackButton>
               {retitled && (
                 <del className="mt-2 block text-2xl leading-tight font-bold decoration-2">
                   {first.recipe.title}
@@ -236,7 +242,13 @@ export function SuggestionScreen({
               open={planner.exchange !== null || conversation.heard !== ""}
             />
           </div>
-          {typing && <TypeInstead onSend={wish} />}
+          {typing && (
+            <TypeInstead
+              onSend={wish}
+              autoFocus={asked}
+              placeholder={adapting ? "What to change?" : undefined}
+            />
+          )}
           <div
             ref={chips}
             className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pr-5 pb-1 [scrollbar-width:none] short:mx-0 short:flex-wrap short:px-0"
@@ -245,7 +257,10 @@ export function SuggestionScreen({
               className={`printed-button grid min-h-12 shrink-0 place-items-center px-3 ${typing ? "bg-ink text-white" : "bg-white"}`}
               aria-label="Type a wish"
               aria-expanded={typing}
-              onClick={() => setTyping(!typing)}
+              onClick={() => {
+                setTyping(!typing);
+                setAsked(true);
+              }}
             >
               <Keyboard />
             </button>
@@ -273,12 +288,20 @@ export function SuggestionScreen({
             invite
             conversation={conversation}
             left={{
-              label: saving ? "Saving" : recipeId ? "Open" : "Save",
-              run: task ? undefined : () => planner.save(id, "read"),
+              label: saving
+                ? "Saving"
+                : recipeId
+                  ? "Open"
+                  : adapting
+                    ? "Save as variant"
+                    : "Save",
+              run:
+                task || unchanged ? undefined : () => planner.save(id, "read"),
             }}
             right={{
               label: recipeId ? "Cook mode" : "Save and cook",
-              run: task ? undefined : () => planner.save(id, "cook"),
+              run:
+                task || unchanged ? undefined : () => planner.save(id, "cook"),
             }}
           />
         </div>

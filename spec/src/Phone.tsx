@@ -69,8 +69,9 @@ const screens: Record<ScreenId, ReactNode> = {
     <Head back="All dishes">Gebratene Nudeln mit Tofu</Head>
     <Tab name="Your notes"><p><b>Weniger Sojasoße</b></p></Tab>
     {amounts()}
-    <Row><Btn fresh>Adapt</Btn><Btn fresh>2 variants</Btn><Btn>View on site</Btn></Row>
+    <Row><Btn>Adapt</Btn><Btn>View on site</Btn></Row>
     <Row><Btn>Step by step</Btn><Btn fresh>Talk</Btn><Btn dark>Cooked it</Btn></Row>
+    <Tab name="Variants"><Line title="Mit Räuchertofu" note="+ Räuchertofu, no Speck" /></Tab>
   </>,
   page: <>
     <Head back="All dishes">Gebratene Nudeln mit Tofu</Head>

@@ -342,7 +342,15 @@ export function BottomBar({
   );
 }
 
-export function TypeInstead({ onSend }: { onSend: (text: string) => void }) {
+export function TypeInstead({
+  onSend,
+  autoFocus = true,
+  placeholder = "Ask or tell the sous-chef",
+}: {
+  onSend: (text: string) => void;
+  autoFocus?: boolean;
+  placeholder?: string;
+}) {
   return (
     <form
       className="flex gap-3 pr-1"
@@ -356,11 +364,11 @@ export function TypeInstead({ onSend }: { onSend: (text: string) => void }) {
     >
       <input
         name="text"
-        autoFocus
+        autoFocus={autoFocus}
         autoComplete="off"
         maxLength={WISH_LENGTH}
         aria-label="Message to the sous-chef"
-        placeholder="Ask or tell the sous-chef"
+        placeholder={placeholder}
         className="field"
       />
       <button className="printed-button min-h-14 bg-white px-4 text-xl">

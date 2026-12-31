@@ -136,7 +136,7 @@ const Status = () => (
       <h2>Was steht, was kommt</h2>
       <p className="lead">Stand 31. Dezember 2026. „Gebaut“ heißt: läuft auf dem Rechner mit nachgestellten Antworten, noch nicht online und noch nicht mit der echten KI geprüft.</p>
       <div className="state">
-        <article><h3>Gebaut</h3><ul><li>Foto und Text zusammen, dann Richtungen</li><li>„+ New recipe“: Idee, Text oder alter Chat wird ein Vorschlag</li><li>Portionen, Meal Prep und „Use it up“ getrennt wählbar</li><li>Reste, Saisonales und Wünsche als Vorschläge der KI</li><li>Weg mit Zurückspringen, Gespräch privat am Rezept</li><li>Einstellungen als freier Text, den die KI auswertet</li><li>Sofort öffentlich, Löschen unauffällig am Ende des Rezepts</li><li>Gerichtfotos verkleinert ausgeliefert, Rohbilder bleiben privat</li><li>Erzeugte Fotos sind auch als Datei als KI-Bild erkennbar; ältere erst, wenn der Nachtrag gestartet wurde</li><li>Gerichtfotos aus Cloudflare R2, wenn eingerichtet; noch nicht mit echtem R2 geprüft</li><li>Ein Befehl kopiert veröffentlichte Rezepte in ein anderes Deployment, etwa in die Produktion; noch nicht echt ausgeführt</li></ul></article>
+        <article><h3>Gebaut</h3><ul><li>Foto und Text zusammen, dann Richtungen</li><li>„+ New recipe“: Idee, Text oder alter Chat wird ein Vorschlag</li><li>Portionen, Meal Prep und „Use it up“ getrennt wählbar</li><li>Reste, Saisonales und Wünsche als Vorschläge der KI</li><li>Weg mit Zurückspringen, Gespräch privat am Rezept</li><li>Gericht mit „Adapt“ als Variante anpassen; das Gericht zeigt seine Varianten</li><li>Einstellungen als freier Text, den die KI auswertet</li><li>Sofort öffentlich, Löschen unauffällig am Ende des Rezepts</li><li>Gerichtfotos verkleinert ausgeliefert, Rohbilder bleiben privat</li><li>Erzeugte Fotos sind auch als Datei als KI-Bild erkennbar; ältere erst, wenn der Nachtrag gestartet wurde</li><li>Gerichtfotos aus Cloudflare R2, wenn eingerichtet; noch nicht mit echtem R2 geprüft</li><li>Ein Befehl kopiert veröffentlichte Rezepte in ein anderes Deployment, etwa in die Produktion; noch nicht echt ausgeführt</li></ul></article>
         <article className="planned"><h3>Noch offen</h3><ul><li>Bleibt die Zutatenseite im Cook Mode? Sie bleibt, bis du beide verglichen hast.</li><li>Kommt der Wochenplan in Version 1? Die Spec schließt ihn bisher aus.</li><li>Fotos aus R2 über eine eigene Domain oder vorerst über r2.dev? r2.dev ist gedrosselt und nur für Tests gedacht.</li></ul></article>
       </div>
       <h2>Entschieden</h2>
@@ -163,7 +163,7 @@ const Adapt = () => (
     <h2>Rezept anpassen</h2>
     <p className="lead">Das Original ändert sich nie. Was du anpasst, wird eine Variante, die am Original hängt.</p>
     <div className="adapt">
-      <article className="planned"><h3>Vor dem Kochen</h3><p>Am Gericht „Adapt“ tippen und sagen, was anders sein soll. Sticker zeigen sofort, was sich ändert. „Save as variant“ übernimmt alles auf einmal.</p></article>
+      <article><h3>Vor dem Kochen</h3><p>Am Gericht „Adapt“ tippen und sagen, was anders sein soll. Sticker zeigen sofort, was sich ändert. „Save as variant“ übernimmt alles auf einmal.</p></article>
       <article><h3>Beim Kochen</h3><p>„Ich hab noch Champignons, die müssen weg.“ Die App schlägt die Änderung im Schritt vor und übernimmt sie nach deinem Ja. Der Abschluss macht daraus die Variante.</p></article>
       <div className="tree">
         <div className="card"><b>Kartoffelgratin</b><span>Original</span><p>Sahne 300 ml</p></div>

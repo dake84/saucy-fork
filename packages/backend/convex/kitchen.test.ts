@@ -205,7 +205,12 @@ describe("saving", () => {
     expect(stored[0]).toMatchObject({ visibility: "public", minutes: 20 });
 
     const details = await post(t, "/details", { recipeId });
-    expect(await details.json()).toEqual({ isPublic: true, talk });
+    expect(await details.json()).toEqual({
+      isPublic: true,
+      talk,
+      original: null,
+      variants: [],
+    });
     const seen = await publicView(t, recipeId);
     expect(seen).toContain("Tomatensuppe");
     expect(seen).not.toContain("Oma");
@@ -272,6 +277,148 @@ describe("saving", () => {
     expect(await publicView(t, draft)).not.toContain("Tomatensuppe");
     expect(await t.mutation(internal.kitchen.publishDrafts, {})).toBe(1);
     expect(await publicView(t, draft)).toContain("Tomatensuppe");
+  });
+});
+
+describe("variants", () => {
+  const source = () => ({ visibility: "public" as const, language: "de" });
+  const changed = {
+    ...recipe,
+    ingredients: [recipe.ingredients[0], { name: "Minze", amount: "½ Bund" }],
+    steps: [{ text: "Alles kochen.", uses: ["Tomaten", "Minze"] }],
+  };
+  const talk = [{ role: "user", text: "Oma mag kein Basilikum" }];
+  const save = async (t: Test, sourceId: string, next = changed) => {
+    const response = await post(t, "/save-variant", {
+      sourceId,
+      recipe: next,
+      minutes: 25,
+      talk,
+    });
+    return ((await response.json()) as { recipeId: string }).recipeId;
+  };
+  const all = (t: Test) => t.run((ctx) => ctx.db.query("recipes").collect());
+  const details = async (t: Test, recipeId: string) =>
+    (await (await post(t, "/details", { recipeId })).json()) as {
+      original: { recipeId: string } | null;
+      variants: { recipeId: string; changes: object }[];
+    };
+
+  it("hands out an own recipe with wishes from Claude", async () => {
+    const t = setup();
+    const soup = await add(t, source());
+    answer({ minutes: 35, ideas: ["Ohne Basilikum"] });
+    const response = await post(t, "/adapt", { recipeId: soup });
+    expect(await response.json()).toEqual({
+      recipe,
+      minutes: 35,
+      ideas: ["Ohne Basilikum"],
+    });
+    // The stored time wins over Claude's guess.
+    const timed = await add(t, { ...source(), minutes: 20 });
+    answer({ minutes: 35, ideas: [] });
+    const again = await post(t, "/adapt", { recipeId: timed });
+    expect(await again.json()).toMatchObject({ minutes: 20 });
+    expect(await all(t)).toHaveLength(2);
+  });
+
+  it("saves a variant once and leaves the original as it was", async () => {
+    const t = setup();
+    const soup = await add(t, { ...source(), tags: ["soup"] });
+    const before = await all(t);
+    const variant = await save(t, soup);
+    expect(await save(t, soup)).toBe(variant);
+    const [original, stored, ...more] = await all(t);
+    expect(more).toEqual([]);
+    expect(original).toEqual(before[0]);
+    expect(stored).toMatchObject({
+      _id: variant,
+      parentId: soup,
+      visibility: "public",
+      minutes: 25,
+      language: "de",
+      tags: ["soup"],
+    });
+    expect(await publicView(t, variant)).not.toContain("Oma");
+  });
+
+  it("makes no variant out of an unchanged recipe", async () => {
+    const t = setup();
+    const soup = await add(t, source());
+    expect(await save(t, soup, recipe)).toBe(soup);
+    expect(await all(t)).toHaveLength(1);
+  });
+
+  it("makes no copy of the original out of a variant changed back", async () => {
+    const t = setup();
+    const soup = await add(t, source());
+    const variant = await save(t, soup);
+    expect(await save(t, variant, recipe)).toBe(soup);
+    expect(await all(t)).toHaveLength(2);
+  });
+
+  it("hangs the variant of a variant on the original", async () => {
+    const t = setup();
+    const soup = await add(t, source());
+    const first = await save(t, soup);
+    const second = await save(t, first, { ...changed, servings: 4 });
+    expect((await all(t)).map(({ parentId }) => parentId)).toEqual([
+      undefined,
+      soup,
+      soup,
+    ]);
+    const onOriginal = await details(t, soup);
+    expect(onOriginal.original).toBeNull();
+    expect(onOriginal.variants.map(({ recipeId }) => recipeId)).toEqual([
+      second,
+      first,
+    ]);
+    expect(onOriginal.variants[1].changes).toEqual({
+      ingredients: [
+        { kind: "added", name: "Minze", amount: "½ Bund", was: null },
+        { kind: "removed", name: "Basilikum", amount: "1 Bund", was: null },
+      ],
+      steps: 1,
+    });
+    const onVariant = await details(t, first);
+    expect(onVariant.original).toMatchObject({ recipeId: soup });
+    expect(onVariant.variants.map(({ recipeId }) => recipeId)).toEqual([
+      second,
+    ]);
+  });
+
+  it("lists no version whose changes were taken back", async () => {
+    const t = setup();
+    const soup = await add(t, source());
+    await add(t, { parentId: soup });
+    expect((await details(t, soup)).variants).toEqual([]);
+  });
+
+  it("adapts nothing of others and nothing for strangers", async () => {
+    const t = setup();
+    const theirs = await add(t, { owner: "other", visibility: "public" });
+    const body = { sourceId: theirs, recipe: changed, minutes: 25, talk };
+    expect((await post(t, "/save-variant", body)).status).toBe(404);
+    expect((await post(t, "/adapt", { recipeId: theirs })).status).toBe(404);
+    const stranger = t.withIdentity({ subject: "user_stranger" });
+    for (const path of ["/adapt", "/save-variant"]) {
+      const response = await stranger.fetch(path, {
+        method: "POST",
+        body: JSON.stringify({ ...body, recipeId: theirs }),
+      });
+      expect(response.status).toBe(403);
+    }
+    expect(claude.requests).toHaveLength(0);
+    expect(await all(t)).toHaveLength(1);
+  });
+
+  it.each([
+    { recipe: changed, minutes: 25, talk },
+    { sourceId: "a b", recipe: changed, minutes: 25, talk },
+    { sourceId: "abc", recipe: { title: "x" }, minutes: 25, talk },
+    { sourceId: "abc", recipe: changed, minutes: 25 },
+  ])("refuses a bad request (%#)", async (body) => {
+    expect((await post(setup(), "/save-variant", body)).status).toBe(400);
   });
 });
 

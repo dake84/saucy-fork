@@ -220,11 +220,14 @@ export function usePlanner({
           // next sentence and be declined again.
           else if (name === "directions" && you) giveBack(you);
         } else {
+          const text =
+            name !== "save"
+              ? known.text
+              : cause instanceof HttpError && cause.status === 404
+                ? "Not saved. The dish is no longer there."
+                : "Not saved, there is no connection.";
           setProblem({
-            text:
-              name === "save"
-                ? "Not saved, there is no connection."
-                : known.text,
+            text,
             kind: "chat",
             retry,
             inField: name === "directions" && you !== "",
@@ -428,11 +431,19 @@ export function usePlanner({
     const words = `${unsent.current} ${wish}`.trim().slice(-WISH_LENGTH).trim();
     unsent.current = words;
     const spot = now();
-    // A recipe from a text has nothing to do with the list or its switches.
+    // A recipe from a text has nothing to do with the list or its switches,
+    // and a saved recipe is adapted as it is.
     const apart = writtenNow().find((other) => other.id === id);
+    const listed = apart ? [] : [...spot.items, ...spot.buy];
     const body: RefineRequest = {
-      items: apart ? [] : cleanItems([...spot.items, ...spot.buy]),
-      diet: apart ? apart.diet : dietOf(spot, household),
+      items: cleanItems(
+        draft.of
+          ? latestOf(draft).recipe.ingredients.map(({ name }) => name)
+          : listed,
+      ),
+      diet: apart
+        ? apart.diet
+        : dietOf(draft.of ? { ...spot, diet: null } : spot, household),
       suggestion: latestOf(draft),
       wishes: versionsOf(draft)
         .slice(1)
@@ -489,13 +500,16 @@ export function usePlanner({
     hush();
     const version = valueOf(draft.versions);
     if (version.recipeId) return onSaved(version.recipeId, then);
+    const { of } = draft;
+    // Without a change there is no variant.
+    if (of && versionsOf(draft).length < 2) return;
     void run(
       "save",
       "",
       (signal) =>
         ask<{ recipeId: string }>(
-          "/save",
-          { ...version.result, talk: draft.talk },
+          of ? "/save-variant" : "/save",
+          { ...version.result, talk: draft.talk, sourceId: of },
           signal,
         ),
       ({ recipeId }) => {

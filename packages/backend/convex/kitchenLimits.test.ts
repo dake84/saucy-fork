@@ -39,6 +39,8 @@ const paths = [
   "/finish",
   "/dishes",
   "/save",
+  "/adapt",
+  "/save-variant",
   "/details",
   "/delete",
   "/household",
