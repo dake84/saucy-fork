@@ -44,9 +44,13 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
   - Fester Stil im Prompt passend zum Saucy-Fork-Look: Hintergrund in Chilirot, Eidottergelb, Weiß oder Schwarz.
   - Sichtbar als KI-generiert: Die Website legt „AI image“ über jedes erzeugte Bild. Das genügt als
     Kennzeichnung; in die Bilddatei wird kein Wasserzeichen eingebrannt.
+  - Maschinenlesbarer Vermerk: Jede WebP-Fassung eines erzeugten Fotos trägt in XMP
+    `Iptc4xmpExt:DigitalSourceType` (`trainedAlgorithmicMedia`; aus einem eigenen Foto
+    `compositeWithTrainedAlgorithmicMedia`), Credit „Saucy Fork“ und eine kurze Beschreibung, sonst keine
+    Metadaten. Eigene Fotos bekommen keinen Vermerk; Rohbild und Ausgangsfoto bleiben unverändert.
   - Rohbilder werden gespeichert (das erzeugte Bild, weil die Ergebnis-URL des Anbieters abläuft, und das
     eigene Foto, aus dem es entstand), aber nie ausgeliefert: Keine öffentliche Query gibt URL oder ID zurück.
-  - Ausgeliefert werden WebP-Fassungen in mehreren Breiten (bis 480, 800 und 1200 px) ohne EXIF-Daten,
+  - Ausgeliefert werden WebP-Fassungen in mehreren Breiten (bis 480, 800 und 1200 px) ohne EXIF-Daten (Ort, Gerät),
     auf dem Server erzeugt. Wird ein Bild ersetzt oder gelöscht, verschwinden alle seine Dateien.
   - Token `TREG_TOKEN` nur in Convex. In der Demo wird nichts erzeugt.
 - **Bewertungen und Kommentare** auf der Rezeptseite, nur mit Konto (WorkOS). Lesen geht ohne Konto.

@@ -16,9 +16,9 @@ const TOP_FORKS = 3;
 const imageValidator = v.object({
   /** The widest of `sources`, for a browser that picks none. */
   url: v.string(),
-  /** WebP without metadata, narrowest first. Never the raw photo. */
+  /** WebP, narrowest first, no metadata but an AI note. Never the raw photo. */
   sources: v.array(v.object({ url: v.string(), width: v.number() })),
-  /** Generated. The page lays "AI image" over it; no file has a watermark. */
+  /** Generated. The page lays "AI image" over it; files only say so in XMP. */
   isAi: v.boolean(),
 });
 

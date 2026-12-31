@@ -19,7 +19,9 @@ import type { QueryCtx } from "./_generated/server";
 import app from "./convex.config";
 import {
   addRecipe,
+  EDITED,
   files,
+  noteOf,
   load,
   phonePhoto,
   upload,
@@ -358,6 +360,82 @@ describe("a photo with R2", () => {
     ).rejects.toThrow("R2_PRIVATE_BUCKET");
     expect([...objects.keys()]).toEqual([]);
     expect(await files(t)).toEqual([]);
+  });
+});
+
+describe("the AI note in R2", () => {
+  const shownNotes = () =>
+    Promise.all(
+      keys("shown").map((key) => noteOf(objects.get(`shown/${key}`)!)),
+    );
+
+  /** Signed URLs name the bucket as host or first part of the path. */
+  const download = async (input: string | URL | Request) => {
+    const { hostname, pathname } = new URL(input as string);
+    const path = decodeURIComponent(pathname.slice(1));
+    const bucket = hostname.split(".")[0];
+    const name = ["shown", "kept"].includes(bucket)
+      ? `${bucket}/${path}`
+      : path;
+    const found = objects.get(name);
+    return found
+      ? new Response(found as Uint8Array<ArrayBuffer>)
+      : new Response(null, { status: 404 });
+  };
+
+  it("is added to old variants once, raw files stay", async () => {
+    const t = setup();
+    const { recipeId } = await withPhoto(t);
+    const { r2Image } = await load(t, recipeId);
+    expect(await shownNotes()).toEqual([EDITED, EDITED, EDITED]);
+    // As they were made before there was a note.
+    for (const key of keys("shown")) {
+      const bytes = objects.get(`shown/${key}`)!;
+      objects.set(`shown/${key}`, await sharp(bytes).webp().toBuffer());
+    }
+    const kept = keys("kept").map((key) => [key, objects.get(`kept/${key}`)]);
+    vi.spyOn(globalThis, "fetch").mockImplementation(download);
+
+    expect(await t.action(internal.dishImages.addAiNotes, {})).toEqual({
+      remade: 1,
+      failed: 0,
+    });
+    await settle(t);
+    expect(await shownNotes()).toEqual([EDITED, EDITED, EDITED]);
+    const after = (await load(t, recipeId)).r2Image!;
+    expect(after.raw).toBe(r2Image!.raw);
+    expect(after.source).toBe(r2Image!.source);
+    expect(keys("shown")).toEqual(after.variants.map(({ key }) => key).sort());
+    for (const { key } of r2Image!.variants) {
+      expect(keys("shown")).not.toContain(key);
+    }
+    expect(
+      keys("kept").map((key) => [key, objects.get(`kept/${key}`)]),
+    ).toEqual(kept);
+
+    expect(await t.action(internal.dishImages.addAiNotes, {})).toEqual({
+      remade: 0,
+      failed: 0,
+    });
+  });
+
+  it("leaves the old variants when an upload fails", async () => {
+    const t = setup();
+    await withPhoto(t);
+    for (const key of keys("shown")) {
+      const bytes = objects.get(`shown/${key}`)!;
+      objects.set(`shown/${key}`, await sharp(bytes).webp().toBuffer());
+    }
+    const before = [...objects.keys()].sort();
+    vi.spyOn(globalThis, "fetch").mockImplementation(download);
+    broken = "shown";
+
+    expect(await t.action(internal.dishImages.addAiNotes, {})).toEqual({
+      remade: 0,
+      failed: 1,
+    });
+    await settle(t);
+    expect([...objects.keys()].sort()).toEqual(before);
   });
 });
 

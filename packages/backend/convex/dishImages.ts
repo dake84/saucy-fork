@@ -8,7 +8,13 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
-import { makeVariants } from "./imageVariants";
+import {
+  aiNoteFor,
+  aiNoteOf,
+  hasAiNote,
+  makeVariants,
+  type AiNote,
+} from "./imageVariants";
 import { r2Buckets, type R2Image } from "./photoStore";
 
 type Variant = { id: Id<"_storage">; width: number };
@@ -20,6 +26,7 @@ type InStorage = {
     imageId: Id<"_storage">;
     imageSourceId?: Id<"_storage">;
     imageVariants?: Variant[];
+    imageIsAi?: boolean;
   }[];
   cursor: string;
   isDone: boolean;
@@ -61,7 +68,16 @@ async function uploadToR2(
     const key = image.source;
     await buckets.private.store(ctx, source, { key, type: source.type });
   }
-  for (const [i, { key }] of image.variants.entries()) {
+  await uploadVariants(ctx, buckets, image.variants, variants);
+}
+
+async function uploadVariants(
+  ctx: ActionCtx,
+  buckets: NonNullable<ReturnType<typeof r2Buckets>>,
+  keys: R2Image["variants"],
+  variants: Blob[],
+) {
+  for (const [i, { key }] of keys.entries()) {
     await buckets.public.store(ctx, variants[i], {
       key,
       type: "image/webp",
@@ -70,16 +86,20 @@ async function uploadToR2(
   }
 }
 
-const render = async (raw: Blob) =>
-  (await makeVariants(new Uint8Array(await raw.arrayBuffer()))).map(
+const render = async (raw: Blob, note: AiNote | undefined) =>
+  (await makeVariants(new Uint8Array(await raw.arrayBuffer()), note)).map(
     ({ width, data }) => ({
       width,
       blob: new Blob([data], { type: "image/webp" }),
     }),
   );
 
-async function storeVariants(ctx: ActionCtx, raw: Blob): Promise<Variant[]> {
-  const made = await render(raw);
+async function storeVariants(
+  ctx: ActionCtx,
+  raw: Blob,
+  note: AiNote | undefined,
+): Promise<Variant[]> {
+  const made = await render(raw, note);
   const variants: Variant[] = [];
   try {
     for (const { width, blob } of made) {
@@ -112,6 +132,7 @@ export const attach = internalAction({
     const sources = sourceId === undefined ? [] : [sourceId];
     let variants: Variant[] = [];
     let r2Image: R2Image | undefined;
+    const note = aiNoteOf(isAi, sourceId !== undefined);
     try {
       // In here, so that the uploads are deleted if R2 is set up wrongly.
       const buckets = r2Buckets();
@@ -120,7 +141,7 @@ export const attach = internalAction({
       if (buckets) {
         const source =
           sourceId === undefined ? null : await loadImage(ctx, sourceId);
-        const made = await render(raw);
+        const made = await render(raw, note);
         r2Image = newR2Image(
           source !== null,
           made.map(({ width }) => width),
@@ -129,7 +150,7 @@ export const attach = internalAction({
         await uploadToR2(ctx, buckets, r2Image, raw, source, blobs);
         photo = { r2Image };
       } else {
-        variants = await storeVariants(ctx, raw);
+        variants = await storeVariants(ctx, raw, note);
         photo = {
           imageId,
           ...(sourceId === undefined ? {} : { imageSourceId: sourceId }),
@@ -177,13 +198,18 @@ export const backfill = internalAction({
       const page: InStorage = await ctx.runQuery(internal.recipes.inStorage, {
         cursor,
       });
-      for (const { recipeId, imageId, imageVariants } of page.found) {
+      for (const found of page.found) {
+        const { recipeId, imageId, imageVariants } = found;
         if (imageVariants) continue;
         let variants: Variant[] = [];
         let rawId: Id<"_storage"> | undefined;
         try {
           const raw = await loadImage(ctx, imageId);
-          variants = await storeVariants(ctx, raw);
+          const note = aiNoteOf(
+            found.imageIsAi,
+            found.imageSourceId !== undefined,
+          );
+          variants = await storeVariants(ctx, raw, note);
           rawId = await ctx.storage.store(raw);
           await ctx.runMutation(internal.recipes.setVariants, {
             recipeId,
@@ -240,13 +266,15 @@ export const migrateToR2 = internalAction({
               ? null
               : await loadImage(ctx, imageSourceId);
           // Copied as they are. A photo from before there were any gets them.
+          // For copies without the AI note there is `addAiNotes`.
           let made: { width: number; blob: Blob }[] = [];
           if (imageVariants) {
             for (const { id, width } of imageVariants) {
               made.push({ width, blob: await loadImage(ctx, id) });
             }
           } else {
-            made = await render(raw);
+            const note = aiNoteOf(found.imageIsAi, source !== null);
+            made = await render(raw, note);
           }
           r2Image = newR2Image(
             source !== null,
@@ -272,6 +300,148 @@ export const migrateToR2 = internalAction({
         }
       }
       if (page.isDone) return { moved, failed };
+      cursor = page.cursor;
+    }
+  },
+});
+
+/** What `recipes.aiPhotos` returns. */
+type AiPhotos = {
+  found: {
+    recipeId: Id<"recipes">;
+    imageId?: Id<"_storage">;
+    imageSourceId?: Id<"_storage">;
+    imageVariants?: Variant[];
+    r2Image?: R2Image;
+  }[];
+  cursor: string;
+  isDone: boolean;
+};
+
+async function download(
+  buckets: NonNullable<ReturnType<typeof r2Buckets>>,
+  bucket: "public" | "private",
+  key: string,
+): Promise<Blob> {
+  const response = await fetch(await buckets[bucket].getUrl(key));
+  if (!response.ok) throw new Error(`R2 answered ${response.status}`);
+  return await response.blob();
+}
+
+async function allNoted(files: Blob[], note: AiNote) {
+  for (const file of files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!(await hasAiNote(bytes, note))) return false;
+  }
+  return true;
+}
+
+/** Remakes the variants of one photo in Convex storage, if they need it. */
+async function noteStored(
+  ctx: ActionCtx,
+  recipeId: Id<"recipes">,
+  imageId: Id<"_storage">,
+  from: Variant[],
+  note: AiNote,
+) {
+  const files: Blob[] = [];
+  for (const { id } of from) files.push(await loadImage(ctx, id));
+  if (await allNoted(files, note)) return false;
+  const to = await storeVariants(ctx, await loadImage(ctx, imageId), note);
+  try {
+    return await ctx.runMutation(internal.recipes.swapVariants, {
+      recipeId,
+      from: { stored: from },
+      to: { stored: to },
+    });
+  } catch (error) {
+    await ctx.runMutation(internal.recipes.discardImage, {
+      recipeId,
+      ids: to.map(({ id }) => id),
+    });
+    throw error;
+  }
+}
+
+/** The same in R2. The raw photo and the source are only read. */
+async function noteInR2(
+  ctx: ActionCtx,
+  recipeId: Id<"recipes">,
+  { raw, variants: from }: R2Image,
+  note: AiNote,
+) {
+  const buckets = r2Buckets();
+  if (!buckets) throw new Error("The photo is in R2, but R2 is not set up");
+  const files: Blob[] = [];
+  for (const { key } of from) {
+    files.push(await download(buckets, "public", key));
+  }
+  if (await allNoted(files, note)) return false;
+  const made = await render(await download(buckets, "private", raw), note);
+  const to = newR2Image(
+    false,
+    made.map(({ width }) => width),
+  ).variants;
+  try {
+    const blobs = made.map(({ blob }) => blob);
+    await uploadVariants(ctx, buckets, to, blobs);
+    return await ctx.runMutation(internal.recipes.swapVariants, {
+      recipeId,
+      from: { r2: from },
+      to: { r2: to },
+    });
+  } catch (error) {
+    await ctx.runMutation(internal.recipes.dropVariants, {
+      recipeId,
+      variants: to,
+    });
+    throw error;
+  }
+}
+
+/**
+ * Remakes the variants of generated photos that lack the AI note, in R2 and in
+ * Convex storage, and deletes the old files. Safe to run again: it leaves alone
+ * what has the note. Run it by hand once after deploying:
+ * `npx convex run dishImages:addAiNotes`
+ */
+export const addAiNotes = internalAction({
+  args: {},
+  returns: v.object({ remade: v.number(), failed: v.number() }),
+  handler: async (ctx) => {
+    let remade = 0;
+    let failed = 0;
+    let cursor: string | null = null;
+    for (;;) {
+      const page: AiPhotos = await ctx.runQuery(internal.recipes.aiPhotos, {
+        cursor,
+      });
+      for (const found of page.found) {
+        const { recipeId, imageId, imageSourceId, imageVariants } = found;
+        const { r2Image } = found;
+        const hasSource = (r2Image?.source ?? imageSourceId) !== undefined;
+        const note = aiNoteFor(hasSource);
+        try {
+          let done = false;
+          if (r2Image) {
+            done = await noteInR2(ctx, recipeId, r2Image, note);
+          } else if (imageId && imageVariants) {
+            // Without variants nothing is shown; `backfill` makes them.
+            done = await noteStored(
+              ctx,
+              recipeId,
+              imageId,
+              imageVariants,
+              note,
+            );
+          }
+          if (done) remade++;
+        } catch (error) {
+          console.error(`Photo of recipe ${recipeId} failed`, error);
+          failed++;
+        }
+      }
+      if (page.isDone) return { remade, failed };
       cursor = page.cursor;
     }
   },
