@@ -11,9 +11,9 @@
 - **Partner stack:** convex, workos, treg, assemblyai, revyl
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
 - **Auth:** WorkOS
-- **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
+- **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T11:44:32Z
+- **Last updated:** 2026-12-31T11:55:13Z
 
 ## Partner evidence
 
@@ -127,3 +127,12 @@ the variables, photos stay in Convex storage. Setup is in README.md. No R2 deplo
 shown in the repository yet, and photos already in R2 need those variables kept set
 (`packages/backend/convex/photoStore.ts`, `packages/backend/convex/convex.config.ts`,
 `packages/backend/convex/dishImages.ts`, `packages/backend/convex/site.ts`, `README.md`).
+
+### 2026-12-31 - 984c702
+Claude declines are handled instead of retried. A declined cook question is dropped from
+the chat and answered with a fixed sentence, and a declined planner request shows a message
+and is not sent again by itself. Every Claude call now names one model in one file,
+`claude-haiku-5-5`, with the server-side fallback removed. Merged to main as PR #14
+(`packages/backend/convex/model.ts`, `packages/backend/convex/cook.ts`,
+`packages/backend/convex/plan.ts`, `packages/backend/convex/http.ts`,
+`apps/kitchen/src/cook/useConversation.ts`, `apps/kitchen/src/home/usePlanner.ts`).

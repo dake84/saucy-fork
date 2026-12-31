@@ -7,6 +7,7 @@ import {
   type ChatRequest,
   type CookEvent,
 } from "./cooking";
+import { CLAUDE_MODEL, REFUSAL_SENTENCE } from "./model";
 
 const SYSTEM = `You are the sous-chef in a cooking app. The cook stands at the stove and hears your answer read aloud.
 Be terse: one or two short spoken sentences, reasons only when asked, no stories, no praise.
@@ -255,10 +256,9 @@ export async function cookReply(
 
   for (let round = 0; round < 4; round++) {
     const stream = client.beta.messages.stream({
-      model: "claude-opus-5-6",
-      max_tokens: 4000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      model: CLAUDE_MODEL,
+      // Thinking counts as well, and a draft is a whole recipe.
+      max_tokens: 8000,
       output_config: { effort: "low" },
       cache_control: { type: "ephemeral" },
       system,
@@ -269,6 +269,13 @@ export async function cookReply(
     const message = await stream.finalMessage();
 
     if (message.stop_reason === "end_turn") return;
+    if (message.stop_reason === "refusal") {
+      // The app drops what was said so far. An app from before this event
+      // ignores it and shows the sentence after that.
+      emit({ type: "refusal" });
+      emit({ type: "text", delta: REFUSAL_SENTENCE });
+      return;
+    }
     if (message.stop_reason !== "tool_use") {
       throw new Error(`Claude stopped early: ${message.stop_reason}`);
     }

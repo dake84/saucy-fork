@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { CLAUDE_MODEL, Refusal } from "./model";
 import {
   cleanItems,
   IDEA_LENGTH,
@@ -157,10 +158,8 @@ async function ask<T>(
   for (let attempt = 0; attempt < 2; attempt++) {
     const message = await client.beta.messages
       .stream({
-        model: "claude-opus-5-6",
+        model: CLAUDE_MODEL,
         max_tokens: 16_000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
         output_config: {
           effort: "low",
           format: { type: "json_schema", schema },
@@ -169,6 +168,8 @@ async function ask<T>(
         messages: [{ role: "user", content }],
       })
       .finalMessage();
+    // Asking again would get the same no.
+    if (message.stop_reason === "refusal") throw new Refusal();
     if (message.stop_reason === "schema_enforcement_failed") continue;
     if (message.stop_reason !== "end_turn") {
       throw new Error(`Claude stopped early: ${message.stop_reason}`);
