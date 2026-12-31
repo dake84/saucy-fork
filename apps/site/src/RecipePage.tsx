@@ -29,7 +29,7 @@ import {
 } from "./text";
 import { useLatest } from "./useLatest";
 
-const inner = "mx-auto w-full max-w-[76rem] px-5 md:px-8 lg:px-12";
+const inner = "mx-auto w-full max-w-[76rem] px-gutter md:px-8 lg:px-12";
 
 /** What the cookbook already knows, shown while the recipe loads. */
 type Heading = Pick<
@@ -46,7 +46,7 @@ function CopyLinkButton() {
   }, [result]);
   return (
     <button
-      className="printed-button min-h-14 bg-white px-4 text-xl text-ink"
+      className="printed-button words min-h-14 max-w-full bg-white px-4 text-xl text-ink"
       onClick={() => {
         const address = location.origin + location.pathname;
         // The clipboard is missing on plain http.
@@ -87,9 +87,11 @@ function RecipeHeader({
   return (
     <header className="on-chilli bg-chilli text-white">
       <div
-        className={`${inner} grid gap-y-8 pt-7 md:gap-x-9 md:grid-cols-[minmax(0,1fr)_17rem] md:pt-10 lg:gap-x-12 lg:grid-cols-[minmax(0,1fr)_27rem]`}
+        className={`${inner} grid grid-cols-[minmax(0,1fr)] gap-y-8 pt-7 md:pt-10 @min-[48rem]/page:grid-cols-[minmax(0,1fr)_17rem] @min-[48rem]/page:gap-x-9 @min-[64rem]/page:grid-cols-[minmax(0,1fr)_27rem] @min-[64rem]/page:gap-x-12`}
       >
-        <div className={`min-w-0 md:pb-12 ${heading.image ? "" : "pb-9"}`}>
+        <div
+          className={`min-w-0 @min-[48rem]/page:pb-12 ${heading.image ? "" : "pb-9"}`}
+        >
           <div
             className="dish-title"
             style={
@@ -169,7 +171,7 @@ function RecipeHeader({
           <div className="no-print mt-6 flex flex-wrap gap-3 sm:gap-4">
             <a
               href={cookUrl(heading._id)}
-              className="printed-button min-h-14 bg-yolk px-5 text-2xl sm:px-6 font-extrabold! text-ink"
+              className="printed-button words min-h-14 max-w-full bg-yolk px-5 text-2xl font-extrabold! text-ink sm:px-6"
             >
               <Pan className="size-7" />
               Cook this
@@ -187,9 +189,9 @@ function RecipeHeader({
           alt={title}
           eager
           moves
-          className={`-mb-10 h-60 rounded-xl border-3 border-ink shadow-[5px_5px_0_var(--color-ink)] [--cap:3rem] lg:[--cap:4.75rem] md:-mb-12 md:h-auto md:min-h-80 md:max-lg:self-end ${
+          className={`-mb-10 h-60 rounded-xl border-3 border-ink shadow-[5px_5px_0_var(--color-ink)] [--cap:3rem] @min-[48rem]/page:-mb-12 @min-[48rem]/page:h-auto @min-[48rem]/page:min-h-80 @min-[48rem]/page:@max-[64rem]/page:self-end @min-[64rem]/page:[--cap:4.75rem] ${
             // On a phone the ingredients themselves follow right away.
-            heading.image ? "" : "max-md:hidden"
+            heading.image ? "" : "@max-[48rem]/page:hidden"
           }`}
         />
       </div>
@@ -226,7 +228,7 @@ function Forks({
       </h2>
       <div className="box overflow-hidden">
         <ol
-          className={`-mt-0.5 -ml-0.5 grid ${["", "lg:grid-cols-2"][versions.length - 1] ?? "lg:grid-cols-3"}`}
+          className={`-mt-0.5 -ml-0.5 grid grid-cols-[minmax(0,1fr)] ${["", "@min-[64rem]/page:grid-cols-2"][versions.length - 1] ?? "@min-[64rem]/page:grid-cols-3"}`}
         >
           {shown.map((version, index) => (
             <VersionCell
@@ -267,10 +269,10 @@ function VersionCell({
     <li className="-mr-0.5 -mb-0.5 border-2 border-ink">
       <Link
         to={recipePath(version._id)}
-        className="flex h-full items-start gap-2.5 px-4 py-3 text-lg leading-snug hover:bg-yolk focus-visible:-outline-offset-4"
+        className="flex h-full flex-wrap items-start gap-2.5 px-4 py-3 text-lg leading-snug hover:bg-yolk focus-visible:-outline-offset-4"
       >
         <ForkMark version={version} index={index} />
-        <span className="min-w-0 flex-1 wrap-anywhere">
+        <span className="min-w-[min(8rem,100%)] flex-1 wrap-anywhere @max-[18rem]/page:min-w-full">
           <b
             className="block font-bold"
             lang={label === version.title ? lang : undefined}
@@ -293,7 +295,9 @@ function Ingredients({ recipe, lang }: { recipe: Recipe; lang: string }) {
     <section
       aria-labelledby="ingredients"
       className={
-        ingredients.length <= 12 ? "self-start lg:sticky lg:top-23" : ""
+        ingredients.length <= 12
+          ? "self-start @min-[64rem]/page:sticky @min-[64rem]/page:top-23"
+          : ""
       }
     >
       <h2 id="ingredients" className="tab text-xl font-bold">
@@ -304,10 +308,10 @@ function Ingredients({ recipe, lang }: { recipe: Recipe; lang: string }) {
         {ingredients.map(({ name, amount }) => (
           <li
             key={name}
-            className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-xl leading-tight"
+            className="flex items-baseline justify-between gap-4 px-[min(1rem,5vw)] py-2.5 text-xl leading-tight @max-[18rem]/page:flex-wrap"
           >
             <span className="words min-w-0">{name}</span>
-            <span className="max-w-[50%] text-right font-extrabold">
+            <span className="max-w-[50%] text-right font-extrabold @max-[18rem]/page:ml-auto @max-[18rem]/page:max-w-full">
               {amount}
             </span>
           </li>
@@ -326,11 +330,14 @@ function Steps({ recipe, lang }: { recipe: Recipe; lang: string }) {
       <h2 id="steps" className="tab text-xl font-bold">
         Steps
       </h2>
-      <ol className="box divide-y-2 divide-rule px-4 sm:px-7" lang={lang}>
+      <ol
+        className="box divide-y-2 divide-rule px-[min(1rem,5vw)] sm:px-7"
+        lang={lang}
+      >
         {recipe.steps.map(({ text, uses, timer }, index) => (
           <li
             key={index}
-            className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 py-5 sm:gap-x-6 sm:py-7"
+            className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 py-5 sm:gap-x-6 sm:py-7 @max-[18rem]/page:grid-cols-[minmax(0,1fr)] @max-[18rem]/page:gap-y-3"
           >
             <span
               aria-hidden="true"
@@ -385,7 +392,7 @@ function NotPublished() {
       <h1
         data-page-start
         tabIndex={-1}
-        className="text-5xl leading-none font-extrabold"
+        className="words text-5xl leading-none font-extrabold"
       >
         This recipe is not published
       </h1>
@@ -417,7 +424,7 @@ function LoadingHeader() {
 function LoadingBody() {
   return (
     <div
-      className="grid gap-10 lg:grid-cols-[21rem_minmax(0,1fr)]"
+      className="grid grid-cols-[minmax(0,1fr)] gap-10 @min-[64rem]/page:grid-cols-[21rem_minmax(0,1fr)]"
       role="status"
       aria-label="Loading ingredients and steps"
     >
@@ -482,12 +489,12 @@ export function RecipePage({
         lang={lang}
       />
       <div
-        className={`${inner} grid gap-12 pb-20 md:pt-22 lg:gap-14 ${heading.image ? "pt-20" : "pt-9"}`}
+        className={`${inner} grid grid-cols-[minmax(0,1fr)] gap-12 pb-20 lg:gap-14 @min-[48rem]/page:pt-22 ${heading.image ? "pt-20" : "pt-9"}`}
       >
         {recipe ? (
           <>
             <Forks recipe={recipe} lang={lang} allForks={allForks} />
-            <div className="grid gap-10 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-12">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-10 @min-[64rem]/page:grid-cols-[21rem_minmax(0,1fr)] @min-[64rem]/page:gap-12">
               <Ingredients recipe={recipe} lang={lang} />
               <Steps recipe={recipe} lang={lang} />
             </div>

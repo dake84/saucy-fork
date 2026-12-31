@@ -47,17 +47,19 @@ export function AccountMenu() {
   return (
     <div ref={box} className="relative shrink-0">
       <button
-        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border-3 border-ink bg-white px-2 text-lg leading-none font-extrabold hover:bg-ground sm:px-2.5"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border-3 border-ink bg-white px-2 text-lg leading-none font-extrabold hover:bg-ground @min-[40rem]/page:px-2.5"
         aria-expanded={open}
         aria-label={name ? `Account of ${name}` : "Account"}
         onClick={() => setOpen(!open)}
       >
         <Person className="size-5.5" />
-        <span className="max-w-40 truncate max-md:hidden">{name}</span>
-        <Down className="size-4 max-md:hidden" />
+        <span className="max-w-40 truncate @max-[58rem]/page:hidden">
+          {name}
+        </span>
+        <Down className="size-4 @max-[58rem]/page:hidden" />
       </button>
       {open && (
-        <div className="box absolute top-full right-0 z-40 mt-2 w-60 p-1.5">
+        <div className="box absolute top-full right-0 z-40 mt-2 w-[min(15rem,calc(100vw-2.5rem))] p-1.5">
           <p className="px-3 py-2 text-lg leading-snug text-soft wrap-anywhere">
             {name}
           </p>

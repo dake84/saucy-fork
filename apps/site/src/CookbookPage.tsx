@@ -27,10 +27,10 @@ function ForkRows({ forks }: { forks: Version[] }) {
         <li key={fork._id}>
           <Link
             to={recipePath(fork._id)}
-            className={`${forkLink} flex min-h-11 items-center gap-2.5 bg-ground px-2.5 py-1.5 text-lg leading-tight hover:bg-yolk`}
+            className={`${forkLink} flex min-h-11 flex-wrap items-center gap-2.5 bg-ground px-2.5 py-1.5 text-lg leading-tight hover:bg-yolk`}
           >
             <ForkMark version={fork} index={index} />
-            <span className="min-w-0 flex-1 wrap-anywhere">
+            <span className="min-w-[min(8rem,100%)] flex-1 wrap-anywhere @max-[18rem]/page:min-w-full">
               {versionLabel(fork)}
             </span>
             <RatingSummary rating={fork.rating} />
@@ -87,7 +87,7 @@ function Tile({
         eager={index < 3}
         moves={moves}
       />
-      <div className="tile-text flex min-w-0 flex-col gap-5 p-5">
+      <div className="tile-text flex min-w-0 flex-col gap-5 p-gutter">
         <div>
           <h2
             className={`tile-title words leading-[1.06] font-extrabold tracking-[-0.01em] ${wide ? "[--largest:1.875rem] lg:[--largest:2.25rem]" : "[--largest:1.625rem]"}`}
@@ -188,7 +188,7 @@ export function CookbookPage({
           height={200}
           className="mx-auto"
         />
-        <h2 className="mt-6 text-5xl leading-none font-extrabold">
+        <h2 className="words mt-6 text-5xl leading-none font-extrabold">
           Nothing is published yet
         </h2>
         <p className="mt-4 text-xl leading-snug text-pretty">

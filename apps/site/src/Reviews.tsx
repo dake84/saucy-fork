@@ -29,7 +29,7 @@ function YourRating({ recipeId }: { recipeId: Id<"recipes"> }) {
         {chosen ? "Your rating" : "Rate this version"}
       </legend>
       <div
-        className="mt-1 -ml-1.5 flex text-chilli"
+        className="mt-1 -ml-1.5 flex flex-wrap text-chilli"
         onPointerLeave={() => setPointed(0)}
       >
         {[1, 2, 3, 4, 5].map((stars) => (
@@ -250,10 +250,10 @@ export function Reviews({ recipe }: { recipe: Recipe }) {
       <h2 id="reviews-title" className="tab text-xl font-bold">
         Ratings and comments
       </h2>
-      <div className="box grid gap-x-12 gap-y-8 p-5 sm:p-7 lg:grid-cols-[21rem_minmax(0,1fr)]">
+      <div className="box grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 p-gutter sm:p-7 @min-[64rem]/page:grid-cols-[21rem_minmax(0,1fr)]">
         <div className="grid content-start gap-6">
           {rating ? (
-            <p className="flex items-center gap-3">
+            <p className="flex flex-wrap items-center gap-3">
               <Star className="size-12 text-chilli" />
               <span className="text-6xl leading-none font-extrabold">
                 <span className="sr-only">Rated </span>
@@ -276,7 +276,7 @@ export function Reviews({ recipe }: { recipe: Recipe }) {
             available && (
               <div>
                 <button
-                  className="printed-button min-h-13 bg-white px-5 text-xl"
+                  className="printed-button words min-h-13 max-w-full bg-white px-5 text-xl"
                   disabled={status === "loading"}
                   onClick={signIn}
                 >
@@ -290,7 +290,7 @@ export function Reviews({ recipe }: { recipe: Recipe }) {
             )
           )}
         </div>
-        <div className="grid min-w-0 content-start gap-8 max-lg:border-t-2 max-lg:border-rule max-lg:pt-7">
+        <div className="grid min-w-0 content-start gap-8 @max-[64rem]/page:border-t-2 @max-[64rem]/page:border-rule @max-[64rem]/page:pt-7">
           {status === "signed-in" && <CommentForm recipeId={_id} />}
           <div className="min-w-0">
             <Comments recipeId={_id} />

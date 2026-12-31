@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T02:33:51Z
+- **Last updated:** 2026-12-31T03:24:20Z
 
 ## Partner evidence
 
@@ -87,3 +87,12 @@ changes the apps or backend; production starts only from a manual run. No deploy
 is shown in the repository yet (`.github/workflows/deploy-convex.yml`,
 `.github/workflows/deploy-staging.yml`, `.github/workflows/deploy.yml`,
 `.github/workflows/ci.yml`).
+
+### 2026-12-31 - ee97cf8
+The recipe site holds its layout at 200% text and on short phones held sideways. Column
+counts follow the reader's text size instead of the window width, so large text gets
+fewer columns and rows wrap. On short viewports the top bar and search field are slimmer,
+and below 768px the tags sit as chips under the bar. The Kitchen link keeps its icon
+below 640px (`apps/site/src/index.css`, `apps/site/src/App.tsx`,
+`apps/site/src/RecipePage.tsx`, `apps/site/src/CookbookPage.tsx`,
+`apps/site/src/Reviews.tsx`, `apps/site/src/AccountMenu.tsx`, `apps/site/DESIGN.md`).
