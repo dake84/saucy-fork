@@ -18,6 +18,7 @@ import {
 import { Link } from "./Link";
 import { RecipePage } from "./RecipePage";
 import { filterCookbook, redirect, useRoute } from "./router";
+import { useLatest } from "./useLatest";
 
 const chef = `${import.meta.env.BASE_URL}sous-chef-hero.webp`;
 
@@ -130,9 +131,9 @@ function Tags({
   tag: string;
 }) {
   const top = topTags(dishes, 5);
-  if (top.length === 0) return null;
   // A tag from a recipe page may not be among the most used ones.
   const shown = tag && !top.includes(tag) ? [tag, ...top.slice(0, 4)] : top;
+  // "All" is there before the dishes are, so the bar keeps its height.
   return (
     <div
       role="group"
@@ -145,7 +146,8 @@ function Tags({
           aria-pressed={name === tag}
           className={`min-h-11 shrink-0 rounded-lg px-3.5 text-lg font-bold ${
             name === tag
-              ? "bg-chilli text-white"
+              ? // Forced colors drop the background, so a frame marks it too.
+                "bg-chilli text-white forced-colors:border-3 forced-colors:px-[0.6875rem]"
               : "bg-ground text-soft hover:bg-rule hover:text-ink"
           }`}
           onClick={() => filterCookbook(search, name)}
@@ -337,7 +339,9 @@ export default function App() {
   const { page, opened } = useRoute();
   const preferredLanguage = useLanguage();
   // Loaded on every page, so that the way back to the cookbook is instant.
-  const published = useQuery(api.site.cookbook, { lang: preferredLanguage });
+  const published = useLatest(
+    useQuery(api.site.cookbook, { lang: preferredLanguage }),
+  );
   const languages = availableLanguages(published ?? []);
   const activeLanguage = resolveLanguage(preferredLanguage, languages);
 

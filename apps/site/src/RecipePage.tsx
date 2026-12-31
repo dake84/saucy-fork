@@ -27,6 +27,7 @@ import {
   markIngredients,
   unbroken,
 } from "./text";
+import { useLatest } from "./useLatest";
 
 const inner = "mx-auto w-full max-w-[76rem] px-5 md:px-8 lg:px-12";
 
@@ -443,7 +444,9 @@ export function RecipePage({
   dishes: Dish[] | undefined;
   language: string;
 }) {
-  const recipe = useQuery(api.site.recipe, { recipeId, lang: language });
+  const recipe = useLatest(
+    useQuery(api.site.recipe, { recipeId, lang: language }),
+  );
   const at = dishes?.findIndex(({ _id }) => _id === recipeId) ?? -1;
   const heading: Heading | undefined = recipe
     ? {
