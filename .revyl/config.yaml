@@ -25,6 +25,10 @@ pr_review:
         enabled: true
         harness:
             kind: revyl
+        # Only on request, to save the free minutes. `@revyl proof` in a comment still works.
+        triggers:
+            labels:
+                - revyl
         system_prompt: |
             The recipe site at / works signed out. Sign in only if the change is in the kitchen app at /kitchen/.
             To sign in: open the kitchen, click Enter if it is shown, click Sign in and wait until the sign-in page
@@ -37,4 +41,4 @@ pr_review:
             are refused with "This kitchen belongs to someone else." Dishes show no notes or cooking history. Both are
             expected and are not defects.
 session:
-    idle_timeout_seconds: 1800
+    idle_timeout_seconds: 300
