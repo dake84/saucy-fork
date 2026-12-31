@@ -66,7 +66,7 @@ Die Oberfläche ist Englisch. Gesprochen und getippt wird in beliebiger Sprache,
 | `apps/kitchen`        | Koch-App: Startseite, Foto, Kochmodus (React + Vite, Tailwind)          |
 | `apps/site`           | Rezeptplattform: öffentliche Rezepte mit teilbaren Links (React + Vite) |
 | `packages/backend`    | Convex, von beiden Apps genutzt                                         |
-| Backend, DB, Dateien  | Convex                                                                  |
+| Backend, DB, Dateien  | Convex; Gerichtfotos in Cloudflare R2, wenn eingerichtet                |
 | Hosting               | Convex (`static-hosting`): Seite unter `/`, Koch-App unter `/kitchen/`  |
 | Login                 | WorkOS AuthKit                                                          |
 | Sprache → Text        | AssemblyAI Streaming (`assemblyai-stt-3-7-realtime-agent`)              |

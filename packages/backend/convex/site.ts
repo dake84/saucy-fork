@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { findCookName, findHousehold } from "./household";
 import { describeChanges } from "./lineage";
+import { publicUrl } from "./photoStore";
 import { OWNER } from "./recipes";
 import { recipeFields } from "./schema";
 
@@ -132,13 +133,17 @@ function searchableWords(recipe: Doc<"recipes">): string[] {
 }
 
 /**
- * Only the variants: `imageId` and `imageSourceId` are private. A photo without
- * variants is not shown until `dishImages.backfill` has made them.
+ * Only the variants: the raw photo and the cook's own one are private. A photo
+ * without variants is not shown until `dishImages.backfill` has made them.
  */
 async function imageOf(ctx: QueryCtx, recipe: Doc<"recipes">) {
   const sources: { url: string; width: number }[] = [];
   for (const { id, width } of recipe.imageVariants ?? []) {
     const url = await ctx.storage.getUrl(id);
+    if (url) sources.push({ url, width });
+  }
+  for (const { key, width } of recipe.r2Image?.variants ?? []) {
+    const url = publicUrl(key);
     if (url) sources.push({ url, width });
   }
   const widest = sources.at(-1);

@@ -1,3 +1,4 @@
+import r2 from "@convex-dev/r2/convex.config.js";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
 import staticHosting from "@convex-dev/static-hosting/convex.config";
 import { defineApp } from "convex/server";
@@ -25,9 +26,33 @@ const app = defineApp({
     OWNER_WORKOS_USER_ID: v.optional(v.string()),
     // A second cook for UI tests. Unset in production.
     TEST_COOK_WORKOS_USER_ID: v.optional(v.string()),
+    // Cloudflare R2 for dish photos, see photoStore.ts. Without these, photos
+    // stay in Convex storage.
+    R2_ENDPOINT: v.optional(v.string()),
+    R2_ACCESS_KEY_ID: v.optional(v.string()),
+    R2_SECRET_ACCESS_KEY: v.optional(v.string()),
+    R2_PUBLIC_BUCKET: v.optional(v.string()),
+    R2_PRIVATE_BUCKET: v.optional(v.string()),
+    // Where the public bucket is served from: its r2.dev address or a domain.
+    R2_PUBLIC_URL: v.optional(v.string()),
   },
 });
 
+// One mount per bucket. The component takes its credentials from its env, so
+// that no call has to pass them: what it retries, it keeps in the database.
+const r2Env = {
+  R2_ENDPOINT: app.env.R2_ENDPOINT,
+  R2_ACCESS_KEY_ID: app.env.R2_ACCESS_KEY_ID,
+  R2_SECRET_ACCESS_KEY: app.env.R2_SECRET_ACCESS_KEY,
+};
+app.use(r2, {
+  name: "r2Public",
+  env: { ...r2Env, R2_BUCKET: app.env.R2_PUBLIC_BUCKET },
+});
+app.use(r2, {
+  name: "r2Private",
+  env: { ...r2Env, R2_BUCKET: app.env.R2_PRIVATE_BUCKET },
+});
 app.use(rateLimiter);
 app.use(staticHosting, { name: "siteHosting", httpPrefix: "/" });
 app.use(staticHosting, { name: "kitchenHosting", httpPrefix: "/kitchen/" });

@@ -24,6 +24,7 @@ import type * as kitchen from "../kitchen.js";
 import type * as kitchenLimits from "../kitchenLimits.js";
 import type * as kitchenNames from "../kitchenNames.js";
 import type * as lineage from "../lineage.js";
+import type * as photoStore from "../photoStore.js";
 import type * as plan from "../plan.js";
 import type * as planning from "../planning.js";
 import type * as recipes from "../recipes.js";
@@ -57,6 +58,7 @@ declare const fullApi: ApiFromModules<{
   kitchenLimits: typeof kitchenLimits;
   kitchenNames: typeof kitchenNames;
   lineage: typeof lineage;
+  photoStore: typeof photoStore;
   plan: typeof plan;
   planning: typeof planning;
   recipes: typeof recipes;
@@ -95,6 +97,8 @@ export declare const internal: FilterApi<
 >;
 
 export declare const components: {
+  r2Public: import("@convex-dev/r2/_generated/component.js").ComponentApi<"r2Public">;
+  r2Private: import("@convex-dev/r2/_generated/component.js").ComponentApi<"r2Private">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
   siteHosting: import("@convex-dev/static-hosting/_generated/component.js").ComponentApi<"siteHosting">;
   kitchenHosting: import("@convex-dev/static-hosting/_generated/component.js").ComponentApi<"kitchenHosting">;

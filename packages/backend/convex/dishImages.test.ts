@@ -9,6 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
+import {
+  addRecipe,
+  files,
+  load,
+  phonePhoto,
+  upload,
+  withPhoto,
+} from "./photos.test-helpers";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -20,64 +28,10 @@ const setup = () => {
 };
 type Test = ReturnType<typeof setup>;
 
-/** A photo as a phone takes it: lying on its side, with where it was taken. */
-const phonePhoto = async (width = 1600, height = 1000) =>
-  new Uint8Array(
-    await sharp({
-      create: { width, height, channels: 3, background: "#c81d1f" },
-    })
-      .withExif({
-        IFD0: { Make: "Phone", Copyright: "Cook" },
-        IFD3: { GPSLatitudeRef: "N", GPSLatitude: "52/1 31/1 0/1" },
-      })
-      .withMetadata({ orientation: 6 })
-      .jpeg()
-      .toBuffer(),
-  );
-
-const upload = (t: Test, bytes: Uint8Array<ArrayBuffer>) =>
-  t.run((ctx) => ctx.storage.store(new Blob([bytes], { type: "image/jpeg" })));
-
-const addRecipe = (t: Test, imageId?: Id<"_storage">) =>
-  t.run((ctx) =>
-    ctx.db.insert("recipes", {
-      owner: "owner",
-      title: "Soup",
-      servings: 2,
-      ingredients: [{ name: "leek", amount: "1" }],
-      steps: [{ text: "Cook.", uses: ["leek"] }],
-      tags: [],
-      visibility: "public",
-      ...(imageId ? { imageId } : {}),
-    }),
-  );
-
-const load = (t: Test, recipeId: Id<"recipes">) =>
-  t.run((ctx) => ctx.db.get("recipes", recipeId));
-
-const files = async (t: Test) =>
-  (await t.run((ctx) => ctx.db.system.query("_storage").collect())).map(
-    ({ _id }) => _id,
-  );
-
 const bytesOf = async (t: Test, id: Id<"_storage">) =>
   new Uint8Array(
     await t.run(async (ctx) => (await ctx.storage.get(id))!.arrayBuffer()),
   );
-
-/** A recipe with a photo made from the cook's own one. */
-async function withPhoto(t: Test) {
-  const recipeId = await addRecipe(t);
-  const imageId = await upload(t, await phonePhoto());
-  const sourceId = await upload(t, await phonePhoto(900, 900));
-  await t.action(internal.dishImages.attach, {
-    recipeId,
-    imageId,
-    sourceId,
-    isAi: true,
-  });
-  return { recipeId, imageId, sourceId };
-}
 
 beforeEach(() => {
   vi.stubEnv("OWNER_WORKOS_USER_ID", "user_owner");
@@ -99,7 +53,7 @@ describe("the variants of a photo", () => {
       isAi: false,
     });
 
-    const { imageVariants = [] } = (await load(t, recipeId))!;
+    const { imageVariants = [] } = await load(t, recipeId);
     expect(imageVariants.map(({ width }) => width)).toEqual([480, 800, 1200]);
     for (const { id, width } of imageVariants) {
       const made = await sharp(await bytesOf(t, id)).metadata();
@@ -121,7 +75,7 @@ describe("the variants of a photo", () => {
       imageId: await upload(t, await phonePhoto(900, 600)),
       isAi: false,
     });
-    const { imageVariants } = (await load(t, recipeId))!;
+    const { imageVariants } = await load(t, recipeId);
     expect(imageVariants?.map(({ width }) => width)).toEqual([480, 600]);
   });
 });
@@ -205,7 +159,7 @@ describe("raw photos", () => {
       });
     expect(response.status).toBe(200);
 
-    const { imageId, imageSourceId, imageIsAi } = (await load(t, recipeId))!;
+    const { imageId, imageSourceId, imageIsAi } = await load(t, recipeId);
     expect(imageIsAi).toBe(true);
     expect((await bytesOf(t, imageId!)).length).toBe(generated.length);
     expect((await bytesOf(t, imageSourceId!)).length).toBe(own.length);
@@ -228,7 +182,7 @@ describe("no file is left over", () => {
       imageId: next,
       isAi: false,
     });
-    const recipe = (await load(t, recipeId))!;
+    const recipe = await load(t, recipeId);
     expect(recipe.imageSourceId).toBeUndefined();
     expect((await files(t)).sort()).toEqual(
       [next, ...recipe.imageVariants!.map(({ id }) => id)].sort(),
@@ -309,7 +263,7 @@ describe("the backfill", () => {
       processed: 1,
       failed: 0,
     });
-    const recipe = (await load(t, recipeId))!;
+    const recipe = await load(t, recipeId);
     expect(recipe.imageVariants).toHaveLength(3);
     // Its URL was public once, and only deleting the file revokes that.
     expect(recipe.imageId).not.toBe(oldId);
@@ -338,7 +292,7 @@ describe("the backfill", () => {
       failed: 0,
     });
     for (const recipeId of [first, second]) {
-      expect((await load(t, recipeId))!.imageId).not.toBe(oldId);
+      expect((await load(t, recipeId)).imageId).not.toBe(oldId);
     }
     expect(await files(t)).not.toContain(oldId);
   });
