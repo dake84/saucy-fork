@@ -49,7 +49,7 @@ export function availableLanguages(dishes: Dish[]): string[] {
   return [...codes].sort((a, b) => a.localeCompare(b));
 }
 
-/** Picks the best matching code from the available languages. */
+/** Picks a language in the same order as `localize` in the backend. */
 export function resolveLanguage(
   preferred: string,
   available: string[],

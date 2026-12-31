@@ -21,6 +21,8 @@ const ratingValidator = v.object({ average: v.number(), count: v.number() });
 const versionValidator = v.object({
   _id: v.id("recipes"),
   title: v.string(),
+  /** Has a title of its own, not only another language than the dish. */
+  renamed: v.boolean(),
   rating: v.union(ratingValidator, v.null()),
   /** Compared with the dish the version is listed under. */
   changes: v.object({
@@ -72,24 +74,23 @@ function languagesOf(recipe: Doc<"recipes">): string[] {
   return [...codes];
 }
 
-/** Picks the requested translation if present, otherwise the base text. */
+/**
+ * The text in the requested language, else in English, else as it was written.
+ * `resolveLanguage` on the site picks in the same order.
+ */
 function localize(recipe: Doc<"recipes">, lang?: string) {
-  const translations = recipe.translations;
-  if (lang && lang.length <= MAX_LANG_LENGTH && translations) {
+  const base = recipe.language ? normalizeLang(recipe.language) : undefined;
+  if (lang && lang.length <= MAX_LANG_LENGTH) {
     const wanted = normalizeLang(lang);
-    const primary = wanted.split("-")[0];
-    const base = recipe.language ? normalizeLang(recipe.language) : undefined;
-    if (wanted !== base && primary !== base) {
-      for (const [code, tr] of Object.entries(translations)) {
-        const normalized = normalizeLang(code);
-        if (normalized === wanted || normalized === primary) {
-          return {
-            title: tr.title,
-            ingredients: tr.ingredients,
-            steps: tr.steps,
-            language: normalized,
-          };
-        }
+    const translations = Object.entries(recipe.translations ?? {});
+    for (const language of [wanted, wanted.split("-")[0], "en"]) {
+      if (language === base) break;
+      const found = translations.find(
+        ([code]) => normalizeLang(code) === language,
+      );
+      if (found) {
+        const { title, ingredients, steps } = found[1];
+        return { title, ingredients, steps, language };
       }
     }
   }
@@ -100,7 +101,7 @@ function localize(recipe: Doc<"recipes">, lang?: string) {
       amount,
     })),
     steps: recipe.steps,
-    language: recipe.language ? normalizeLang(recipe.language) : undefined,
+    language: base,
   };
 }
 
@@ -159,6 +160,7 @@ function versionsOf(
       return {
         _id: recipe._id,
         title: localized.title,
+        renamed: recipe.title !== head.title,
         rating,
         changes: changesBetween(head, recipe, lang),
       };

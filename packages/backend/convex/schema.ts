@@ -122,6 +122,10 @@ export default defineSchema({
     /** Set by the app, so a repeated request is not stored twice. */
     sessionId: v.string(),
     recipeId: v.id("recipes"),
+    /** What this cooking created, so that saving it again replaces it. */
+    versionId: v.optional(v.id("recipes")),
+    noteIds: v.optional(v.array(v.id("notes"))),
+    draftId: v.optional(v.id("recipes")),
   }).index("by_owner_and_session", ["owner", "sessionId"]),
 
   /** What to do differently next time. Always private. */
@@ -152,6 +156,8 @@ export default defineSchema({
     userId: v.string(),
     name: v.string(),
     language: v.optional(v.string()),
+    /** WorkOS was asked to delete the account, the outcome is not known. */
+    deleting: v.optional(v.boolean()),
     /** Set for a short while after the account was deleted. */
     deleted: v.optional(v.boolean()),
   }).index("by_user", ["userId"]),

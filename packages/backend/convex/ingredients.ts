@@ -1,4 +1,5 @@
 import { v, type Infer } from "convex/values";
+import { parseRecipe } from "./cooking";
 import type { Id } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -120,6 +121,18 @@ async function syncRecipeIngredients(
   }
 }
 
+/** Refuses what the kitchen app could not open, in any of its languages. */
+function checkCookable(recipe: Infer<typeof importRecipeValidator>) {
+  const texts = { original: recipe, ...recipe.translations };
+  for (const [language, text] of Object.entries(texts)) {
+    if (!parseRecipe({ ...text, servings: recipe.servings })) {
+      throw new Error(
+        `"${recipe.title}" (${language}) cannot be cooked: check for ingredients listed twice, "uses" that are no ingredient, and texts or lists that are too long.`,
+      );
+    }
+  }
+}
+
 /**
  * Idempotently imports canonical ingredients and recipes for the owner.
  * Matching recipes (same owner and title) are updated in place.
@@ -149,6 +162,7 @@ export const importRecipes = internalMutation({
     let recipesUpdated = 0;
 
     for (const recipe of args.recipes) {
+      checkCookable(recipe);
       const storedIngredients: Array<{
         name: string;
         amount: string;

@@ -60,13 +60,10 @@ export function topTags(dishes: Dish[], limit: number): string[] {
 }
 
 /** What a version is called next to its dish: versions often share the title. */
-export function versionLabel(
-  { title, changes }: Pick<Version, "title" | "changes">,
-  dishTitle: string,
+export const versionLabel = (
+  { title, renamed, changes }: Version,
   limit = 2,
-): string {
-  return title === dishTitle ? describe(changes, limit) : title;
-}
+): string => (renamed ? title : describe(changes, limit));
 
 type IngredientChange = Version["changes"]["ingredients"][number];
 

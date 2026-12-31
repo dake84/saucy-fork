@@ -123,6 +123,8 @@ describe("cookbook", () => {
     ];
     const [dish] = await t.query(api.site.cookbook, { lang: "en" });
     expect(dish.topForks[0].changes.ingredients).toEqual(onlySalt);
+    // Untranslated is not renamed, so the site labels it by its changes.
+    expect(dish.topForks[0]).toMatchObject({ title: "Suppe", renamed: false });
     const fork = await t.query(api.site.recipe, {
       recipeId: forkId,
       lang: "en",
@@ -421,6 +423,28 @@ describe("accounts", () => {
     vi.unstubAllGlobals();
   });
 
+  it("are deleted on a second attempt after the first broke off", async () => {
+    const t = setup();
+    const recipeId = await add(t);
+    const ann = t.withIdentity(visitor("user_ann"));
+    await ann.mutation(api.accounts.update, { name: "Ann" });
+    await ann.mutation(api.reviews.addComment, { recipeId, text: "Gut" });
+    vi.stubEnv("WORKOS_API_KEY", "sk_test");
+    // WorkOS deletes the account, but its answer gets lost.
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("connection lost");
+    });
+    await expect(ann.action(api.accounts.remove, {})).rejects.toThrow();
+    expect((await comments(t, recipeId))[0].name).toBe("Ann");
+
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
+    await ann.action(api.accounts.remove, {});
+    expect((await comments(t, recipeId))[0].name).not.toBe("Ann");
+    expect(await ann.query(api.accounts.me, {})).toBeNull();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    vi.unstubAllGlobals();
+  });
+
   it("are kept when WorkOS refuses, and the owner's always", async () => {
     const t = setup();
     const ann = t.withIdentity(visitor("user_ann"));
@@ -428,7 +452,8 @@ describe("accounts", () => {
     await ann.mutation(api.accounts.join, {});
     vi.stubEnv("WORKOS_API_KEY", "sk_test");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    for (const status of [404, 500]) {
+    // A refusal repeats, it is no sign that the account is gone.
+    for (const status of [404, 404, 500]) {
       vi.stubGlobal("fetch", async () => new Response(null, { status }));
       await expect(ann.action(api.accounts.remove, {})).rejects.toThrow(
         "could not be deleted",

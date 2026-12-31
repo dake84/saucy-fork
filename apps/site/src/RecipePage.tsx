@@ -170,7 +170,7 @@ function RecipeHeader({
             <CopyLinkButton />
           </div>
           <p className="no-print mt-4 text-lg leading-snug">
-            Opens in the hands-free kitchen app, which asks for a passcode.
+            Opens in the hands-free kitchen app, which only its owner can use.
           </p>
         </div>
         <DishPhoto
@@ -210,7 +210,6 @@ function Forks({
   }, [allForks]);
   const { versions, head } = recipe;
   if (versions.length === 0) return null;
-  const dishTitle = head?.title ?? recipe.title;
   const shown = all ? versions : versions.slice(0, 3);
   const name = head ? "Other versions" : "Forks";
   return (
@@ -227,7 +226,6 @@ function Forks({
               key={version._id}
               version={version}
               index={head ? null : index}
-              dishTitle={dishTitle}
               lang={lang}
             />
           ))}
@@ -250,15 +248,13 @@ function Forks({
 function VersionCell({
   version,
   index,
-  dishTitle,
   lang,
 }: {
   version: Version;
   index: number | null;
-  dishTitle: string;
   lang: string;
 }) {
-  const label = versionLabel(version, dishTitle, 3);
+  const label = versionLabel(version, 3);
   const changes = describe(version.changes, 3);
   return (
     <li className="-mr-0.5 -mb-0.5 border-2 border-ink">

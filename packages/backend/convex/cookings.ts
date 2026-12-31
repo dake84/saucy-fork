@@ -28,7 +28,8 @@ async function getSample(ctx: MutationCtx): Promise<Doc<"recipes"> | null> {
 
 /**
  * Records a finished cooking. Cooked with changes, it becomes a new version
- * linked to the original; the original itself never changes.
+ * linked to the original; the original itself never changes. Sent again, for
+ * example because the answer got lost, it replaces what was stored before.
  */
 export const record = internalMutation({
   args: {
@@ -48,31 +49,63 @@ export const record = internalMutation({
         q.eq("owner", OWNER).eq("sessionId", sessionId),
       )
       .first();
-    if (recorded) return null;
+    const stored = async <T extends "recipes" | "notes">(
+      table: T,
+      id: Id<T> | undefined,
+    ) => (id && (await ctx.db.get(table, id)) ? id : undefined);
 
     const cooked =
       args.recipeId === null
         ? await getSample(ctx)
         : await getCookable(ctx, args.recipeId);
 
+    const visibility = publish ? "public" : "draft";
+    let versionId = await stored("recipes", recorded?.versionId);
     let recipeId: Id<"recipes">;
-    if (cooked && sameRecipe(recipe, cooked)) recipeId = cooked._id;
-    else {
-      recipeId = await ctx.db.insert("recipes", {
+    if (cooked && sameRecipe(recipe, cooked)) {
+      recipeId = cooked._id;
+      // The changes were taken back after the version had been stored.
+      if (versionId) {
+        await ctx.db.patch("recipes", versionId, { visibility: "draft" });
+      }
+    } else if (versionId) {
+      recipeId = versionId;
+      await ctx.db.patch("recipes", versionId, { ...recipe, visibility });
+    } else {
+      recipeId = versionId = await ctx.db.insert("recipes", {
         ...recipe,
         ...privately,
-        visibility: publish ? "public" : "draft",
+        visibility,
         // All versions hang on the original. Without it, for example because it
         // was deleted meanwhile, the result is kept as a recipe of its own.
         parentId: cooked ? (cooked.parentId ?? cooked._id) : undefined,
       });
     }
 
-    await ctx.db.insert("cookings", { owner: OWNER, sessionId, recipeId });
-    for (const text of notes) {
-      await ctx.db.insert("notes", { owner: OWNER, recipeId, text });
+    for (const id of recorded?.noteIds ?? []) {
+      if (await stored("notes", id)) await ctx.db.delete("notes", id);
     }
-    if (draft) await ctx.db.insert("recipes", { ...draft, ...privately });
+    const noteIds: Id<"notes">[] = [];
+    for (const text of notes) {
+      noteIds.push(
+        await ctx.db.insert("notes", { owner: OWNER, recipeId, text }),
+      );
+    }
+
+    let draftId = await stored("recipes", recorded?.draftId);
+    if (draft && draftId) await ctx.db.patch("recipes", draftId, draft);
+    else if (draft) {
+      draftId = await ctx.db.insert("recipes", { ...draft, ...privately });
+    } else if (draftId) {
+      await ctx.db.delete("recipes", draftId);
+      draftId = undefined;
+    }
+
+    const cooking = { recipeId, versionId, noteIds, draftId };
+    if (recorded) await ctx.db.patch("cookings", recorded._id, cooking);
+    else {
+      await ctx.db.insert("cookings", { owner: OWNER, sessionId, ...cooking });
+    }
     return null;
   },
 });
