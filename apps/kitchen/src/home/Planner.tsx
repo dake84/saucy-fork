@@ -1,0 +1,89 @@
+import type { Dish, Household } from "@saucy-fork/backend/planning";
+import type { ReactNode } from "react";
+import type { Session } from "../cook/session";
+import type { usePlan } from "./plan";
+import { StartScreen } from "./StartScreen";
+import { SuggestionScreen } from "./SuggestionScreen";
+import { usePlanner } from "./usePlanner";
+
+/**
+ * The start page and the suggestion that comes out of it. They share one
+ * component, so the conversation goes on from one to the other.
+ */
+export function Planner({
+  store,
+  open,
+  household,
+  dishes,
+  dishesFailed,
+  onReloadDishes,
+  underway,
+  timers,
+  onContinue,
+  onHome,
+  onOpenDish,
+  onOpenDraft,
+  onOpenSample,
+  onOpenSettings,
+  onSaved,
+  onSignIn,
+}: {
+  store: ReturnType<typeof usePlan>;
+  /** The suggestion on screen, or null for the start page. */
+  open: string | null;
+  household: Household | null;
+  dishes: Dish[] | null;
+  dishesFailed: "login" | "connection" | null;
+  onReloadDishes: () => void;
+  underway: Session | null;
+  timers: ReactNode;
+  onContinue: () => void;
+  onHome: () => void;
+  onOpenDish: (recipeId: string) => void;
+  onOpenDraft: (id: string) => void;
+  onOpenSample: () => void;
+  onOpenSettings: () => void;
+  onSaved: (recipeId: string, then: "read" | "cook") => void;
+  onSignIn: () => void;
+}) {
+  const draft = store.spot.drafts.find(({ id }) => id === open);
+  const planner = usePlanner({
+    household,
+    dishes: dishes ?? [],
+    store,
+    open: draft?.id ?? null,
+    onOpenDraft,
+    onSaved,
+  });
+
+  if (draft) {
+    return (
+      <SuggestionScreen
+        key={draft.id}
+        planner={planner}
+        draft={draft}
+        timers={timers}
+        onBack={onHome}
+        onSignIn={onSignIn}
+      />
+    );
+  }
+  return (
+    <StartScreen
+      planner={planner}
+      store={store}
+      household={household}
+      dishes={dishes}
+      dishesFailed={dishesFailed}
+      onReloadDishes={onReloadDishes}
+      underway={underway}
+      timers={timers}
+      onContinue={onContinue}
+      onOpenDish={onOpenDish}
+      onOpenDraft={onOpenDraft}
+      onOpenSample={onOpenSample}
+      onOpenSettings={onOpenSettings}
+      onSignIn={onSignIn}
+    />
+  );
+}

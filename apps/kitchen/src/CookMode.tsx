@@ -22,9 +22,9 @@ import {
 import { IngredientsScreen } from "./cook/IngredientsScreen";
 import {
   isChanged,
-  newId,
   sameResult,
   useSession,
+  withTimer,
   type Session,
   type Timer,
 } from "./cook/session";
@@ -44,21 +44,7 @@ const lines = {
   timer: (label: string) => `Der Timer ${label} ist fertig.`,
 };
 
-const MAX_TIMERS = 20;
 const MAX_NOTES = 20;
-
-const withTimer = (timers: Timer[], label: string, minutes: number) =>
-  [
-    ...timers,
-    {
-      id: newId(),
-      label,
-      endsAt: Date.now() + minutes * 60_000,
-      announced: false,
-    },
-  ]
-    .sort((a, b) => a.endsAt - b.endsAt)
-    .slice(0, MAX_TIMERS);
 
 // The voice reads "EL" letter by letter.
 const units: Record<string, string> = {
@@ -79,13 +65,15 @@ const isRinging = (timer: Timer) => timer.endsAt <= Date.now();
 export default function CookMode({
   initial,
   onSignIn,
+  onHome,
 }: {
   initial: Session;
   onSignIn: () => void;
+  onHome: () => void;
 }) {
   const { session, latest, update, reset } = useSession(initial);
   const { phase, step, original, recipe, proposal } = session;
-  const { timers, notes, draft, publish } = session;
+  const { timers, notes, draft } = session;
   const changed = isChanged(session);
   const [typing, setTyping] = useState(false);
   const [backwards, setBackwards] = useState(false);
@@ -223,7 +211,6 @@ export default function CookMode({
             recipeId: sent.recipeId,
             recipe: sent.recipe,
             notes: sent.notes,
-            publish: sent.publish && isChanged(sent),
             draft: sent.draft,
           },
           AbortSignal.timeout(20_000),
@@ -258,7 +245,6 @@ export default function CookMode({
       setProposedAt(Date.now());
     } else if (event.type === "answer") settleProposal(event.accept);
     else if (event.type === "draft") update({ draft: event.recipe });
-    else if (event.type === "publish") update({ publish: event.publish });
     else if (event.type === "finish") {
       if (now.phase === "closing") void save();
       else update({ phase: "closing", proposal: null });
@@ -426,6 +412,7 @@ export default function CookMode({
               <IngredientsScreen
                 versions={{ ...versions, proposed: null }}
                 changes={session.changes}
+                onHome={onHome}
               />
             )}
             {phase === "cooking" && (
@@ -453,7 +440,6 @@ export default function CookMode({
                 changed={changed}
                 notes={notes}
                 draft={draft}
-                publish={publish}
                 canSaveIdea={askedLeftovers && !conversation.thinking}
                 onAddNote={addNote}
                 onRemoveNote={(index) =>
@@ -465,21 +451,15 @@ export default function CookMode({
                 }}
                 onSaveIdea={() =>
                   void conversation.ask(
-                    "[Save this leftover idea as a draft recipe]",
-                    "Save it as a draft",
+                    "[Save this leftover idea as a recipe]",
+                    "Save it as a recipe",
                   )
                 }
                 onRemoveDraft={() => update({ draft: null })}
-                onPublish={(value) => update({ publish: value })}
               />
             )}
             {phase === "saved" && (
-              <SavedScreen
-                changed={changed}
-                publish={publish}
-                notes={notes}
-                draft={draft}
-              />
+              <SavedScreen changed={changed} notes={notes} draft={draft} />
             )}
           </div>
         </Scrollable>
@@ -545,21 +525,29 @@ export default function CookMode({
                       Start over
                     </button>
                   ) : (
-                    "Turns on sound and microphone. Say “weiter”, “zurück” or just ask. What is said is kept as text for 30 days."
+                    "Turns on sound and microphone. Say “weiter”, “zurück” or just ask. What is said is kept as text for 30 days, and with a version you change. Only you see it."
                   )}
                 </p>
               </div>
             )}
             {phase === "saved" && (
-              <button
-                className="printed-button mr-1 mb-1 min-h-18 bg-white text-2xl"
-                onClick={() => {
-                  setAskedLeftovers(false);
-                  reset();
-                }}
-              >
-                Back to the recipe
-              </button>
+              <div className="grid grid-cols-2 gap-3 pr-1 pb-1">
+                <button
+                  className="printed-button min-h-18 bg-white px-2 text-2xl leading-tight"
+                  onClick={() => {
+                    setAskedLeftovers(false);
+                    reset();
+                  }}
+                >
+                  Back to the recipe
+                </button>
+                <button
+                  className="printed-button min-h-18 bg-ink px-2 text-2xl leading-tight text-white"
+                  onClick={onHome}
+                >
+                  All dishes
+                </button>
+              </div>
             )}
           </div>
         </Scrollable>

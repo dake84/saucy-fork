@@ -51,4 +51,14 @@ export const Keyboard = icon(
     <path d="M6.5 10h.1M10 10h.1M14 10h.1M17.5 10h.1M8 14h8" />
   </>,
 );
+export const Left = icon(<path d="M15 5l-7 7 7 7" />);
+export const Right = icon(<path d="M9 5l7 7-7 7" />);
+export const Plus = icon(<path d="M12 5v14M5 12h14" />);
+export const Minus = icon(<path d="M5 12h14" />);
+export const Camera = icon(
+  <>
+    <path d="M3 8h4l2-3h6l2 3h4v11H3z" />
+    <circle cx="12" cy="13" r="3.4" />
+  </>,
+);
 export const Down = icon(<path d="M5 9l7 7 7-7" />);

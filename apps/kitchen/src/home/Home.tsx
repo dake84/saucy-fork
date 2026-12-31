@@ -1,0 +1,114 @@
+import type { Dish } from "@saucy-fork/backend/planning";
+import { useCallback, useEffect, useState } from "react";
+import { isUnderway } from "../cook/session";
+import { HttpError, post } from "../voice/api";
+import type { Route } from "../route";
+import { Planner } from "./Planner";
+import { usePlan } from "./plan";
+import { RecipeView } from "./RecipeView";
+import { SettingsScreen } from "./SettingsScreen";
+import { useHousehold } from "./useHousehold";
+import { useStove } from "./useStove";
+
+/** Everything outside cook mode: the start page, suggestions and recipes. */
+export function Home({
+  route,
+  go,
+  onSignIn,
+}: {
+  route: Exclude<Route, { at: "cook" }>;
+  go: (route: Route, replace?: boolean) => void;
+  onSignIn: () => void;
+}) {
+  const stove = useStove();
+  const store = usePlan();
+  const household = useHousehold();
+  const [dishes, setDishes] = useState<Dish[] | null>(null);
+  const [failed, setFailed] = useState<"login" | "connection" | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const response = await post(
+        "/dishes",
+        undefined,
+        AbortSignal.timeout(20_000),
+      );
+      setDishes((await response.json()) as Dish[]);
+      setFailed(null);
+    } catch (cause) {
+      const refused =
+        cause instanceof HttpError && [401, 403].includes(cause.status);
+      setFailed(refused ? "login" : "connection");
+    }
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the answer
+    void load();
+  }, [load]);
+
+  if (route.at === "settings") {
+    return (
+      <SettingsScreen
+        household={household}
+        timers={stove.timers}
+        onBack={() => go({ at: "home" })}
+      />
+    );
+  }
+  if (route.at === "read") {
+    const { recipeId } = route;
+    return (
+      <RecipeView
+        key={recipeId}
+        recipeId={recipeId}
+        dish={dishes?.find((dish) => dish.recipeId === recipeId)}
+        running={stove.session.timers}
+        timers={stove.timers}
+        onStartTimer={stove.startTimer}
+        onBack={() => go({ at: "home" })}
+        onCookMode={() => go({ at: "cook", recipeId, cooked: false })}
+        onCooked={() => go({ at: "cook", recipeId, cooked: true })}
+        onDeleted={() => {
+          store.forget(recipeId);
+          void load();
+          go({ at: "home" }, true);
+        }}
+        onSignIn={onSignIn}
+      />
+    );
+  }
+
+  const { session } = stove;
+  return (
+    <Planner
+      store={store}
+      open={route.at === "new" ? route.id : null}
+      household={household.kitchen?.settings ?? null}
+      dishes={dishes}
+      dishesFailed={dishes === null ? failed : null}
+      onReloadDishes={() => {
+        setFailed(null);
+        void load();
+      }}
+      underway={isUnderway(session) ? session : null}
+      timers={stove.timers}
+      onContinue={() =>
+        go({ at: "cook", recipeId: session.recipeId, cooked: false })
+      }
+      onHome={() => go({ at: "home" })}
+      onOpenDish={(recipeId) => go({ at: "read", recipeId })}
+      onOpenDraft={(id) => go({ at: "new", id })}
+      onOpenSample={() => go({ at: "cook", recipeId: null, cooked: false })}
+      onOpenSettings={() => go({ at: "settings" })}
+      onSaved={(recipeId, then) => {
+        void load();
+        go(
+          then === "cook"
+            ? { at: "cook", recipeId, cooked: false }
+            : { at: "read", recipeId },
+        );
+      }}
+      onSignIn={onSignIn}
+    />
+  );
+}

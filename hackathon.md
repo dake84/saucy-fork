@@ -13,11 +13,11 @@
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T01:10:46Z
+- **Last updated:** 2026-12-31T01:37:11Z
 
 ## Partner evidence
 
-- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`)
+- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos, planner backend for the kitchen start page (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`)
 - **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
@@ -52,3 +52,13 @@ accounts can delete their account. Fixed repeated saving, fork names and languag
 kitchen state lost on save or reload. The CI commit beabe2f is the one logged above
 (`packages/backend/convex/accounts.ts`, `packages/backend/convex/auth.config.ts`,
 `apps/kitchen/src/Login.tsx`, `apps/kitchen/src/App.tsx`).
+
+### 2026-12-31 - 5766bbd
+Added the kitchen start page: the cook's own dishes, a planner for the next cooking, and
+dish suggestions that can be saved into the cookbook. Household settings (who eats, when,
+what they like) are kept private, and Claude (`claude-opus-5-6`) reads the free text and
+plans from it. A dish photo can be read for suggestions without being stored. Backend
+adds tables for talks and households, minutes on recipes, and indexes by owner and recipe
+(`packages/backend/convex/plan.ts`, `packages/backend/convex/planning.ts`,
+`packages/backend/convex/household.ts`, `packages/backend/convex/kitchen.ts`,
+`packages/backend/convex/schema.ts`, `apps/kitchen/src/home/StartScreen.tsx`).

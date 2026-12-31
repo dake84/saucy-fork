@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { CookRecipe } from "./cooking";
 import schema from "./schema";
@@ -34,7 +34,6 @@ describe("saving a cooking again", () => {
     const save = (changed: {
       recipe?: CookRecipe;
       notes?: string[];
-      publish?: boolean;
       draft?: CookRecipe | null;
     }) =>
       t.mutation(internal.cookings.record, {
@@ -42,7 +41,6 @@ describe("saving a cooking again", () => {
         recipeId,
         recipe: salty,
         notes: [],
-        publish: false,
         draft: null,
         ...changed,
       });
@@ -54,12 +52,12 @@ describe("saving a cooking again", () => {
           ({ _id }) => _id !== recipeId,
         ),
       }));
-    return { recipeId, save, stored };
+    return { t, recipeId, save, stored };
   };
 
   it("stores nothing twice", async () => {
     const { save, stored } = await setup();
-    const all = { notes: ["Weniger Salz"], publish: true, draft: stew };
+    const all = { notes: ["Weniger Salz"], draft: stew };
     await save(all);
     const first = await stored();
     await save(all);
@@ -74,25 +72,57 @@ describe("saving a cooking again", () => {
     const { recipeId, save, stored } = await setup();
     await save({ notes: ["Alt"] });
     const [version] = (await stored()).others;
-    await save({ notes: ["Neu", "Mehr"], publish: true, draft: stew });
+    await save({ notes: ["Neu", "Mehr"], draft: stew });
     const { notes, others } = await stored();
     expect(notes.map(({ text }) => text)).toEqual(["Neu", "Mehr"]);
     expect(notes[0].recipeId).toBe(version._id);
     expect(others).toMatchObject([
       { _id: version._id, visibility: "public", parentId: recipeId },
-      { title: "Eintopf", visibility: "draft" },
+      { title: "Eintopf", visibility: "public" },
     ]);
-    await save({ publish: true });
+    await save({});
     expect((await stored()).others).toHaveLength(1);
   });
 
   it("unpublishes a version whose changes were taken back", async () => {
-    const { recipeId, save, stored } = await setup();
-    await save({ publish: true });
+    const { t, recipeId, save, stored } = await setup();
+    await save({});
     await save({ recipe: soup, notes: ["Wie gedruckt"] });
     const { cookings, notes, others } = await stored();
     expect(others).toMatchObject([{ visibility: "draft" }]);
     expect(cookings[0].recipeId).toBe(recipeId);
     expect(notes[0].recipeId).toBe(recipeId);
+    // Publishing the old drafts does not bring it back.
+    expect(await t.mutation(internal.kitchen.publishDrafts, {})).toBe(0);
+  });
+
+  it("keeps one talk with the version, the last one", async () => {
+    vi.useFakeTimers();
+    const { t, save, stored } = await setup();
+    const say = (text: string, at: number) =>
+      t.run((ctx) =>
+        ctx.db.insert("transcripts", {
+          owner: "owner",
+          sessionId: "session-1",
+          role: "user",
+          outcome: "question",
+          at,
+          text,
+        }),
+      );
+    await say("Mehr Salz?", 1);
+    await save({});
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    await say("Und Essig?", 2);
+    await save({ notes: ["Essig"] });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    vi.useRealTimers();
+    const talks = await t.run((ctx) => ctx.db.query("talks").collect());
+    expect(talks).toHaveLength(1);
+    expect(talks[0].recipeId).toBe((await stored()).others[0]._id);
+    expect(talks[0].lines.map(({ text }) => text)).toEqual([
+      "Mehr Salz?",
+      "Und Essig?",
+    ]);
   });
 });

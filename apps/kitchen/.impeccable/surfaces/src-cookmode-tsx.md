@@ -35,13 +35,13 @@ without touching the phone after the start. Heard first, glanced at second.
 4. **Change:** proposed stickers are dashed and sit where they apply; effects on later steps are named.
    "Ja" or a button makes them solid, "Nein" removes them. The app never suggests changes unasked.
 5. **Closing talk:** what to change next time (private note), what to do with leftovers (cooked food and
-   raw ingredients). A leftover idea can be saved as a draft recipe. If the recipe was changed:
-   "Publish this version?"; without a yes it stays private.
+   raw ingredients). A leftover idea can be saved as a new recipe, which is public at once. There is
+   no publish question; notes and what was said stay private.
 
 ## Versions
 
 - Cooking works on a copy for this session; the original is never altered.
-- Cooked with changes: saved as a new private version linked to its original (a fork).
+- Cooked with changes: saved as a new public version linked to its original (a fork).
 - Cooked as written: recorded as cooked, no new version.
 
 ## Behaviour and states
@@ -76,7 +76,7 @@ without touching the phone after the start. Heard first, glanced at second.
   black number tab, ruled amount cells, egg-yolk yellow for whatever is live (timers, microphone,
   stickers, how far the cook is) and for nothing else. One heavy condensed sans.
 - **STORY:** The cook reads the step and its amounts from 1 m away, hears the sous-chef, sees a proposed
-  change where it applies, and says yes or no. At the end the version is theirs, private unless published.
+  change where it applies, and says yes or no. At the end the version is theirs and public, like every recipe.
 - **FIRST VIEWPORT:** Red header with title, step count and progress; the step box overlaps its lower edge
   and holds the largest text on the screen; amounts below; timers and Back / microphone / Next docked at
   the bottom. Signature interaction: dashed stickers press down solid on "Ja".

@@ -27,7 +27,6 @@ Changing the recipe:
 After the last step comes the closing talk. Take one topic at a time, and drop a topic the cook does not care about:
 1. What to do differently next time. Save the answer with saveNote.
 2. What is left over, cooked or raw, and what to make of it. If the cook wants to keep an idea, call saveDraft with the full recipe.
-3. Only if the recipe was changed: whether to publish this version. Call setPublish only after a clear yes or no.
 When everything is settled or the cook wants to stop, call finishCooking.`;
 
 const stepNumber = { type: "integer", description: "Counted from 1." };
@@ -114,29 +113,30 @@ const tools = [
   tool("answerChange", "Accept or decline the proposed change.", {
     accept: { type: "boolean" },
   }),
-  tool("saveDraft", "Keep a leftover idea as a private draft recipe.", {
-    title: { type: "string" },
-    servings: { type: "integer" },
-    ingredients: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: { name: { type: "string" }, amount: { type: "string" } },
-        required: ["name", "amount"],
+  tool(
+    "saveDraft",
+    "Keep a leftover idea as a new recipe. It is published like every recipe, so leave out anything personal.",
+    {
+      title: { type: "string" },
+      servings: { type: "integer" },
+      ingredients: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { name: { type: "string" }, amount: { type: "string" } },
+          required: ["name", "amount"],
+        },
+      },
+      steps: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { text: { type: "string" }, uses: names },
+          required: ["text", "uses"],
+        },
       },
     },
-    steps: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: { text: { type: "string" }, uses: names },
-        required: ["text", "uses"],
-      },
-    },
-  }),
-  tool("setPublish", "Set whether this changed version is published.", {
-    publish: { type: "boolean" },
-  }),
+  ),
   tool(
     "finishCooking",
     "While cooking: end the last step and start the closing talk. In the closing talk: save everything and end.",
@@ -210,14 +210,6 @@ function runTool(
       if (!draft) break;
       emit({ type: "draft", recipe: draft });
       return { result: "Draft saved." };
-    }
-    case "setPublish": {
-      if (typeof args.publish !== "boolean") break;
-      if (state.phase !== "closing" || !state.changed) {
-        return invalid("Only a changed recipe can be published, at the end.");
-      }
-      emit({ type: "publish", publish: args.publish });
-      return { result: args.publish ? "Will be published." : "Stays private." };
     }
     case "finishCooking": {
       emit({ type: "finish" });

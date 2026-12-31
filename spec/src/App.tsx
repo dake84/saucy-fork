@@ -150,7 +150,7 @@ const Status = () => (
 const decisions = [
   ["Notizen und Gespräche", "Bleiben privat. Öffentlich sind nur Rezepte."],
   ["Vorschläge", "Mit dem Speichern sofort öffentlich, auch ungekocht, mit dem Hinweis „Not cooked yet“."],
-  ["Bisher private Rezepte", "Werden automatisch veröffentlicht, sobald die neue Fassung online geht."],
+  ["Bisher private Rezepte", "Werden veröffentlicht. Dafür läuft einmal ein Befehl, nachdem die neue Fassung online ist."],
   ["Löschen", "Gibt es am Gericht, bewusst unauffällig. Andere Varianten bleiben."],
   ["Name am Gericht", "Standardmäßig aus. In den Einstellungen einschaltbar, dann an allen Gerichten."],
   ["Portionen und Meal Prep", "Zwei getrennte Schalter. Zwei Portionen heute und zwei morgen sind 2 Portionen plus Meal Prep."],
