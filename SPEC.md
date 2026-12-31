@@ -22,7 +22,7 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
    - Fotos speichert die App nicht. Liste, Gesagtes und Vorschläge speichert sie höchstens 12 Stunden, nur auf dem Gerät; zum Antworten gehen sie an die KI.
    - Jedes Gericht öffnet als normales Rezept auf einer Seite, mit Mengen, Schritten, Timern und Notizen. Das reicht zum Kochen; der Kochmodus ist ein Zusatz. Dort lässt sich ein Rezept auch löschen.
 3. **Rezept speichern und forken.** Ein Fork ist eine Kopie mit Verweis auf das Original.
-4. **Kochmodus mit Gespräch** (freihändig, Deutsch). `/kitchen/?recipe=<id>` öffnet ein Rezept, auch von der Rezeptseite aus:
+4. **Kochmodus mit Gespräch** (freihändig, Deutsch). Am Gericht startet „Step by step“ (Mikrofon aus) oder „Talk“ (Mikrofon an); „Cook this“ auf der Rezeptseite öffnet das Gericht (`/kitchen/?read=<id>`). Im Gespräch zum Beispiel:
    - „Nenn mir den nächsten Schritt“
    - „Wie war das nochmal mit den Nudeln?“
    - „Wie könnten wir das jetzt verfeinern?“

@@ -156,7 +156,7 @@ export const paths: Path[] = [
     steps: [
       { at: "site", do: "Suchen oder nach Tags filtern.", app: "Zeigt alle veröffentlichten Gerichte." },
       { at: "siteRecipe", do: "„Cook this“ tippen.", app: "Lesen, vergleichen und bewerten geht ganz ohne Koch-App." },
-      { at: "dish", do: "Weiterlesen oder kochen.", app: "Soll das Gericht öffnen. Noch springt der Knopf direkt in den Cook Mode.", later: true },
+      { at: "dish", do: "Weiterlesen oder kochen.", app: "Der Knopf öffnet das Gericht. Dort startest du „Step by step“ oder „Talk“." },
       { at: "talk", do: "Freihändig kochen.", app: "Braucht den Zugang zur Koch-App. Für Besucher ist eine begrenzte Demo geplant." },
       { at: "closing", do: "Abschließen.", app: "Mit Änderungen gekocht: Die Variante erscheint am Original." },
       { at: "siteRecipe", do: "Variante ansehen.", app: "Vom Gericht führt „View on the recipe site“ dorthin." },

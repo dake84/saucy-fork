@@ -180,7 +180,7 @@ function RecipeHeader({
             <CopyLinkButton />
           </div>
           <p className="no-print mt-4 text-lg leading-snug">
-            Opens in the hands-free kitchen app, which only its owner can use.
+            Opens the dish in the kitchen app, which only its owner can use.
           </p>
         </div>
         <DishPhoto

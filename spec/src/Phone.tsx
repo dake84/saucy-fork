@@ -70,7 +70,7 @@ const screens: Record<ScreenId, ReactNode> = {
     <Tab name="Your notes"><p><b>Weniger Sojasoße</b></p></Tab>
     {amounts()}
     <Row><Btn>Adapt</Btn><Btn>View on site</Btn></Row>
-    <Row><Btn>Step by step</Btn><Btn fresh>Talk</Btn><Btn dark>Cooked it</Btn></Row>
+    <Row><Btn>Step by step</Btn><Btn>Talk</Btn><Btn dark>Cooked it</Btn></Row>
     <Tab name="Variants"><Line title="Mit Räuchertofu" note="+ Räuchertofu, no Speck" /></Tab>
   </>,
   page: <>

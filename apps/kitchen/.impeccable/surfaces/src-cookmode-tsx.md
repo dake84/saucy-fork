@@ -27,7 +27,9 @@ without touching the phone after the start. Heard first, glanced at second.
 
 ## Flow
 
-1. **Ingredients:** all amounts and "Start cooking". That tap also unlocks sound and microphone.
+1. **Ingredients:** all amounts and the start chosen at the dish: "Start step by step" (microphone off,
+   no step read aloud) or "Start talking" (that tap also unlocks sound and microphone). Without a
+   choice, "Step by step" and "Talk" are both offered.
 2. **Steps, cook silent:** the recipe owns the screen: step number, step text (largest), amounts for this
    step, timers, next step, last answer in one line. Bottom bar: Back, microphone, Next.
 3. **Steps, cook speaking:** the current exchange rises from the bottom, large; the current step stays

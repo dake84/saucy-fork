@@ -4,5 +4,6 @@ const kitchen = import.meta.env.DEV
   : "/kitchen/";
 
 export const kitchenUrl = kitchen;
+/** The dish in the kitchen app, where cooking starts. */
 export const cookUrl = (recipeId: string) =>
-  `${kitchen}?recipe=${encodeURIComponent(recipeId)}`;
+  `${kitchen}?read=${encodeURIComponent(recipeId)}`;

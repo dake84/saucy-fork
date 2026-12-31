@@ -136,7 +136,7 @@ const Status = () => (
       <h2>Was steht, was kommt</h2>
       <p className="lead">Stand 31. Dezember 2026. „Gebaut“ heißt: läuft auf dem Rechner mit nachgestellten Antworten, noch nicht online und noch nicht mit der echten KI geprüft.</p>
       <div className="state">
-        <article><h3>Gebaut</h3><ul><li>Foto und Text zusammen, dann Richtungen</li><li>„+ New recipe“: Idee, Text oder alter Chat wird ein Vorschlag</li><li>Portionen, Meal Prep und „Use it up“ getrennt wählbar</li><li>Reste, Saisonales und Wünsche als Vorschläge der KI</li><li>Weg mit Zurückspringen, Gespräch privat am Rezept</li><li>Gericht mit „Adapt“ als Variante anpassen; das Gericht zeigt seine Varianten</li><li>Einstellungen als freier Text, den die KI auswertet</li><li>Sofort öffentlich, Löschen unauffällig am Ende des Rezepts</li><li>Gerichtfotos verkleinert ausgeliefert, Rohbilder bleiben privat</li><li>Erzeugte Fotos sind auch als Datei als KI-Bild erkennbar; ältere erst, wenn der Nachtrag gestartet wurde</li><li>Gerichtfotos aus Cloudflare R2, wenn eingerichtet; noch nicht mit echtem R2 geprüft</li><li>Ein Befehl kopiert veröffentlichte Rezepte in ein anderes Deployment, etwa in die Produktion; noch nicht echt ausgeführt</li></ul></article>
+        <article><h3>Gebaut</h3><ul><li>Foto und Text zusammen, dann Richtungen</li><li>„+ New recipe“: Idee, Text oder alter Chat wird ein Vorschlag</li><li>Am Gericht „Step by step“ und „Talk“ getrennt starten</li><li>Portionen, Meal Prep und „Use it up“ getrennt wählbar</li><li>Reste, Saisonales und Wünsche als Vorschläge der KI</li><li>Weg mit Zurückspringen, Gespräch privat am Rezept</li><li>Gericht mit „Adapt“ als Variante anpassen; das Gericht zeigt seine Varianten</li><li>Einstellungen als freier Text, den die KI auswertet</li><li>Sofort öffentlich, Löschen unauffällig am Ende des Rezepts</li><li>Gerichtfotos verkleinert ausgeliefert, Rohbilder bleiben privat</li><li>Erzeugte Fotos sind auch als Datei als KI-Bild erkennbar; ältere erst, wenn der Nachtrag gestartet wurde</li><li>Gerichtfotos aus Cloudflare R2, wenn eingerichtet; noch nicht mit echtem R2 geprüft</li><li>Ein Befehl kopiert veröffentlichte Rezepte in ein anderes Deployment, etwa in die Produktion; noch nicht echt ausgeführt</li></ul></article>
         <article className="planned"><h3>Noch offen</h3><ul><li>Bleibt die Zutatenseite im Cook Mode? Sie bleibt, bis du beide verglichen hast.</li><li>Kommt der Wochenplan in Version 1? Die Spec schließt ihn bisher aus.</li><li>Fotos aus R2 über eine eigene Domain oder vorerst über r2.dev? r2.dev ist gedrosselt und nur für Tests gedacht.</li></ul></article>
       </div>
       <h2>Entschieden</h2>
@@ -198,7 +198,7 @@ const Cook = () => (
           </article>
         ))}
       </div>
-      <p className="note"><b>Was sich dafür ändert:</b> Heute schaltet „Start cooking“ das Mikrofon immer mit ein. Künftig wählst du am Gericht zwischen „Step by step“ (Mikrofon aus) und „Talk“ (Mikrofon an). Die Zutatenseite am Anfang des Cook Mode bleibt vorerst, damit du beide vergleichen kannst.</p>
+      <p className="note">Am Gericht wählst du zwischen „Step by step“ (Mikrofon aus) und „Talk“ (Mikrofon an). Die Zutatenseite am Anfang des Cook Mode bleibt vorerst, damit du beide vergleichen kannst.</p>
     </div>
   </section>
 );

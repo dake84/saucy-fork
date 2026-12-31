@@ -263,7 +263,7 @@ With `prefers-reduced-motion` the sticker, conversation, step, dots and button t
 
 Printed blocks that are pushed into the page. All use `printed-button`: 3px outline, 12px radius, solid edge, weight 700.
 
-- **Primary:** ink with white text. One per button row: Start cooking, Next, Yes, Save, Enter.
+- **Primary:** ink with white text. One per button row: Start talking, Next, Yes, Save, Enter.
 - **Secondary:** white with ink text: Back, No, Send, Note, Ask.
 - **Pressed:** moves 3px and the edge closes to 1px.
 - **Focus:** 3px ink outline, 3px away; white inside `.on-chilli`.
