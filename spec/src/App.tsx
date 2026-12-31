@@ -136,7 +136,7 @@ const Status = () => (
       <h2>Was steht, was kommt</h2>
       <p className="lead">Stand 31. Dezember 2026. „Gebaut“ heißt: läuft auf dem Rechner mit nachgestellten Antworten, noch nicht online und noch nicht mit der echten KI geprüft.</p>
       <div className="state">
-        <article><h3>Gebaut</h3><ul><li>Foto und Text zusammen, dann Richtungen</li><li>Portionen, Meal Prep und „Use it up“ getrennt wählbar</li><li>Reste, Saisonales und Wünsche als Vorschläge der KI</li><li>Weg mit Zurückspringen, Gespräch privat am Rezept</li><li>Einstellungen als freier Text, den die KI auswertet</li><li>Sofort öffentlich, Löschen unauffällig am Ende des Rezepts</li></ul></article>
+        <article><h3>Gebaut</h3><ul><li>Foto und Text zusammen, dann Richtungen</li><li>Portionen, Meal Prep und „Use it up“ getrennt wählbar</li><li>Reste, Saisonales und Wünsche als Vorschläge der KI</li><li>Weg mit Zurückspringen, Gespräch privat am Rezept</li><li>Einstellungen als freier Text, den die KI auswertet</li><li>Sofort öffentlich, Löschen unauffällig am Ende des Rezepts</li><li>Gerichtfotos verkleinert ausgeliefert, Rohbilder bleiben privat</li></ul></article>
         <article className="planned"><h3>Noch offen</h3><ul><li>Bleibt die Zutatenseite im Cook Mode? Sie bleibt, bis du beide verglichen hast.</li><li>Kommt der Wochenplan in Version 1? Die Spec schließt ihn bisher aus.</li></ul></article>
       </div>
       <h2>Entschieden</h2>

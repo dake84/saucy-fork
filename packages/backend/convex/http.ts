@@ -424,18 +424,16 @@ const productPhoto = httpAction(async (ctx, request) => {
   if (sourceImage === "invalid") return fail(400, "Invalid source image");
 
   // Before the picture is made, because making it costs money.
-  let recipeId: Id<"recipes"> | null = null;
-  if (parsed.recipeId !== undefined) {
-    recipeId = await ctx.runQuery(internal.recipes.findOwn, {
-      recipeId: parsed.recipeId,
-    });
-    if (!recipeId) return fail(404, "There is no such recipe");
-  }
+  const recipeId: Id<"recipes"> | null = await ctx.runQuery(
+    internal.recipes.findOwn,
+    { recipeId: parsed.recipeId },
+  );
+  if (!recipeId) return fail(404, "There is no such recipe");
 
-  let tempSourceId: Id<"_storage"> | undefined;
+  let sourceId: Id<"_storage"> | undefined;
   try {
     if (sourceImage) {
-      tempSourceId = await ctx.storage.store(
+      sourceId = await ctx.storage.store(
         new Blob([sourceImage.bytes], { type: sourceImage.mimeType }),
       );
     }
@@ -445,18 +443,18 @@ const productPhoto = httpAction(async (ctx, request) => {
         ...(parsed.title !== undefined ? { title: parsed.title } : {}),
         ingredients: parsed.ingredients,
         ...(parsed.ground !== undefined ? { ground: parsed.ground } : {}),
-        ...(recipeId ? { recipeId } : {}),
-        ...(tempSourceId !== undefined ? { sourceImageId: tempSourceId } : {}),
+        recipeId,
+        ...(sourceId !== undefined ? { sourceImageId: sourceId } : {}),
       },
     );
     return Response.json(result, { headers: cors });
   } catch (error) {
     console.error(error);
-    return fail(502, "Could not generate product photo.");
-  } finally {
-    if (tempSourceId) {
-      await ctx.storage.delete(tempSourceId).catch(() => {});
+    // With a photo, the recipe keeps the cook's own one. Without, nothing does.
+    if (sourceId) {
+      await ctx.storage.delete(sourceId).catch(() => {});
     }
+    return fail(502, "Could not generate product photo.");
   }
 });
 

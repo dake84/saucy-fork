@@ -14,7 +14,9 @@ export function DishPhoto({
   ingredients,
   ground,
   alt = "",
+  sizes,
   eager = false,
+  priority = false,
   moves,
   className = "",
 }: {
@@ -22,7 +24,11 @@ export function DishPhoto({
   ingredients: string[];
   ground: Ground;
   alt?: string;
+  /** How wide the picture is shown, for the choice among its sizes. */
+  sizes: string;
   eager?: boolean;
+  /** The first picture of the page, loaded before the others. */
+  priority?: boolean;
   /** Takes part in the transition between the pages. */
   moves: boolean;
   className?: string;
@@ -34,10 +40,16 @@ export function DishPhoto({
     >
       {image ? (
         <>
+          {/* `src` comes last, so that no browser loads it beside `srcSet`. */}
           <img
-            src={image.url}
             alt={alt}
-            loading={eager ? "eager" : "lazy"}
+            loading={eager || priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : undefined}
+            sizes={sizes}
+            srcSet={image.sources
+              .map(({ url, width }) => `${url} ${width}w`)
+              .join(", ")}
+            src={image.url}
             className="absolute inset-0 size-full object-cover"
           />
           {image.isAi && (

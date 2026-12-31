@@ -7,7 +7,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { sameRecipe } from "./cooking";
-import { OWNER } from "./recipes";
+import { deleteImages, OWNER } from "./recipes";
 import { recipeFields, talkFields } from "./schema";
 import { ratingOf } from "./site";
 
@@ -200,7 +200,7 @@ export const remove = internalMutation({
   handler: async (ctx, { recipeId }) => {
     const recipe = await getOwn(ctx, recipeId);
     if (!recipe) return false;
-    if (recipe.imageId) await ctx.storage.delete(recipe.imageId);
+    await deleteImages(ctx, recipe);
     await ctx.db.delete("recipes", recipe._id);
     await ctx.scheduler.runAfter(0, internal.kitchen.clearRemoved, {
       recipeId: recipe._id,

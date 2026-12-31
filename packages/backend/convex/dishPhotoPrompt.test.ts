@@ -54,6 +54,7 @@ describe("dishPhotoPrompt", () => {
         title: "  Moussaka  ",
         ingredients: ["Auberginen", { name: "Kartoffeln", amount: "500 g" }],
         ground: "ink",
+        recipeId: "soup1",
       }),
     ).toEqual({
       title: "Moussaka",
@@ -62,21 +63,28 @@ describe("dishPhotoPrompt", () => {
         { name: "Kartoffeln", amount: "500 g" },
       ],
       ground: "ink",
-      recipeId: undefined,
+      recipeId: "soup1",
     });
 
-    expect(parseProductPhotoInput({ ingredients: [] })).toBeNull();
+    // No photo is made or stored without a recipe that gets it.
+    expect(parseProductPhotoInput({ ingredients: ["Eier"] })).toBeNull();
+
+    expect(
+      parseProductPhotoInput({ ingredients: [], recipeId: "soup1" }),
+    ).toBeNull();
     expect(
       parseProductPhotoInput({
         ingredients: Array.from({ length: MAX_INGREDIENTS + 1 }, (_, i) => ({
           name: `Zutat ${i}`,
         })),
+        recipeId: "soup1",
       }),
     ).toBeNull();
     expect(
       parseProductPhotoInput({
         ingredients: [{ name: "Eier" }],
         ground: "purple",
+        recipeId: "soup1",
       }),
     ).toBeNull();
   });

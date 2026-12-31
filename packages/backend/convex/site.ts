@@ -13,8 +13,11 @@ const MAX_VERSIONS = 100;
 const TOP_FORKS = 3;
 
 const imageValidator = v.object({
+  /** The widest of `sources`, for a browser that picks none. */
   url: v.string(),
-  /** Generated. The page shows a mark on it, the file has none. */
+  /** WebP without metadata, narrowest first. Never the raw photo. */
+  sources: v.array(v.object({ url: v.string(), width: v.number() })),
+  /** Generated. The page lays "AI image" over it; no file has a watermark. */
   isAi: v.boolean(),
 });
 
@@ -128,9 +131,20 @@ function searchableWords(recipe: Doc<"recipes">): string[] {
   return words;
 }
 
+/**
+ * Only the variants: `imageId` and `imageSourceId` are private. A photo without
+ * variants is not shown until `dishImages.backfill` has made them.
+ */
 async function imageOf(ctx: QueryCtx, recipe: Doc<"recipes">) {
-  const url = recipe.imageId && (await ctx.storage.getUrl(recipe.imageId));
-  return url ? { url, isAi: recipe.imageIsAi ?? false } : null;
+  const sources: { url: string; width: number }[] = [];
+  for (const { id, width } of recipe.imageVariants ?? []) {
+    const url = await ctx.storage.getUrl(id);
+    if (url) sources.push({ url, width });
+  }
+  const widest = sources.at(-1);
+  return widest
+    ? { url: widest.url, sources, isAi: recipe.imageIsAi ?? false }
+    : null;
 }
 
 /**
