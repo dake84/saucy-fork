@@ -5,6 +5,8 @@ export type Route =
   /** A suggestion that is not saved yet. */
   | { at: "new"; id: string }
   | { at: "settings" }
+  /** Where an idea or a text becomes a new recipe. */
+  | { at: "write" }
   /** A recipe on one page. */
   | { at: "read"; recipeId: string }
   /** Cook mode. Null is the sample recipe; `cooked` goes straight to the end. */
@@ -24,6 +26,7 @@ function readRoute(): Route {
   if (read) return { at: "read", recipeId: read };
   const id = query.get("new");
   if (id) return { at: "new", id };
+  if (query.has("write")) return { at: "write" };
   if (query.has("settings")) return { at: "settings" };
   return { at: "home" };
 }
@@ -34,6 +37,8 @@ function toQuery(route: Route): string {
       return "";
     case "new":
       return `?new=${encodeURIComponent(route.id)}`;
+    case "write":
+      return "?write";
     case "settings":
       return "?settings";
     case "read":

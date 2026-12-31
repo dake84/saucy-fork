@@ -4,11 +4,14 @@ import { isUnderway } from "../cook/session";
 import { HttpError, post } from "../voice/api";
 import type { Route } from "../route";
 import { Planner } from "./Planner";
-import { usePlan } from "./plan";
+import { NewRecipeScreen } from "./NewRecipeScreen";
+import { dietOf, portionsOf, usePlan } from "./plan";
 import { RecipeView } from "./RecipeView";
 import { SettingsScreen } from "./SettingsScreen";
 import { useHousehold } from "./useHousehold";
 import { useStove } from "./useStove";
+import { plant } from "./tree";
+import { newId } from "../id";
 
 /** Everything outside cook mode: the start page, suggestions and recipes. */
 export function Home({
@@ -52,6 +55,36 @@ export function Home({
         household={household}
         timers={stove.timers}
         onBack={() => go({ at: "home" })}
+      />
+    );
+  }
+  if (route.at === "write") {
+    const settings = household.kitchen?.settings ?? null;
+    const diet = dietOf(store.spot, settings);
+    return (
+      <NewRecipeScreen
+        diet={diet}
+        portions={portionsOf(store.spot, settings)}
+        timers={stove.timers}
+        onSuggestion={(result) => {
+          const id = newId();
+          const versions = plant({ wish: "", result, recipeId: null });
+          store.setWritten((written) => [
+            ...written,
+            // No talk: what was pasted is not kept with the recipe.
+            {
+              id,
+              direction: "",
+              versions,
+              talk: [],
+              createdAt: Date.now(),
+              diet,
+            },
+          ]);
+          go({ at: "new", id }, true);
+        }}
+        onBack={() => go({ at: "home" })}
+        onSignIn={onSignIn}
       />
     );
   }
@@ -100,6 +133,7 @@ export function Home({
       onOpenDraft={(id) => go({ at: "new", id })}
       onOpenSample={() => go({ at: "cook", recipeId: null, cooked: false })}
       onOpenSettings={() => go({ at: "settings" })}
+      onNewRecipe={() => go({ at: "write" })}
       onSaved={(recipeId, then) => {
         void load();
         go(

@@ -13,7 +13,7 @@ const col = (n: number) => 20 + n * 194;
 const row = [44, 214, 384];
 
 export const nodes: Node[] = [
-  { id: "new", name: "+ New recipe", hint: "Idee oder Text", x: col(1), y: row[0], state: "planned" },
+  { id: "new", name: "+ New recipe", hint: "Idee oder Text", x: col(1), y: row[0], state: "built" },
   { id: "suggestion", name: "Vorschlag", hint: "anpassen", x: col(2), y: row[0], state: "built" },
   { id: "bundle", name: "Rezept-Bund", hint: "vorkochen", x: col(3), y: row[0], state: "planned" },
   { id: "page", name: "Eine Seite", hint: "selbst lesen", x: col(4), y: row[0], state: "built" },
@@ -99,8 +99,8 @@ export const paths: Path[] = [
     id: "neues-rezept", name: "Direkt ein Rezept anlegen",
     when: "Du hast eine Idee oder ein Rezept aus einem alten Chat.",
     steps: [
-      { at: "start", do: "Oben auf „+ New recipe“ tippen.", app: "Der Knopf kommt in den Kopf der Startseite.", later: true },
-      { at: "new", do: "Idee beschreiben oder Text einfügen.", app: "Macht daraus ein Rezept mit Mengen und Schritten. Bei einem alten Chat nimmt sie nur das Rezept, nicht das Gespräch.", later: true },
+      { at: "start", do: "Oben auf „+ New recipe“ tippen.", app: "Der Knopf steht im Kopf der Startseite." },
+      { at: "new", do: "Idee beschreiben oder Text einfügen.", app: "Macht daraus ein Rezept mit Mengen und Schritten. Bei einem alten Chat nimmt sie nur das Rezept, nicht das Gespräch; stehen mehrere darin, wählst du eins aus." },
       { at: "suggestion", do: "Prüfen und anpassen.", app: "Dieselbe Ansicht wie bei jedem Vorschlag." },
       { at: "dish", do: "Speichern und später kochen.", app: "Steht auf der Startseite unter „Not cooked yet“." },
     ],

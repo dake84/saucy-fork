@@ -103,6 +103,11 @@ export type DirectionsAnswer = {
 
 export type SuggestRequest = Wanted & {
   direction: { title: string; note: string };
+  /**
+   * With one, the answer is an ImportAnswer made from it. A backend from
+   * before ignores it and writes from `said`, so it is no route of its own.
+   */
+  source?: Source;
 };
 
 export type RefineRequest = {
@@ -116,10 +121,26 @@ export type RefineRequest = {
 /** Without a suggestion the recipe stays as it is. */
 export type RefineAnswer = { answer: string; suggestion: Suggestion | null };
 
+/** An idea, a pasted recipe or an old chat that a new recipe comes out of. */
+export type Source = {
+  text: string;
+  /** The recipe chosen out of several in the text, or null at first. */
+  pick: string | null;
+};
+export type RecipeChoice = { title: string; note: string };
+/** Several recipes to choose from, or the one. Neither if there is none. */
+export type ImportAnswer = {
+  choices: RecipeChoice[];
+  suggestion: Suggestion | null;
+};
+
 export const MAX_ITEMS = 40;
 export const ITEM_LENGTH = 80;
 /** What the field on the start page takes at once. */
 export const TEXT_LENGTH = 1000;
+/** A whole old chat. */
+export const IMPORT_LENGTH = 100_000;
+export const MAX_CHOICES = 8;
 /**
  * What the cook's words may add up to. Far above one message, because what
  * does not fit is dropped from the start, where an allergy may stand.
@@ -256,13 +277,25 @@ export function parseDirectionsRequest(
 }
 
 export function parseSuggestRequest(value: unknown): SuggestRequest | null {
-  const { direction } = fields(value);
+  const { direction, source } = fields(value);
   const wanted = parseWanted(value);
   if (!wanted) return null;
   const { title, note } = fields(direction);
   if (!isTexts([title], 1, 200)) return null;
   if (typeof note !== "string" || note.length > 200) return null;
-  return { ...wanted, direction: { title: title as string, note } };
+  const request = { ...wanted, direction: { title: title as string, note } };
+  if (source === undefined) return request;
+  const parsed = parseSource(source);
+  return parsed && { ...request, source: parsed };
+}
+
+function parseSource(value: unknown): Source | null {
+  const { text, pick } = fields(value);
+  if (!isTexts([text], 1, IMPORT_LENGTH) || !(text as string).trim()) {
+    return null;
+  }
+  if (pick !== null && !isTexts([pick], 1, 200)) return null;
+  return { text: text as string, pick: pick as string | null };
 }
 
 const isTalkLine = (value: unknown) => {
