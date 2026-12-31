@@ -16,6 +16,7 @@ import {
   type TalkLine,
 } from "@saucy-fork/backend/planning";
 import { useCallback, useRef, useState } from "react";
+import { newId } from "../id";
 import {
   amend,
   goTo,
@@ -44,6 +45,8 @@ export type Draft = {
   versions: Tree<Version>;
   /** What was said on the way here. Saved with the recipe, for the cook. */
   talk: TalkLine[];
+  /** The id of the recipe this one adapts, to be saved as a variant. */
+  of?: string;
 };
 
 /** One written apart from a list: when, and for which diet. */
@@ -86,6 +89,9 @@ export const dietOf = ({ diet }: Spot, household: Household | null): Diet =>
 
 export const portionsOf = ({ portions }: Spot, household: Household | null) =>
   portions ?? household?.reading.portions ?? 2;
+
+/** Adaptations belong to their dish, not to a search, so every step has them. */
+const adaptationsIn = ({ drafts }: Spot) => drafts.filter(({ of }) => of);
 
 export const latestOf = (draft: Draft): Suggestion =>
   valueOf(draft.versions).result;
@@ -135,7 +141,8 @@ function parseDraft(value: Draft): Draft | null {
   const versions = parseTree(value.versions, parseVersion);
   const talk = parseTalk(value.talk);
   if (typeof id !== "string" || typeof direction !== "string") return null;
-  return versions && talk && { id, direction, versions, talk };
+  const of = typeof value.of === "string" ? value.of : undefined;
+  return versions && talk && { id, direction, versions, talk, of };
 }
 
 const isCount = (value: unknown) => typeof value === "number" && value > 0;
@@ -269,14 +276,15 @@ export function usePlan() {
       const spot = valueOf(spots);
       const settled = spot.found !== null && !spot.stale;
       const next = { ...spot, ...change, stale: !change.found && !!spot.found };
+      const kept = adaptationsIn(spot);
       write({
         ...latest.current,
         spots: settled
-          ? grow(spots, { ...next, labels, drafts: [] })
+          ? grow(spots, { ...next, labels, drafts: kept })
           : amend(spots, {
               ...next,
               labels: { ...spot.labels, ...labels },
-              drafts: change.found ? [] : spot.drafts,
+              drafts: change.found ? kept : spot.drafts,
             }),
       });
     },
@@ -286,7 +294,12 @@ export function usePlan() {
   const back = useCallback(
     (id: string) => {
       const { spots } = latest.current;
-      write({ ...latest.current, spots: goTo(spots, id) });
+      const kept = adaptationsIn(valueOf(spots));
+      const there = goTo(spots, id);
+      const spot = valueOf(there);
+      // What an earlier step holds of them is out of date.
+      const drafts = [...spot.drafts.filter(({ of }) => !of), ...kept];
+      write({ ...latest.current, spots: amend(there, { ...spot, drafts }) });
     },
     [write],
   );
@@ -308,17 +321,45 @@ export function usePlan() {
         written: written.map(unsave),
         spots: mapTree(spots, (spot) => ({
           ...spot,
-          drafts: spot.drafts.map(unsave),
+          drafts: spot.drafts.filter(({ of }) => of !== recipeId).map(unsave),
         })),
       });
     },
     [write],
   );
 
+  /** An adaptation of this recipe that is not saved yet. */
+  const adaptationOf = useCallback(
+    (recipeId: string) =>
+      now().drafts.find(
+        (draft) =>
+          draft.of === recipeId && valueOf(draft.versions).recipeId === null,
+      )?.id,
+    [now],
+  );
+
+  /** Opens a saved recipe for changes. Returns the id of the new draft. */
+  const adapt = useCallback(
+    (of: string, result: Suggestion) => {
+      const id = newId();
+      const versions = plant({ wish: "", result, recipeId: null });
+      const draft = { id, of, direction: "", versions, talk: [] };
+      add(({ drafts }) => ({
+        drafts: [...drafts, draft].slice(-MAX_DRAFTS),
+      }));
+      return id;
+    },
+    [add],
+  );
+
   /** Forgets the list and what came of it, but not the switches. */
   const clear = useCallback(() => {
+    const spot = now();
     const { written } = latest.current;
-    write({ ...emptyPlan(now()), written });
+    const empty = emptyPlan(spot);
+    const drafts = adaptationsIn(spot);
+    const spots = amend(empty.spots, { ...valueOf(empty.spots), drafts });
+    write({ ...empty, spots, written });
   }, [now, write]);
 
   const writtenNow = useCallback(() => latest.current.written, []);
@@ -344,6 +385,8 @@ export function usePlan() {
     back,
     clear,
     forget,
+    adapt,
+    adaptationOf,
   };
 }
 

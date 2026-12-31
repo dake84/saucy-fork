@@ -4,9 +4,11 @@ import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
+  type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { sameRecipe } from "./cooking";
+import { parseRecipe, sameRecipe, type CookRecipe } from "./cooking";
+import { changesValidator, describeChanges } from "./lineage";
 import { deleteImages, OWNER } from "./recipes";
 import { recipeFields, talkFields } from "./schema";
 import { ratingOf } from "./site";
@@ -16,6 +18,7 @@ import { ratingOf } from "./site";
 const MAX_RECIPES = 300;
 const MAX_COOKINGS = 500;
 const MAX_DISHES = 150;
+const MAX_VARIANTS = 100;
 
 /**
  * The cook's own dishes, last cooked first. A dish and its versions share one
@@ -119,6 +122,63 @@ async function lastNotes(
 }
 
 /**
+ * Inserts a published recipe with the talk that led to it, which stays private.
+ * A repeated request adds no copy. A variant only counts as the same as another
+ * published variant of its original.
+ */
+async function publishOnce(
+  ctx: MutationCtx,
+  {
+    recipe,
+    minutes,
+    talk,
+    tags,
+    language,
+    parentId,
+  }: {
+    recipe: CookRecipe;
+    minutes: number;
+    talk: Doc<"talks">["lines"];
+    tags: string[];
+    language?: string;
+    parentId?: Id<"recipes">;
+  },
+): Promise<Id<"recipes">> {
+  const namesakes = await ctx.db
+    .query("recipes")
+    .withIndex("by_owner_and_title", (q) =>
+      q.eq("owner", OWNER).eq("title", recipe.title),
+    )
+    .order("desc")
+    .take(20);
+  const stored = namesakes.find(
+    (other) =>
+      (!parentId ||
+        (other.visibility === "public" && other.parentId === parentId)) &&
+      sameRecipe(other, recipe),
+  );
+  if (stored) {
+    if (stored.minutes !== minutes) {
+      await ctx.db.patch("recipes", stored._id, { minutes });
+    }
+    return stored._id;
+  }
+  const recipeId = await ctx.db.insert("recipes", {
+    ...recipe,
+    minutes,
+    owner: OWNER,
+    tags,
+    ...(language !== undefined && { language }),
+    visibility: "public",
+    ...(parentId && { parentId }),
+  });
+  if (talk.length > 0) {
+    await ctx.db.insert("talks", { owner: OWNER, recipeId, lines: talk });
+  }
+  return recipeId;
+}
+
+/**
  * Puts a suggestion into the cookbook. It is public from here on, the talk
  * that led to it is not. A repeated request adds no copy.
  */
@@ -129,40 +189,109 @@ export const saveRecipe = internalMutation({
     talk: v.array(v.object(talkFields)),
   },
   returns: v.id("recipes"),
-  handler: async (ctx, { recipe, minutes, talk }) => {
-    const namesakes = await ctx.db
-      .query("recipes")
-      .withIndex("by_owner_and_title", (q) =>
-        q.eq("owner", OWNER).eq("title", recipe.title),
-      )
-      .order("desc")
-      .take(20);
-    const stored = namesakes.find((other) => sameRecipe(other, recipe));
-    if (stored) {
-      if (stored.minutes !== minutes) {
-        await ctx.db.patch("recipes", stored._id, { minutes });
-      }
-      return stored._id;
-    }
-    const recipeId = await ctx.db.insert("recipes", {
-      ...recipe,
-      minutes,
-      owner: OWNER,
-      tags: [],
-      visibility: "public",
+  handler: async (ctx, args) => await publishOnce(ctx, { ...args, tags: [] }),
+});
+
+/**
+ * Puts an adapted recipe into the cookbook as a variant. All variants hang on
+ * the original, also the one of a variant. The adapted recipe stays as it is.
+ * A repeated request adds no copy. Null if there is no such own recipe.
+ */
+export const saveVariant = internalMutation({
+  args: {
+    sourceId: v.string(),
+    recipe: v.object(recipeFields),
+    minutes: v.number(),
+    talk: v.array(v.object(talkFields)),
+  },
+  returns: v.union(v.id("recipes"), v.null()),
+  handler: async (ctx, { sourceId, ...adapted }) => {
+    const source = await getOwn(ctx, sourceId);
+    if (!source) return null;
+    const original = source.parentId
+      ? await getOwn(ctx, source.parentId)
+      : source;
+    // Nothing changed, or changed back, so there is no variant to keep.
+    const unchanged = [source, original].find(
+      (known) => known && sameRecipe(known, adapted.recipe),
+    );
+    if (unchanged) return unchanged._id;
+    return await publishOnce(ctx, {
+      ...adapted,
+      tags: source.tags,
+      language: source.language,
+      parentId: source.parentId ?? source._id,
     });
-    if (talk.length > 0) {
-      await ctx.db.insert("talks", { owner: OWNER, recipeId, lines: talk });
-    }
-    return recipeId;
   },
 });
+
+/** An own recipe to adapt, with its estimated time. */
+export const toAdapt = internalQuery({
+  args: { recipeId: v.string() },
+  returns: v.union(
+    v.object({
+      recipe: v.object(recipeFields),
+      minutes: v.union(v.number(), v.null()),
+    }),
+    v.null(),
+  ),
+  handler: async (ctx, { recipeId }) => {
+    const found = await getOwn(ctx, recipeId);
+    const recipe = found && parseRecipe(found);
+    return recipe ? { recipe, minutes: found.minutes ?? null } : null;
+  },
+});
+
+/** The original of a variant and the other variants of the dish. */
+async function familyOf(ctx: QueryCtx, recipe: Doc<"recipes">) {
+  const originalId = recipe.parentId ?? recipe._id;
+  const original = recipe.parentId
+    ? await getOwn(ctx, recipe.parentId)
+    : recipe;
+  // A draft version is one whose changes were taken back.
+  const versions = await ctx.db
+    .query("recipes")
+    .withIndex("by_visibility_and_parent", (q) =>
+      q.eq("visibility", "public").eq("parentId", originalId),
+    )
+    .order("desc")
+    .take(MAX_VARIANTS);
+  // Deleted originals leave nothing to compare with but the recipe itself.
+  const base = original ?? recipe;
+  return {
+    original:
+      original && original._id !== recipe._id
+        ? { recipeId: original._id, title: original.title }
+        : null,
+    variants: versions
+      .filter(({ _id, owner }) => owner === OWNER && _id !== recipe._id)
+      .map((version) => ({
+        recipeId: version._id,
+        title: version.title,
+        changes: describeChanges(base, version),
+      })),
+  };
+}
 
 /** What only the cook sees next to a recipe. Null for a recipe of others. */
 export const details = internalQuery({
   args: { recipeId: v.string() },
   returns: v.union(
-    v.object({ isPublic: v.boolean(), talk: v.array(v.object(talkFields)) }),
+    v.object({
+      isPublic: v.boolean(),
+      talk: v.array(v.object(talkFields)),
+      original: v.union(
+        v.object({ recipeId: v.id("recipes"), title: v.string() }),
+        v.null(),
+      ),
+      variants: v.array(
+        v.object({
+          recipeId: v.id("recipes"),
+          title: v.string(),
+          changes: changesValidator,
+        }),
+      ),
+    }),
     v.null(),
   ),
   handler: async (ctx, { recipeId }) => {
@@ -177,6 +306,7 @@ export const details = internalQuery({
       talk: talks
         .filter(({ owner }) => owner === OWNER)
         .flatMap(({ lines }) => lines),
+      ...(await familyOf(ctx, recipe)),
     };
   },
 });

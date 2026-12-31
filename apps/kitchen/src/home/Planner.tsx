@@ -67,7 +67,7 @@ export function Planner({
         planner={planner}
         draft={draft}
         timers={timers}
-        onBack={onHome}
+        onBack={draft.of ? () => onOpenDish(draft.of!) : onHome}
         onSignIn={onSignIn}
       />
     );

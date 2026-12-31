@@ -99,6 +99,12 @@ export function Home({
         timers={stove.timers}
         onStartTimer={stove.startTimer}
         onBack={() => go({ at: "home" })}
+        onOpenDish={(other) => go({ at: "read", recipeId: other })}
+        adaptation={store.adaptationOf(recipeId)}
+        onOpenDraft={(id) => go({ at: "new", id })}
+        onAdapt={(result) =>
+          go({ at: "new", id: store.adapt(recipeId, result) })
+        }
         onCookMode={() => go({ at: "cook", recipeId, cooked: false })}
         onCooked={() => go({ at: "cook", recipeId, cooked: true })}
         onDeleted={() => {

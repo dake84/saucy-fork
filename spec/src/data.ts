@@ -120,9 +120,9 @@ export const paths: Path[] = [
     when: "Ein gutes Rezept, aber heute ohne Sahne.",
     steps: [
       { at: "start", do: "Gericht öffnen.", app: "Aus „Cook again“ oder aus den Richtungen." },
-      { at: "dish", do: "„Adapt“ tippen.", app: "Lässt das Original, wie es ist.", later: true },
-      { at: "suggestion", do: "„Ohne Sahne, für vier.“", app: "Zeigt das Original gedruckt und deine Änderungen als Sticker darauf.", later: true },
-      { at: "dish", do: "„Save as variant“.", app: "Öffnet die Variante. Sie hängt am Original und ist dort zu finden.", later: true },
+      { at: "dish", do: "„Adapt“ tippen.", app: "Lässt das Original, wie es ist." },
+      { at: "suggestion", do: "„Ohne Sahne, für vier.“", app: "Zeigt das Original gedruckt und deine Änderungen als Sticker darauf." },
+      { at: "dish", do: "„Save as variant“.", app: "Öffnet die Variante. Sie hängt am Original und ist dort zu finden." },
       { at: "steps", do: "Kochen.", app: "Kocht die Variante, nicht das Original." },
       { at: "closing", do: "Notiz.", app: "Hängt an der Variante." },
     ],

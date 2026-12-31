@@ -23,6 +23,7 @@ import {
 import { kitchenLimiter, type PaidService } from "./kitchenLimits";
 import { Refusal, REFUSAL_SENTENCE } from "./model";
 import {
+  adaptIdeas,
   findDirections,
   importRecipe,
   readHousehold,
@@ -310,6 +311,57 @@ const readRecipeId = async (request: Request) => {
   return isRecipeId(body?.recipeId) ? body.recipeId : null;
 };
 
+/** An own recipe as a suggestion to change, with wishes to tap. */
+const adapt = httpAction(async (ctx, request) => {
+  const denied = await guard(ctx, "chat");
+  if (denied) return denied;
+  const apiKey = env.ANTHROPIC_API_KEY;
+  if (!apiKey) return fail(503, "ANTHROPIC_API_KEY is not set");
+  const recipeId = await readRecipeId(request);
+  if (!recipeId) return fail(400, "Invalid request");
+  const found = await ctx.runQuery(internal.kitchen.toAdapt, { recipeId });
+  if (!found) return fail(404, "There is no such recipe");
+  try {
+    const household = await ctx.runQuery(internal.household.get, {});
+    const { minutes, ideas } = await adaptIdeas(
+      apiKey,
+      found.recipe,
+      household,
+    );
+    return Response.json(
+      { recipe: found.recipe, minutes: found.minutes ?? minutes, ideas },
+      { headers: cors },
+    );
+  } catch (error) {
+    return failedCall(error);
+  }
+});
+
+/** Puts an adapted recipe into the cookbook as a variant of its original. */
+const saveVariant = httpAction(async (ctx, request) => {
+  const denied = await guard(ctx);
+  if (denied) return denied;
+  const body = (await request.json().catch(() => null)) as {
+    sourceId?: unknown;
+    talk?: unknown;
+  } | null;
+  const suggestion = parseSuggestion(body);
+  const talk = parseTalk(body?.talk);
+  const sourceId = body?.sourceId;
+  if (!suggestion || !talk || !isRecipeId(sourceId)) {
+    return fail(400, "Invalid request");
+  }
+  const { recipe, minutes } = suggestion;
+  const recipeId = await ctx.runMutation(internal.kitchen.saveVariant, {
+    sourceId,
+    recipe,
+    minutes,
+    talk,
+  });
+  if (!recipeId) return fail(404, "There is no such recipe");
+  return Response.json({ recipeId }, { headers: cors });
+});
+
 /** What only the cook sees next to a recipe: how it came about. */
 const details = httpAction(async (ctx, request) => {
   const denied = await guard(ctx);
@@ -486,6 +538,8 @@ for (const [path, handler] of [
   ["/finish", finish],
   ["/dishes", dishes],
   ["/save", save],
+  ["/adapt", adapt],
+  ["/save-variant", saveVariant],
   ["/details", details],
   ["/delete", remove],
   ["/household", household],

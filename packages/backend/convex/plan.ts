@@ -29,6 +29,7 @@ import {
   type SuggestRequest,
   type Suggestion,
 } from "./planning";
+import type { CookRecipe } from "./cooking";
 
 /** What Claude does before cooking: read a photo, show directions, write. */
 
@@ -521,6 +522,35 @@ Write in the language of the recipe or idea. If there is no hint, write German.`
       }
       const suggestion = recipeOf(recipe);
       return suggestion && { choices: [], suggestion };
+    },
+  );
+}
+
+/**
+ * What the cook could change about a recipe of theirs, and how long it takes,
+ * in case nobody estimated that yet.
+ */
+export function adaptIdeas(
+  apiKey: string,
+  recipe: CookRecipe,
+  household: Household | null,
+): Promise<{ minutes: number; ideas: string[] }> {
+  return ask(
+    apiKey,
+    `You are the sous-chef in a cooking app. The cook has the <recipe> in their cookbook and wants to make a variant of it.
+- "minutes" is the realistic total time of the recipe as it is, from cutting to eating.
+${ideasFor("this very recipe")}
+- ${HOUSEHOLD}
+Write the ideas in the language of the recipe.`,
+    [householdTag(household), tagged("recipe", recipe)],
+    object({ minutes: integer("Total time."), ideas }),
+    (answer) => {
+      const given = answer as { minutes: number; ideas: unknown };
+      if (!Number.isInteger(given.minutes)) return null;
+      return {
+        minutes: Math.min(24 * 60, Math.max(1, given.minutes)),
+        ideas: shortTexts(given.ideas, MAX_IDEAS, IDEA_LENGTH),
+      };
     },
   );
 }

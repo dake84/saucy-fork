@@ -1,6 +1,13 @@
-import type { Dish, TalkLine } from "@saucy-fork/backend/planning";
-import { useEffect, useState, type ReactNode } from "react";
+import type { IngredientChange } from "@saucy-fork/backend/lineage";
+import {
+  parseSuggestion,
+  type Dish,
+  type Suggestion,
+  type TalkLine,
+} from "@saucy-fork/backend/planning";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BackButton } from "../cook/BackButton";
+import { ProblemNote } from "../cook/Dock";
 import { Stopwatch } from "../cook/icons";
 import { Amounts } from "../cook/Marked";
 import { RecipeProblemNotice } from "../cook/RecipeProblemNotice";
@@ -9,11 +16,23 @@ import { useRecipe } from "../cook/useRecipe";
 import { useWakeLock } from "../cook/useWakeLock";
 import { siteRecipeUrl } from "../site";
 import { HttpError, post } from "../voice/api";
-import { Box, StepNumber } from "./parts";
+import { Box, Row, Rows, StepNumber } from "./parts";
 import { timerText } from "./printedSteps";
 
 /** What only the cook gets to see. Null for a recipe of somebody else. */
-type Details = { isPublic: boolean; talk: TalkLine[] };
+type Details = {
+  isPublic: boolean;
+  talk: TalkLine[];
+  /** Both missing from a backend that knows no variants. */
+  original?: { recipeId: string; title: string } | null;
+  variants?: Variant[];
+};
+type Variant = {
+  recipeId: string;
+  title: string;
+  /** Compared with the original. */
+  changes: { ingredients: IngredientChange[]; steps: number };
+};
 
 /** The whole recipe on one page. Enough to cook with, cook mode is an extra. */
 export function RecipeView({
@@ -23,6 +42,10 @@ export function RecipeView({
   timers,
   onStartTimer,
   onBack,
+  onOpenDish,
+  adaptation,
+  onOpenDraft,
+  onAdapt,
   onCookMode,
   onCooked,
   onDeleted,
@@ -35,6 +58,11 @@ export function RecipeView({
   timers: ReactNode;
   onStartTimer: (label: string, minutes: number) => void;
   onBack: () => void;
+  onOpenDish: (recipeId: string) => void;
+  /** The draft of an adaptation that is not saved yet. */
+  adaptation: string | undefined;
+  onOpenDraft: (id: string) => void;
+  onAdapt: (suggestion: Suggestion) => void;
   onCookMode: () => void;
   onCooked: () => void;
   onDeleted: () => void;
@@ -150,6 +178,16 @@ export function RecipeView({
                   ))}
                 </ol>
               </Box>
+              {details?.variants && (
+                <Adapt
+                  recipeId={recipeId}
+                  onContinue={
+                    adaptation ? () => onOpenDraft(adaptation) : undefined
+                  }
+                  onAdapt={onAdapt}
+                  onSignIn={onSignIn}
+                />
+              )}
               <div className="grid grid-cols-2 gap-3 pr-1">
                 <button
                   className="printed-button min-h-18 bg-white px-2 text-2xl leading-tight"
@@ -168,6 +206,13 @@ export function RecipeView({
                 Cook mode reads the steps to you, one by one. “Cooked it” keeps
                 your notes for next time.
               </p>
+              {details?.variants && (
+                <Family
+                  original={details.original ?? null}
+                  variants={details.variants}
+                  onOpen={onOpenDish}
+                />
+              )}
               {details && details.talk.length > 0 && (
                 <Talk lines={details.talk} />
               )}
@@ -195,6 +240,138 @@ export function RecipeView({
         </footer>
       )}
     </div>
+  );
+}
+
+/** Fetches the wishes for this recipe, then opens it for changes. */
+function Adapt({
+  recipeId,
+  onContinue,
+  onAdapt,
+  onSignIn,
+}: {
+  recipeId: string;
+  onContinue: (() => void) | undefined;
+  onAdapt: (suggestion: Suggestion) => void;
+  onSignIn: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{
+    text: string;
+    kind: "chat" | "login" | "reply";
+  } | null>(null);
+  const request = useRef<AbortController>(null);
+  useEffect(() => () => request.current?.abort(), []);
+
+  const open = async () => {
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const response = await post(
+        "/adapt",
+        { recipeId },
+        AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]),
+      );
+      const suggestion = parseSuggestion(await response.json());
+      if (controller.signal.aborted) return;
+      if (!suggestion) throw new Error("Unusable answer");
+      onAdapt(suggestion);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      setBusy(false);
+      const status = cause instanceof HttpError ? cause.status : 0;
+      setProblem(
+        status === 401 || status === 403
+          ? { text: "Please sign in again.", kind: "login" }
+          : status === 422
+            ? { text: (cause as HttpError).message, kind: "reply" }
+            : {
+                text:
+                  status === 429
+                    ? (cause as HttpError).message
+                    : status
+                      ? "The sous-chef is not available right now."
+                      : "No connection.",
+                kind: "chat",
+              },
+      );
+    }
+  };
+
+  return (
+    <div className="grid gap-2 pr-1">
+      <button
+        className="printed-button min-h-18 bg-white px-2 text-2xl leading-tight"
+        disabled={busy}
+        onClick={onContinue ?? (() => void open())}
+      >
+        {busy ? "Opening…" : onContinue ? "Continue adapting" : "Adapt"}
+      </button>
+      <ProblemNote
+        conversation={{ problem, dismissProblem: () => setProblem(null) }}
+        onRetry={() => void open()}
+        onSignIn={onSignIn}
+      />
+    </div>
+  );
+}
+
+/** What a variant does differently, in one line. */
+function summary({ ingredients, steps }: Variant["changes"]) {
+  const changes = ingredients.map(({ kind, name, amount, was }) =>
+    kind === "added"
+      ? `+ ${name}`
+      : kind === "removed"
+        ? `no ${name}`
+        : `${name} ${was} → ${amount}`,
+  );
+  if (steps > 0)
+    changes.push(`${steps} ${steps === 1 ? "step" : "steps"} changed`);
+  return changes.join(", ") || "Same ingredients and steps";
+}
+
+/** The way back to the original, and the other variants of the dish. */
+function Family({
+  original,
+  variants,
+  onOpen,
+}: {
+  original: { recipeId: string; title: string } | null;
+  variants: Variant[];
+  onOpen: (recipeId: string) => void;
+}) {
+  return (
+    <>
+      {original && (
+        <Box title="A variant of">
+          <Rows>
+            <Row
+              title={original.title}
+              onClick={() => onOpen(original.recipeId)}
+            />
+          </Rows>
+        </Box>
+      )}
+      {variants.length > 0 && (
+        <Box title={original ? "Other variants" : "Variants"}>
+          <Rows>
+            {variants.map(({ recipeId, title, changes }) => (
+              <Row
+                key={recipeId}
+                title={title}
+                onClick={() => onOpen(recipeId)}
+              >
+                <span className="line-clamp-3 wrap-anywhere">
+                  {summary(changes)}
+                </span>
+              </Row>
+            ))}
+          </Rows>
+        </Box>
+      )}
+    </>
   );
 }
 
