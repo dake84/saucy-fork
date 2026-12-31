@@ -86,3 +86,11 @@ export const breakable = (title: string) =>
 
 /** Keeps an amount and its unit on one line. */
 export const unbroken = (text: string) => text.replaceAll(" ", "\u00a0");
+
+/** A timer's length: "45 min", "1 h 30 min", "24 h". */
+export function duration(minutes: number) {
+  if (minutes < 60) return unbroken(`${minutes} min`);
+  const total = Math.round(minutes);
+  const rest = total % 60;
+  return unbroken(`${(total - rest) / 60} h${rest ? ` ${rest} min` : ""}`);
+}

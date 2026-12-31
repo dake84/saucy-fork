@@ -22,6 +22,7 @@ import { recipePath, tagPath } from "./router";
 import {
   breakable,
   count,
+  duration,
   guessLanguage,
   longestWord,
   markIngredients,
@@ -371,7 +372,8 @@ function Steps({ recipe, lang }: { recipe: Recipe; lang: string }) {
                 <p className="timer mt-3.5 inline-flex max-w-full items-center gap-2 px-2.5 py-1 text-lg leading-tight font-extrabold">
                   <Stopwatch className="size-5.5" />
                   <span className="words min-w-0">
-                    <span lang="en">{timer.minutes} min</span> · {timer.label}
+                    <span lang="en">{duration(timer.minutes)}</span> ·{" "}
+                    {timer.label}
                   </span>
                 </p>
               )}
