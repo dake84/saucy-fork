@@ -8,8 +8,9 @@ const cloudUrl = process.env.VITE_CONVEX_URL;
 
 // https://vite.dev/config/
 export default defineConfig({
-  // Set by the hosting upload to the path the app is mounted at.
-  base: process.env.STATIC_HOSTING_BASE_PATH ?? "/",
+  // Set by the hosting upload to the path the app is mounted at, without the
+  // final slash that the addresses of files and the login need.
+  base: (process.env.STATIC_HOSTING_BASE_PATH ?? "/").replace(/\/?$/, "/"),
   define: cloudUrl
     ? {
         "import.meta.env.VITE_CONVEX_SITE_URL": JSON.stringify(

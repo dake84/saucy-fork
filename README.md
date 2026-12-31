@@ -8,6 +8,7 @@ Built for [Build Break](https://buildbreak.sh). See [SPEC.md](./SPEC.md) (German
 | `apps/kitchen`     | Cooking app (Vite + React)        |
 | `apps/site`        | Public recipe site (Vite + React) |
 | `packages/backend` | Convex schema and functions       |
+| `e2e`              | Integration test (Playwright)     |
 
 ## Develop
 

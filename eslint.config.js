@@ -10,6 +10,7 @@ export default defineConfig([
   {
     ignores: [
       "**/dist",
+      ".e2e",
       "spec",
       "**/vite.config.ts",
       "eslint.config.js",
