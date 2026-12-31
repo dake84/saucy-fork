@@ -1,0 +1,323 @@
+/** Everything the public recipe site reads about recipes. */
+import { v, type Infer } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import { query, type QueryCtx } from "./_generated/server";
+import { describeChanges } from "./lineage";
+import { recipeFields } from "./schema";
+
+/** The newest versions the cookbook looks at. */
+const MAX_RECIPES = 500;
+const MAX_VERSIONS = 100;
+const TOP_FORKS = 3;
+
+const imageValidator = v.object({
+  url: v.string(),
+  /** Generated. The page shows a mark on it, the file has none. */
+  isAi: v.boolean(),
+});
+
+const ratingValidator = v.object({ average: v.number(), count: v.number() });
+
+const versionValidator = v.object({
+  _id: v.id("recipes"),
+  title: v.string(),
+  /** Has a title of its own, not only another language than the dish. */
+  renamed: v.boolean(),
+  rating: v.union(ratingValidator, v.null()),
+  /** Compared with the dish the version is listed under. */
+  changes: v.object({
+    ingredients: v.array(
+      v.object({
+        kind: v.union(
+          v.literal("added"),
+          v.literal("removed"),
+          v.literal("amount"),
+        ),
+        name: v.string(),
+        amount: v.string(),
+        was: v.union(v.string(), v.null()),
+      }),
+    ),
+    steps: v.number(),
+  }),
+});
+
+type Version = Infer<typeof versionValidator>;
+
+/** Loads a recipe by an id from outside, only if it is published. */
+export async function getPublished(
+  ctx: QueryCtx,
+  recipeId: string,
+): Promise<Doc<"recipes"> | null> {
+  const id = ctx.db.normalizeId("recipes", recipeId);
+  const recipe = id && (await ctx.db.get("recipes", id));
+  return recipe?.visibility === "public" ? recipe : null;
+}
+
+const ratingOf = ({ ratings }: Doc<"recipes">) =>
+  ratings && ratings.count > 0
+    ? { average: ratings.sum / ratings.count, count: ratings.count }
+    : null;
+
+/** The longest language code that BCP 47 asks software to accept. */
+const MAX_LANG_LENGTH = 35;
+
+const normalizeLang = (lang: string) => lang.trim().toLowerCase();
+
+/** Lists all BCP-47 language codes available for a recipe. */
+function languagesOf(recipe: Doc<"recipes">): string[] {
+  const codes = new Set<string>();
+  if (recipe.language) codes.add(normalizeLang(recipe.language));
+  for (const code of Object.keys(recipe.translations ?? {})) {
+    codes.add(normalizeLang(code));
+  }
+  return [...codes];
+}
+
+/**
+ * The text in the requested language, else in English, else as it was written.
+ * `resolveLanguage` on the site picks in the same order.
+ */
+function localize(recipe: Doc<"recipes">, lang?: string) {
+  const base = recipe.language ? normalizeLang(recipe.language) : undefined;
+  if (lang && lang.length <= MAX_LANG_LENGTH) {
+    const wanted = normalizeLang(lang);
+    const translations = Object.entries(recipe.translations ?? {});
+    for (const language of [wanted, wanted.split("-")[0], "en"]) {
+      if (language === base) break;
+      const found = translations.find(
+        ([code]) => normalizeLang(code) === language,
+      );
+      if (found) {
+        const { title, ingredients, steps } = found[1];
+        return { title, ingredients, steps, language };
+      }
+    }
+  }
+  return {
+    title: recipe.title,
+    ingredients: recipe.ingredients.map(({ name, amount }) => ({
+      name,
+      amount,
+    })),
+    steps: recipe.steps,
+    language: base,
+  };
+}
+
+/** Compares two versions in one language, never one text with a translation. */
+function changesBetween(
+  head: Doc<"recipes">,
+  version: Doc<"recipes">,
+  lang?: string,
+) {
+  const [from, to] = [localize(head, lang), localize(version, lang)];
+  return from.language === to.language
+    ? describeChanges(from, to)
+    : describeChanges(localize(head), localize(version));
+}
+
+/** All titles and ingredient names across base text and translations. */
+function searchableWords(recipe: Doc<"recipes">): string[] {
+  const words = [recipe.title, ...recipe.ingredients.map(({ name }) => name)];
+  for (const tr of Object.values(recipe.translations ?? {})) {
+    words.push(tr.title, ...tr.ingredients.map(({ name }) => name));
+  }
+  return words;
+}
+
+async function imageOf(ctx: QueryCtx, recipe: Doc<"recipes">) {
+  const url = recipe.imageId && (await ctx.storage.getUrl(recipe.imageId));
+  return url ? { url, isAi: recipe.imageIsAi ?? false } : null;
+}
+
+/**
+ * The version that stands for the dish. The original, unless it is private:
+ * then the first published version. Nothing of a private original is returned,
+ * so versions are compared with the head, never with an unpublished recipe.
+ */
+const headOf = (family: Doc<"recipes">[]) =>
+  family.find(({ parentId }) => !parentId) ??
+  family.reduce((a, b) => (b._creationTime < a._creationTime ? b : a));
+
+/** Best rated first, then the most rated, then the newest. */
+function versionsOf(
+  head: Doc<"recipes">,
+  family: Doc<"recipes">[],
+  lang?: string,
+): Version[] {
+  return family
+    .filter(({ _id }) => _id !== head._id)
+    .map((recipe) => ({ recipe, rating: ratingOf(recipe) }))
+    .sort(
+      (a, b) =>
+        (b.rating?.average ?? 0) - (a.rating?.average ?? 0) ||
+        (b.rating?.count ?? 0) - (a.rating?.count ?? 0) ||
+        b.recipe._creationTime - a.recipe._creationTime,
+    )
+    .map(({ recipe, rating }) => {
+      const localized = localize(recipe, lang);
+      return {
+        _id: recipe._id,
+        title: localized.title,
+        renamed: recipe.title !== head.title,
+        rating,
+        changes: changesBetween(head, recipe, lang),
+      };
+    });
+}
+
+/** All published dishes, each with its best forks. */
+export const cookbook = query({
+  args: { lang: v.optional(v.string()) },
+  returns: v.array(
+    v.object({
+      _id: v.id("recipes"),
+      title: v.string(),
+      servings: v.number(),
+      steps: v.number(),
+      tags: v.array(v.string()),
+      language: v.optional(v.string()),
+      languages: v.array(v.string()),
+      image: v.union(imageValidator, v.null()),
+      rating: v.union(ratingValidator, v.null()),
+      forkCount: v.number(),
+      topForks: v.array(versionValidator),
+      /** Printed in place of a photo. */
+      firstIngredients: v.array(v.string()),
+      /** Titles and ingredients of all versions, for the search. */
+      words: v.array(v.string()),
+    }),
+  ),
+  handler: async (ctx, { lang }) => {
+    const recipes = await ctx.db
+      .query("recipes")
+      .withIndex("by_visibility", (q) => q.eq("visibility", "public"))
+      .order("desc")
+      .take(MAX_RECIPES);
+
+    // Newest first, so a dish moves up when a version of it is published.
+    const families = new Map<Id<"recipes">, Doc<"recipes">[]>();
+    for (const recipe of recipes) {
+      const key = recipe.parentId ?? recipe._id;
+      const family = families.get(key);
+      if (family) family.push(recipe);
+      else families.set(key, [recipe]);
+    }
+    // An old original may lie beyond the newest versions.
+    if (recipes.length === MAX_RECIPES) {
+      for (const [id, family] of families) {
+        if (family.some(({ _id }) => _id === id)) continue;
+        const original = await getPublished(ctx, id);
+        if (original) family.push(original);
+      }
+    }
+
+    return await Promise.all(
+      [...families.values()].map(async (family) => {
+        const head = headOf(family);
+        const localized = localize(head, lang);
+        const versions = versionsOf(head, family, lang);
+        return {
+          _id: head._id,
+          title: localized.title,
+          servings: head.servings,
+          steps: localized.steps.length,
+          tags: head.tags,
+          ...(localized.language !== undefined
+            ? { language: localized.language }
+            : {}),
+          languages: languagesOf(head),
+          image: await imageOf(ctx, head),
+          rating: ratingOf(head),
+          forkCount: versions.length,
+          topForks: versions.slice(0, TOP_FORKS),
+          firstIngredients: localized.ingredients
+            .slice(0, 5)
+            .map((i) => i.name),
+          words: [...new Set(family.flatMap(searchableWords))],
+        };
+      }),
+    );
+  },
+});
+
+/** One published recipe with its lineage, or null. */
+export const recipe = query({
+  // A string, because the id comes from a link that may be mistyped.
+  args: { recipeId: v.string(), lang: v.optional(v.string()) },
+  returns: v.union(
+    v.object({
+      _id: v.id("recipes"),
+      ...recipeFields,
+      tags: v.array(v.string()),
+      language: v.optional(v.string()),
+      languages: v.array(v.string()),
+      image: v.union(imageValidator, v.null()),
+      rating: v.union(ratingValidator, v.null()),
+      /** The dish this is a version of. Null if it stands for the dish. */
+      head: v.union(
+        v.object({
+          _id: v.id("recipes"),
+          title: v.string(),
+          /** False if the original itself is not published. */
+          isOriginal: v.boolean(),
+        }),
+        v.null(),
+      ),
+      /** What differs from the head. */
+      changes: v.union(versionValidator.fields.changes, v.null()),
+      /** All other published versions of the dish, without the head. */
+      versions: v.array(versionValidator),
+    }),
+    v.null(),
+  ),
+  handler: async (ctx, { recipeId, lang }) => {
+    const found = await getPublished(ctx, recipeId);
+    if (!found) return null;
+
+    const rootId = found.parentId ?? found._id;
+    const original = found.parentId
+      ? await getPublished(ctx, found.parentId)
+      : found;
+    const forks = await ctx.db
+      .query("recipes")
+      .withIndex("by_visibility_and_parent", (q) =>
+        q.eq("visibility", "public").eq("parentId", rootId),
+      )
+      .take(MAX_VERSIONS);
+    const family = original ? [original, ...forks] : forks;
+    // Beyond the limit, the recipe itself may be missing.
+    if (!family.some(({ _id }) => _id === found._id)) family.push(found);
+
+    const head = headOf(family);
+    const isHead = head._id === found._id;
+    const localizedFound = localize(found, lang);
+    const localizedHead = isHead ? localizedFound : localize(head, lang);
+    return {
+      _id: found._id,
+      title: localizedFound.title,
+      servings: found.servings,
+      ingredients: localizedFound.ingredients,
+      steps: localizedFound.steps,
+      tags: found.tags,
+      ...(localizedFound.language !== undefined
+        ? { language: localizedFound.language }
+        : {}),
+      languages: languagesOf(found),
+      image: await imageOf(ctx, found),
+      rating: ratingOf(found),
+      head: isHead
+        ? null
+        : {
+            _id: head._id,
+            title: localizedHead.title,
+            isOriginal: !head.parentId,
+          },
+      changes: isHead ? null : changesBetween(head, found, lang),
+      versions: versionsOf(head, family, lang).filter(
+        (other) => other._id !== found._id,
+      ),
+    };
+  },
+});

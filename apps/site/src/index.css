@@ -1,0 +1,352 @@
+@import "tailwindcss";
+@import "./fonts.css";
+
+@theme {
+  --font-sans: "Encode Sans Condensed", "Arial Narrow", sans-serif;
+  --color-chilli: #c81d1f;
+  --color-yolk: #ffc629;
+  --color-ink: #14110f;
+  --color-soft: #57504b;
+  --color-ground: #f4f3f0;
+  --color-rule: #dcd7cf;
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    accent-color: var(--color-chilli);
+    scrollbar-color: var(--color-ink) var(--color-ground);
+    /* Room for the sticky bar when a link jumps to a section. */
+    scroll-padding-top: 6rem;
+  }
+
+  body {
+    color: var(--color-ink);
+    background: var(--color-ground);
+    caret-color: var(--color-chilli);
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    color: var(--color-ink);
+    background: var(--color-yolk);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  .on-chilli :focus-visible {
+    outline-color: #fff;
+  }
+
+  /* Focused by script after a page change, not by the reader. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+/* The same printed block as in the kitchen: pressing it closes the edge. */
+@utility printed-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 3px solid var(--color-ink);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--color-ink);
+  font-weight: 700;
+  transition:
+    translate 120ms var(--ease-settle),
+    box-shadow 120ms var(--ease-settle);
+
+  &:hover:not(:disabled) {
+    translate: 1px 1px;
+    box-shadow: 3px 3px 0 var(--color-ink);
+  }
+
+  &:active:not(:disabled) {
+    translate: 3px 3px;
+    box-shadow: 1px 1px 0 var(--color-ink);
+  }
+
+  &:disabled {
+    color: var(--color-soft);
+    border-color: var(--color-soft);
+    box-shadow: none;
+    cursor: default;
+  }
+}
+
+@utility text-link {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+
+  &:hover {
+    text-decoration-thickness: 3px;
+  }
+}
+
+@utility field {
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  font-size: 1.125rem;
+  background: #fff;
+  border: 3px solid var(--color-ink);
+  border-radius: 12px;
+
+  &::placeholder {
+    color: var(--color-soft);
+  }
+}
+
+/* Words of any language, with compounds longer than a phone is wide. */
+@utility words {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  /* Only long compounds, and never into stumps. */
+  hyphenate-limit-chars: 13 5 4;
+}
+
+@layer components {
+  /* Black tab with the slanted end that names the box below it. */
+  .tab {
+    display: inline-block;
+    padding: 0.2em 1.4em 0.2em 0.7em;
+    color: #fff;
+    background: var(--color-ink);
+    border-radius: 8px 0 0 0;
+    clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 100%, 0 100%);
+  }
+
+  .box {
+    background: #fff;
+    border: 3px solid var(--color-ink);
+    border-radius: 12px;
+  }
+
+  .tab + .box {
+    margin-top: -1px;
+    border-top-left-radius: 0;
+  }
+
+  /* An ingredient the step needs. Flat, because it is read, not changed. */
+  .needed {
+    padding: 0.02em 0.22em 0.06em;
+    color: inherit;
+    background: var(--color-yolk);
+    border-radius: 5px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .timer {
+    background-color: var(--color-yolk);
+    background-image: radial-gradient(
+      circle,
+      rgb(200 110 0 / 0.28) 1px,
+      transparent 1.4px
+    );
+    background-size: 6px 6px;
+    border: 2px solid var(--color-ink);
+    border-radius: 8px;
+  }
+}
+
+/* The first ingredients in packet print, where a dish has no photo. */
+@layer components {
+  .photo {
+    --cap: 3rem;
+  }
+}
+
+.poster {
+  container-type: inline-size;
+}
+
+.poster li {
+  /* As wide as the frame allows, by the length of the word. */
+  font-size: min(var(--cap), 158cqi / var(--length));
+}
+
+.dish-title {
+  container-type: inline-size;
+}
+
+.dish-title h1 {
+  font-size: clamp(
+    1.75rem,
+    168cqi / var(--longest),
+    min(var(--largest), 13.4cqi)
+  );
+}
+
+/* Shrinks for a long word before the word has to break. */
+.tile-text {
+  container-type: inline-size;
+}
+
+.tile-title {
+  font-size: clamp(1.25rem, 172cqi / var(--longest), var(--largest));
+}
+
+.bento {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  background: #fff;
+  border: 3px solid var(--color-ink);
+  border-radius: 16px;
+  transition:
+    translate 160ms var(--ease-settle),
+    box-shadow 160ms var(--ease-settle);
+}
+
+.tile-wide {
+  box-shadow: 5px 5px 0 var(--color-ink);
+}
+
+.tile .photo {
+  height: 12rem;
+  border-bottom: 3px solid var(--color-ink);
+}
+
+.tile .poster li:nth-child(n + 4) {
+  display: none;
+}
+
+@media (hover: hover) {
+  .tile:hover {
+    translate: -2px -2px;
+    box-shadow: 5px 5px 0 var(--color-ink);
+  }
+
+  .tile-wide:hover {
+    box-shadow: 7px 7px 0 var(--color-ink);
+  }
+}
+
+/* A press on a fork inside the tile is not a press on the tile. */
+.tile:active:not(:has(.fork:active)) {
+  translate: 2px 2px;
+  box-shadow: 1px 1px 0 var(--color-ink);
+}
+
+.tile:has(.dish-link:focus-visible) {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 5px;
+}
+
+@media (width >= 44rem) {
+  .bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+  }
+
+  .tile-wide {
+    grid-column: span 2;
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    min-height: 22.5rem;
+  }
+
+  .tile-wide .photo {
+    --cap: 4rem;
+    height: auto;
+    border-right: 3px solid var(--color-ink);
+    border-bottom: 0;
+  }
+
+  .tile-wide .poster li:nth-child(n + 4) {
+    display: list-item;
+  }
+}
+
+@media (width >= 66rem) {
+  .bento {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The only dish there is: no empty column beside it. */
+  .tile-wide:only-child {
+    grid-column: span 3;
+  }
+}
+
+.skeleton {
+  background: var(--color-rule);
+  border-radius: 6px;
+  animation: skeleton 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Opening a dish: its photo and title grow from the tile into the sheet. */
+::view-transition-group(dish-photo),
+::view-transition-group(dish-title) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-settle);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+/* The two states have different shapes, so they fill the moving frame. */
+::view-transition-old(dish-photo),
+::view-transition-new(dish-photo) {
+  height: 100%;
+  object-fit: cover;
+}
+
+::view-transition-old(dish-title),
+::view-transition-new(dish-title) {
+  width: auto;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .printed-button {
+    transition: none;
+  }
+
+  .skeleton {
+    animation: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none;
+  }
+}

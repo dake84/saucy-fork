@@ -1,34 +1,63 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { Entrance } from "./Entrance";
 import CookMode from "./CookMode";
+import { OpenRecipe } from "./cook/OpenRecipe";
+import { loadSession, storeSession, type Session } from "./cook/session";
+
+/** Opens the recipe from `?recipe=<id>`, else the one cooked last. */
+function Kitchen({ onSignIn }: { onSignIn: () => void }) {
+  const [stored] = useState(loadSession);
+  const [recipeId] = useState(() =>
+    new URLSearchParams(location.search).get("recipe"),
+  );
+  const [session, setSession] = useState<Session | null>(
+    recipeId && recipeId !== stored.recipeId ? null : stored,
+  );
+
+  const open = useCallback((opened: Session) => {
+    // A reload must bring back what is on the stove, not ask again.
+    const url = new URL(location.href);
+    if (opened.recipeId) url.searchParams.set("recipe", opened.recipeId);
+    else url.searchParams.delete("recipe");
+    history.replaceState(null, "", url);
+    storeSession(opened);
+    setSession(opened);
+  }, []);
+
+  if (!session) {
+    return (
+      <OpenRecipe
+        recipeId={recipeId!}
+        running={stored}
+        onOpen={open}
+        onSignIn={onSignIn}
+      />
+    );
+  }
+  return <CookMode initial={session} onSignIn={onSignIn} />;
+}
+
+/**
+ * Remembers that this browser was let in, so a reload at the stove works
+ * without a connection. It protects nothing: the backend checks each request.
+ */
+const ENTERED = "entered";
 
 export default function App() {
-  const [passcode, setPasscode] = useState(
-    () => localStorage.getItem("passcode") ?? "",
+  const [entered, setEntered] = useState(
+    () => localStorage.getItem(ENTERED) !== null,
   );
-  if (passcode) return <CookMode passcode={passcode} />;
-
+  const enter = useCallback(() => {
+    localStorage.setItem(ENTERED, "yes");
+    setEntered(true);
+  }, []);
+  if (!entered) return <Entrance onEnter={enter} />;
   return (
-    <form
-      className="mx-auto flex max-w-xl flex-col gap-3 p-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const value = new FormData(event.currentTarget).get(
-          "passcode",
-        ) as string;
-        localStorage.setItem("passcode", value);
-        setPasscode(value);
+    <Kitchen
+      onSignIn={() => {
+        localStorage.removeItem(ENTERED);
+        setEntered(false);
       }}
-    >
-      <h1 className="text-3xl font-bold">Saucy Fork · Kitchen</h1>
-      <input
-        name="passcode"
-        type="password"
-        required
-        aria-label="Passcode"
-        placeholder="Passcode"
-        className="rounded border p-2"
-      />
-      <button className="rounded border p-2">Enter</button>
-    </form>
+    />
   );
 }

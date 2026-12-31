@@ -10,8 +10,6 @@ export default defineConfig([
   {
     ignores: [
       "**/dist",
-      "**/.next",
-      "**/next-env.d.ts",
       "**/vite.config.ts",
       "eslint.config.js",
       "packages/backend/convex/_generated",
@@ -74,9 +72,4 @@ export default defineConfig([
     },
   },
   ...convexPlugin.configs.recommended,
-  {
-    // Next.js pages and layouts export metadata next to the component.
-    files: ["apps/site/app/**/*.tsx"],
-    rules: { "react-refresh/only-export-components": "off" },
-  },
 ]);

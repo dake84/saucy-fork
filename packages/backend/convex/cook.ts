@@ -1,117 +1,265 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { sampleRecipe } from "./sampleRecipe";
+import {
+  applyChange,
+  parseChange,
+  parseRecipe,
+  parseTimer,
+  type ChatRequest,
+  type CookEvent,
+} from "./cooking";
 
-export type ChatTurn = { role: "user" | "assistant"; text: string };
-
-export type CookEvent =
-  | { type: "text"; delta: string }
-  | { type: "step"; index: number }
-  | { type: "timer"; minutes: number; label: string }
-  | { type: "note"; text: string }
-  | { type: "error"; message: string }
-  | { type: "done" };
-
-const SYSTEM = `You are the voice of a cooking app. The cook stands at the stove and hears your answer read aloud.
-Answer in the language the cook speaks, German by default. Use one to three short spoken sentences.
+const SYSTEM = `You are the sous-chef in a cooking app. The cook stands at the stove and hears your answer read aloud.
+Be terse: one or two short spoken sentences, reasons only when asked, no stories, no praise.
+Answer in the language the cook speaks, German by default. A message in square brackets comes from a button, so keep the language of the conversation.
 Plain text only: no lists, markdown or emojis. Write units as words ("Gramm", "Esslöffel").
 When you move to another step, call goToStep and then say what to do.
-When asked how to refine the dish, suggest one or two concrete changes using the ingredients or common pantry items.
-Call saveNote only when the cook asks you to remember something or agrees to a change.
 
-Recipe:
-${JSON.stringify(sampleRecipe, null, 2)}`;
+Changing the recipe:
+- Never suggest a change unasked. When asked how to refine the dish, name one or two concrete ideas in words.
+- When the cook wants something changed, picks one of your ideas or has an ingredient to use up, call proposeChange. It shows the change on the recipe; nothing is changed yet.
+- Then say in one sentence what would change and ask whether to do it.
+- Change everything that has to follow: the amounts, the step texts, the times and the timers. Prefer the current and later steps, because earlier ones are done.
+- In step texts keep every word that does not have to change, and keep the language of the recipe.
+- A change applies only after the cook's yes. When a change is proposed and the cook clearly agrees or declines, call answerChange. When they want it different, call proposeChange again with the whole change.
+- Steps cannot be added or removed. Put new work into an existing step.
+- Call saveNote only when the cook asks you to remember something.
 
-const tools: Anthropic.Beta.BetaTool[] = [
-  {
-    name: "goToStep",
-    description:
-      "Show another recipe step on screen. Steps are numbered from 1.",
-    eager_input_streaming: true,
-    input_schema: {
-      type: "object",
-      properties: { step: { type: "integer" } },
-      required: ["step"],
-    },
+After the last step comes the closing talk. Take one topic at a time, and drop a topic the cook does not care about:
+1. What to do differently next time. Save the answer with saveNote.
+2. What is left over, cooked or raw, and what to make of it. If the cook wants to keep an idea, call saveDraft with the full recipe.
+3. Only if the recipe was changed: whether to publish this version. Call setPublish only after a clear yes or no.
+When everything is settled or the cook wants to stop, call finishCooking.`;
+
+const stepNumber = { type: "integer", description: "Counted from 1." };
+const timerSchema = {
+  type: "object",
+  properties: {
+    label: { type: "string", description: "One word, e.g. the ingredient." },
+    minutes: { type: "number" },
   },
-  {
-    name: "startTimer",
-    description: "Start a kitchen timer.",
-    eager_input_streaming: true,
-    input_schema: {
-      type: "object",
-      properties: { minutes: { type: "number" }, label: { type: "string" } },
-      required: ["minutes", "label"],
+  required: ["label", "minutes"],
+};
+const names = {
+  type: "array",
+  items: { type: "string" },
+  description: "Names of all ingredients the step needs, exactly as listed.",
+};
+
+const tool = (
+  name: string,
+  description: string,
+  properties: Record<string, unknown> = {},
+  required = Object.keys(properties),
+): Anthropic.Beta.BetaTool => ({
+  name,
+  description,
+  eager_input_streaming: true,
+  input_schema: { type: "object", properties, required },
+});
+
+const tools = [
+  tool("goToStep", "Show another recipe step on screen.", { step: stepNumber }),
+  tool("startTimer", "Start a kitchen timer.", timerSchema.properties),
+  tool("stopTimer", "Stop a running or ringing timer.", {
+    label: { type: "string", description: "The label of the timer." },
+  }),
+  tool("saveNote", "Save a note for the next time this dish is cooked.", {
+    text: { type: "string" },
+  }),
+  tool(
+    "proposeChange",
+    "Show a change to the recipe for the cook to accept or decline. Replaces a change that is still proposed.",
+    {
+      summary: { type: "string", description: "The change in a few words." },
+      ingredients: {
+        type: "array",
+        description: "Only new, changed or removed ingredients.",
+        items: {
+          type: "object",
+          properties: {
+            name: {
+              type: "string",
+              description: "Exactly as listed; a new name adds an ingredient.",
+            },
+            amount: {
+              type: ["string", "null"],
+              description:
+                'The new total amount in short form, e.g. "200 g" or "2½ EL". null removes the ingredient.',
+            },
+          },
+          required: ["name", "amount"],
+        },
+      },
+      steps: {
+        type: "array",
+        description: "Only steps that change.",
+        items: {
+          type: "object",
+          properties: {
+            step: stepNumber,
+            text: { type: "string", description: "The full new step text." },
+            uses: names,
+            timer: {
+              ...timerSchema,
+              type: ["object", "null"],
+              description: "The new timer. null removes it.",
+            },
+          },
+          required: ["step"],
+        },
+      },
     },
-  },
-  {
-    name: "saveNote",
-    description: "Save a note for the next time this dish is cooked.",
-    eager_input_streaming: true,
-    input_schema: {
-      type: "object",
-      properties: { text: { type: "string" } },
-      required: ["text"],
+    ["summary"],
+  ),
+  tool("answerChange", "Accept or decline the proposed change.", {
+    accept: { type: "boolean" },
+  }),
+  tool("saveDraft", "Keep a leftover idea as a private draft recipe.", {
+    title: { type: "string" },
+    servings: { type: "integer" },
+    ingredients: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { name: { type: "string" }, amount: { type: "string" } },
+        required: ["name", "amount"],
+      },
     },
-  },
+    steps: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { text: { type: "string" }, uses: names },
+        required: ["text", "uses"],
+      },
+    },
+  }),
+  tool("setPublish", "Set whether this changed version is published.", {
+    publish: { type: "boolean" },
+  }),
+  tool(
+    "finishCooking",
+    "While cooking: end the last step and start the closing talk. In the closing talk: save everything and end.",
+  ),
 ];
 
+type Outcome = { result: string; isError?: boolean };
+const invalid = (result: string): Outcome => ({ result, isError: true });
+
+/** Tool inputs stream unchecked, so every tool validates its own. */
 function runTool(
   name: string,
   input: unknown,
+  state: ChatRequest,
   emit: (event: CookEvent) => void,
-): { result: string; isError?: boolean } {
+): Outcome {
   const args = (input ?? {}) as Record<string, unknown>;
-  if (name === "goToStep") {
-    const step = args.step;
-    if (
-      typeof step === "number" &&
-      Number.isInteger(step) &&
-      step >= 1 &&
-      step <= sampleRecipe.steps.length
-    ) {
-      emit({ type: "step", index: step - 1 });
-      return { result: sampleRecipe.steps[step - 1] };
+  const { recipe } = state;
+  switch (name) {
+    case "goToStep": {
+      const index = (args.step as number) - 1;
+      if (!Number.isInteger(index) || !recipe.steps[index]) break;
+      emit({ type: "step", index });
+      return { result: recipe.steps[index].text };
     }
-  }
-  if (name === "startTimer") {
-    const { minutes, label } = args;
-    if (
-      typeof minutes === "number" &&
-      minutes > 0 &&
-      typeof label === "string"
-    ) {
-      emit({ type: "timer", minutes, label });
+    case "startTimer": {
+      const timer = parseTimer(args);
+      if (!timer) break;
+      emit({ type: "timer", ...timer });
       return { result: "Timer started." };
     }
+    case "stopTimer": {
+      const { label } = args;
+      if (!state.timers.some((timer) => timer.label === label)) {
+        return invalid("There is no timer with this label.");
+      }
+      emit({ type: "stopTimer", label: label as string });
+      return { result: "Timer stopped." };
+    }
+    case "saveNote": {
+      if (typeof args.text !== "string" || !args.text.trim()) break;
+      emit({ type: "note", text: args.text.slice(0, 500) });
+      return { result: "Note saved." };
+    }
+    case "proposeChange": {
+      const steps = Array.isArray(args.steps)
+        ? args.steps.map((item: Record<string, unknown> | null) => ({
+            ...item,
+            index: Number(item?.step) - 1,
+          }))
+        : args.steps;
+      const change = parseChange({ ...args, steps }, recipe);
+      if (typeof change === "string") return invalid(change);
+      state.proposal = change;
+      emit({ type: "proposal", change });
+      return { result: "The change is on screen. Ask the cook for a yes." };
+    }
+    case "answerChange": {
+      if (typeof args.accept !== "boolean") break;
+      if (!state.proposal) return invalid("No change is proposed.");
+      if (args.accept) {
+        state.recipe = applyChange(recipe, state.proposal);
+        state.changed = true;
+      }
+      state.proposal = null;
+      emit({ type: "answer", accept: args.accept });
+      return { result: args.accept ? "Recipe changed." : "Nothing changed." };
+    }
+    case "saveDraft": {
+      const draft = parseRecipe(args);
+      if (!draft) break;
+      emit({ type: "draft", recipe: draft });
+      return { result: "Draft saved." };
+    }
+    case "setPublish": {
+      if (typeof args.publish !== "boolean") break;
+      if (state.phase !== "closing" || !state.changed) {
+        return invalid("Only a changed recipe can be published, at the end.");
+      }
+      emit({ type: "publish", publish: args.publish });
+      return { result: args.publish ? "Will be published." : "Stays private." };
+    }
+    case "finishCooking": {
+      emit({ type: "finish" });
+      if (state.phase === "closing") return { result: "Saved." };
+      state.phase = "closing";
+      return { result: "The closing talk starts. Ask the first question." };
+    }
   }
-  if (name === "saveNote" && typeof args.text === "string" && args.text) {
-    emit({ type: "note", text: args.text });
-    return { result: "Note saved." };
-  }
-  return { result: "Invalid tool call.", isError: true };
+  return invalid("Invalid tool call.");
+}
+
+function describe(state: ChatRequest): string {
+  const { phase, step, recipe, proposal, timers, notes } = state;
+  const clock = (seconds: number) =>
+    seconds > 0
+      ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} left`
+      : "ringing";
+  return `<state>
+${phase === "closing" ? "Closing talk" : `Current step: ${step + 1} of ${recipe.steps.length}`}
+Recipe changed while cooking: ${state.changed ? "yes" : "no"}
+Proposed change waiting for an answer: ${proposal ? JSON.stringify(proposal) : "none"}
+Timers: ${timers.map((timer) => `${timer.label} ${clock(timer.secondsLeft)}`).join("; ") || "none"}
+Notes: ${notes.join("; ") || "none"}
+</state>`;
 }
 
 export async function cookReply(
   apiKey: string,
-  history: ChatTurn[],
-  step: number,
-  notes: string[],
+  request: ChatRequest,
   emit: (event: CookEvent) => void,
 ): Promise<void> {
   const client = new Anthropic({ apiKey });
-  const messages: Anthropic.Beta.BetaMessageParam[] = history.map((turn) => ({
-    role: turn.role,
-    content: turn.text,
-  }));
+  const state = { ...request };
+  const messages: Anthropic.Beta.BetaMessageParam[] = state.history.map(
+    (turn) => ({ role: turn.role, content: turn.text }),
+  );
   // Volatile state goes last so the system prompt and tools stay cacheable.
-  const last = messages[messages.length - 1];
-  last.content = [
-    {
-      type: "text",
-      text: `[Current step: ${step + 1} of ${sampleRecipe.steps.length}. Saved notes: ${notes.join("; ") || "none"}]`,
-    },
-    { type: "text", text: history[history.length - 1].text },
+  messages[messages.length - 1].content = [
+    { type: "text", text: describe(state) },
+    { type: "text", text: state.history[state.history.length - 1].text },
   ];
+  const system = `${SYSTEM}\n\nThe recipe as it stands:\n${JSON.stringify(state.recipe, null, 2)}`;
 
   for (let round = 0; round < 4; round++) {
     const stream = client.beta.messages.stream({
@@ -121,7 +269,7 @@ export async function cookReply(
       fallbacks: "default",
       output_config: { effort: "low" },
       cache_control: { type: "ephemeral" },
-      system: SYSTEM,
+      system,
       tools,
       messages,
     });
@@ -138,7 +286,12 @@ export async function cookReply(
       content: message.content
         .filter((block) => block.type === "tool_use")
         .map((block) => {
-          const { result, isError } = runTool(block.name, block.input, emit);
+          const { result, isError } = runTool(
+            block.name,
+            block.input,
+            state,
+            emit,
+          );
           return {
             type: "tool_result" as const,
             tool_use_id: block.id,

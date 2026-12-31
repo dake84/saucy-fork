@@ -6,14 +6,27 @@
   "exports": {
     "./api": "./convex/_generated/api.js",
     "./dataModel": "./convex/_generated/dataModel.d.ts",
+    "./cooking": "./convex/cooking.ts",
+    "./lineage": "./convex/lineage.ts",
+    "./reviewLimits": "./convex/reviewLimits.ts",
     "./sampleRecipe": "./convex/sampleRecipe.ts"
   },
   "scripts": {
     "dev": "convex dev",
-    "typecheck": "tsc -p convex/tsconfig.json"
+    "typecheck": "tsc -p convex/tsconfig.json",
+    "test": "vitest run",
+    "upload:site": "static-hosting upload --component siteHosting --dist ../../apps/site/dist --build-command 'npm run build -w @saucy-fork/site'",
+    "upload:kitchen": "static-hosting upload --component kitchenHosting --dist ../../apps/kitchen/dist --build-command 'npm run build -w @saucy-fork/kitchen'"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@convex-dev/rate-limiter": "^0.5.0",
+    "@convex-dev/static-hosting": "^0.2.2",
     "convex": "^1.52.0"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "convex-test": "^0.0.76",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,18 +1,177 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+export const ingredientCategoryValidator = v.union(
+  v.literal("protein"),
+  v.literal("vegetable"),
+  v.literal("fruit"),
+  v.literal("carb"),
+  v.literal("dairy"),
+  v.literal("sauce"),
+  v.literal("spice"),
+  v.literal("oil"),
+  v.literal("herb"),
+  v.literal("nut_seed"),
+  v.literal("sweet"),
+  v.literal("other"),
+);
+
+export const ingredientRoleValidator = v.union(
+  v.literal("main"),
+  v.literal("aromatic"),
+  v.literal("sauce"),
+  v.literal("topping"),
+  v.literal("side"),
+);
+
+export const storedIngredientValidator = v.object({
+  name: v.string(),
+  amount: v.string(),
+  ingredientId: v.optional(v.id("ingredients")),
+});
+
+export const recipeFields = {
+  title: v.string(),
+  servings: v.number(),
+  ingredients: v.array(v.object({ name: v.string(), amount: v.string() })),
+  steps: v.array(
+    v.object({
+      text: v.string(),
+      /** Names of the ingredients this step needs. */
+      uses: v.array(v.string()),
+      timer: v.optional(v.object({ label: v.string(), minutes: v.number() })),
+    }),
+  ),
+};
+
+/** Localized text of a recipe for a BCP-47 language code (e.g. "en", "fr"). */
+export const recipeTranslationValidator = v.object({
+  title: v.string(),
+  ingredients: v.array(v.object({ name: v.string(), amount: v.string() })),
+  steps: recipeFields.steps,
+});
+
+export const transcriptFields = {
+  /** When it was said, in milliseconds. Unique within a session. */
+  at: v.number(),
+  role: v.union(v.literal("user"), v.literal("assistant")),
+  text: v.string(),
+  /** What the app did with it. */
+  outcome: v.union(
+    v.literal("command"),
+    v.literal("question"),
+    v.literal("ignored"),
+    v.literal("answer"),
+  ),
+};
+
 export default defineSchema({
+  /** Canonical ingredient entities in the cookbook's ingredient database. */
+  ingredients: defineTable({
+    name: v.string(),
+    /** Normalized lowercase key for deduplication and lookup. */
+    key: v.string(),
+    category: ingredientCategoryValidator,
+    /** Pantry staple (oil, spice, sauce, dry good) vs. fresh ingredient. */
+    pantry: v.boolean(),
+    aliases: v.optional(v.array(v.string())),
+    /** Localized display names keyed by BCP-47 language code (e.g. "de", "en", "fr"). */
+    names: v.optional(v.record(v.string(), v.string())),
+  })
+    .index("by_key", ["key"])
+    .index("by_category", ["category"]),
+
   recipes: defineTable({
+    ...recipeFields,
+    ingredients: v.array(storedIngredientValidator),
     owner: v.string(),
-    title: v.string(),
-    ingredients: v.array(v.string()),
-    steps: v.array(v.string()),
-    servings: v.number(),
     tags: v.array(v.string()),
     visibility: v.union(v.literal("draft"), v.literal("public")),
+    /** BCP-47 language code of the primary recipe text (e.g. "de", "en"). */
+    language: v.optional(v.string()),
+    /** Additional languages keyed by BCP-47 code (e.g. "en", "fr", "es"). */
+    translations: v.optional(v.record(v.string(), recipeTranslationValidator)),
+    /** The original this one is a version of. Never a version itself. */
     parentId: v.optional(v.id("recipes")),
     imageId: v.optional(v.id("_storage")),
+    /** The picture is generated. Every page that shows it must say so. */
+    imageIsAi: v.optional(v.boolean()),
+    /** Totals over the `ratings` of this version, kept by `reviews.rate`. */
+    ratings: v.optional(v.object({ count: v.number(), sum: v.number() })),
   })
+    // Sorted by creation, which the index below is not.
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes
     .index("by_visibility", ["visibility"])
-    .index("by_owner", ["owner"]),
+    .index("by_visibility_and_parent", ["visibility", "parentId"])
+    .index("by_owner_and_title", ["owner", "title"]),
+
+  /** Join table linking recipes to canonical ingredient entities. */
+  recipeIngredients: defineTable({
+    recipeId: v.id("recipes"),
+    ingredientId: v.id("ingredients"),
+    amount: v.string(),
+    role: v.optional(ingredientRoleValidator),
+    optional: v.optional(v.boolean()),
+  })
+    .index("by_recipe", ["recipeId"])
+    .index("by_ingredient", ["ingredientId"]),
+
+  /** One entry per finished cooking. Always private. */
+  cookings: defineTable({
+    owner: v.string(),
+    /** Set by the app, so a repeated request is not stored twice. */
+    sessionId: v.string(),
+    recipeId: v.id("recipes"),
+    /** What this cooking created, so that saving it again replaces it. */
+    versionId: v.optional(v.id("recipes")),
+    noteIds: v.optional(v.array(v.id("notes"))),
+    draftId: v.optional(v.id("recipes")),
+  }).index("by_owner_and_session", ["owner", "sessionId"]),
+
+  /** What to do differently next time. Always private. */
+  notes: defineTable({
+    owner: v.string(),
+    recipeId: v.id("recipes"),
+    text: v.string(),
+  }).index("by_recipe", ["recipeId"]),
+
+  /** What was said while cooking. Always private, deleted after 30 days. */
+  transcripts: defineTable({
+    ...transcriptFields,
+    owner: v.string(),
+    sessionId: v.string(),
+  }).index("by_owner_and_session_and_at", ["owner", "sessionId", "at"]),
+
+  /** One per visitor and version. The author is a WorkOS user id. */
+  ratings: defineTable({
+    recipeId: v.id("recipes"),
+    author: v.string(),
+    stars: v.number(),
+  })
+    .index("by_recipe_and_author", ["recipeId", "author"])
+    .index("by_author", ["author"]),
+
+  /** One per visitor account. The user id is WorkOS's. */
+  profiles: defineTable({
+    userId: v.string(),
+    name: v.string(),
+    language: v.optional(v.string()),
+    /** WorkOS was asked to delete the account, the outcome is not known. */
+    deleting: v.optional(v.boolean()),
+    /** Set for a short while after the account was deleted. */
+    deleted: v.optional(v.boolean()),
+  }).index("by_user", ["userId"]),
+
+  /**
+   * Public, except for the author. Shown with the author's current display
+   * name; `name` is what stands there without a profile.
+   */
+  comments: defineTable({
+    recipeId: v.id("recipes"),
+    author: v.string(),
+    name: v.string(),
+    text: v.string(),
+  })
+    .index("by_recipe", ["recipeId"])
+    .index("by_author", ["author"]),
 });

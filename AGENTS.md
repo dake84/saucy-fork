@@ -7,7 +7,7 @@ recipe hands-free at the stove. Recipes you publish appear on a public recipe si
 ## Layout
 
 - `apps/kitchen` – cooking app (Vite, React, Tailwind): voice, chat, cook mode
-- `apps/site` – public recipe site (Next.js, server rendered)
+- `apps/site` – public recipe site (Vite, React)
 - `packages/backend` – Convex schema and functions, shared by both apps. Import as
   `@saucy-fork/backend/api`; `convex/_generated` is generated but committed.
 
@@ -15,7 +15,15 @@ recipe hands-free at the stove. Recipes you publish appear on a public recipe si
 
 - `npm run dev` – all apps and `convex dev`
 - `npm run typecheck && npm run lint && npm run build` – must pass before a change is done
+- `npm run test -w @saucy-fork/backend` – what the public site may read and write
 - `npm install <pkg> -w @saucy-fork/<workspace>` – add a dependency
+- `npm run upload:site -w @saucy-fork/backend` (or `upload:kitchen`) – publish an app to the dev
+  deployment's `convex.site`; add `-- --prod` only with the owner's approval
+
+## Hosting
+
+Convex serves both apps (`@convex-dev/static-hosting`): the site at `/`, the kitchen app at
+`/kitchen/`, our HTTP routes under `/api`. Load files from `public/` via `import.meta.env.BASE_URL`.
 
 ## Rules
 
