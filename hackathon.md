@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T14:18:30Z
+- **Last updated:** 2026-12-31T14:24:17Z
 
 ## Partner evidence
 
@@ -146,3 +146,11 @@ get the note from `dishImages:addAiNotes`, which the README says to run once per
 (`packages/backend/convex/imageVariants.ts`, `packages/backend/convex/dishImages.ts`,
 `packages/backend/convex/recipes.ts`, `packages/backend/convex/dishImages.test.ts`, `README.md`).
 Tests are in the repository; this change has not run against a deployment yet.
+
+### 2026-12-31 - 27cfd2a
+The recipe lookup for the test cook account now answers a draft the same way as a recipe
+that does not exist, so that account sees only published recipes in its cook sessions.
+Owners still open their own drafts. Two backend tests cover both cases; they are in the
+repository, and no run of them is shown for this entry
+(`packages/backend/convex/http.ts`, `packages/backend/convex/recipes.ts`,
+`packages/backend/convex/kitchenLimits.test.ts`).
