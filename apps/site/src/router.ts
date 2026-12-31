@@ -73,6 +73,8 @@ const positions = new Map<string, number>();
 const entryKey = () =>
   (history.state as { key?: string } | null)?.key ?? "first";
 let shownEntry = entryKey();
+/** The link that led away from each history entry, to focus on the way back. */
+const followed = new Map<string, string>();
 addEventListener("scroll", () => positions.set(shownEntry, scrollY), {
   passive: true,
 });
@@ -88,10 +90,17 @@ function show(next: Route, animate: boolean) {
         : null;
     if (forks && position === undefined) forks.scrollIntoView();
     else scrollTo({ top: position ?? 0, behavior: "instant" });
-    // Tells screen readers about the new page and keeps Tab at its start.
-    document
-      .querySelector<HTMLElement>("[data-page-start]")
-      ?.focus({ preventScroll: true });
+    // Back on a page, the reader goes on from the link they left it by. A new
+    // page is announced to screen readers and Tab begins at its start.
+    const left = followed.get(shownEntry);
+    const link = left
+      ? document.querySelector<HTMLElement>(
+          `main a[href="${CSS.escape(left)}"]`,
+        )
+      : null;
+    (link ?? document.querySelector<HTMLElement>("[data-page-start]"))?.focus({
+      preventScroll: true,
+    });
   };
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (animate && !calm && "startViewTransition" in document) {
@@ -104,6 +113,7 @@ export function navigate(path: string, opens: string | null = null) {
   // The tile needs its transition name before the old page is captured.
   flushSync(() => setRoute({ ...route, opened: opens }));
   const key = crypto.getRandomValues(new Uint32Array(1))[0].toString();
+  followed.set(shownEntry, href(path));
   history.pushState({ key }, "", href(path));
   show({ page: readPage(), opened: opens }, true);
 }

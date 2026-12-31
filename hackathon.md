@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T01:53:32Z
+- **Last updated:** 2026-12-31T02:03:12Z
 
 ## Partner evidence
 
@@ -52,6 +52,14 @@ accounts can delete their account. Fixed repeated saving, fork names and languag
 kitchen state lost on save or reload. The CI commit beabe2f is the one logged above
 (`packages/backend/convex/accounts.ts`, `packages/backend/convex/auth.config.ts`,
 `apps/kitchen/src/Login.tsx`, `apps/kitchen/src/App.tsx`).
+
+### 2026-12-31 - 5b08b88
+The recipe site keeps its page and focus steady. Switching the language keeps the
+current content on screen until the new one loads, and going back from a recipe
+focuses the link that opened it at the same scroll position. The tag bar keeps its
+height on first load, and the selected tag gets a frame in forced colors
+(`apps/site/src/App.tsx`, `apps/site/src/RecipePage.tsx`, `apps/site/src/router.ts`,
+`apps/site/src/useLatest.ts`).
 
 ### 2026-12-31 - 5766bbd
 Added the kitchen start page: the cook's own dishes, a planner for the next cooking, and
