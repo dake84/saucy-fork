@@ -31,6 +31,16 @@ recipe hands-free at the stove. Recipes you publish appear on a public recipe si
 Convex serves both apps (`@convex-dev/static-hosting`): the site at `/`, the kitchen app at
 `/kitchen/`, our HTTP routes under `/api`. Load files from `public/` via `import.meta.env.BASE_URL`.
 
+## Errors (Sentry)
+
+Both apps and the backend report errors to Sentry, without personal data: an event is rebuilt from
+an allow list (`packages/backend/convex/errorReports.ts`). Queries, mutations and crons cannot send;
+their errors arrive only where an app or an action sees them. The apps need `VITE_SENTRY_DSN` and
+`VITE_SENTRY_ENVIRONMENT` at build time, the backend `SENTRY_DSN` and `SENTRY_ENVIRONMENT` in its
+deployment; without a DSN it is off. To test: open an app with `?sentry-test`, or run
+`npx convex run monitoring:testError`. Do not add Convex's own Sentry integration (it sends the
+user id), breadcrumbs or Session Replay.
+
 ## Deploying
 
 GitHub Actions deploy the backend, then the recipe site, then the kitchen app, after the checks of
@@ -44,8 +54,9 @@ GitHub Actions deploy the backend, then the recipe site, then the kitchen app, a
 
 Each environment holds the secret `CONVEX_DEPLOY_KEY` (a deploy key of its deployment that may deploy
 and run internal functions, which the upload of the apps needs) and the variable
-`VITE_WORKOS_CLIENT_ID`, both usable by `main` only. The backend's own variables are set in each
-Convex deployment. There are no preview deployments.
+`VITE_WORKOS_CLIENT_ID`, both usable by `main` only. The variables `VITE_SENTRY_DSN` and
+`VITE_SENTRY_ENVIRONMENT` are optional there. The backend's own variables are set in each Convex
+deployment. There are no preview deployments.
 
 The log of the backend step stays empty on purpose: a failed schema check would print private data
 into a public log. To see why it failed, the owner runs `npx convex deploy` with that key by hand.

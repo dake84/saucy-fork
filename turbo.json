@@ -8,7 +8,9 @@
         "VITE_CONVEX_URL",
         "VITE_WORKOS_CLIENT_ID",
         "VITE_WORKOS_REDIRECT_URI",
-        "STATIC_HOSTING_BASE_PATH"
+        "STATIC_HOSTING_BASE_PATH",
+        "VITE_SENTRY_DSN",
+        "VITE_SENTRY_ENVIRONMENT"
       ],
       "outputs": ["dist/**"]
     },

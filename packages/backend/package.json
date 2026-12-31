@@ -6,7 +6,9 @@
   "exports": {
     "./api": "./convex/_generated/api.js",
     "./dataModel": "./convex/_generated/dataModel.d.ts",
+    "./browserMonitoring": "./browser/monitoring.ts",
     "./cooking": "./convex/cooking.ts",
+    "./errorReports": "./convex/errorReports.ts",
     "./planning": "./convex/planning.ts",
     "./lineage": "./convex/lineage.ts",
     "./reviewLimits": "./convex/reviewLimits.ts",
@@ -16,7 +18,7 @@
     "postinstall": "node linkExternal.mjs",
     "predev": "node linkExternal.mjs",
     "dev": "convex dev",
-    "typecheck": "tsc -p convex/tsconfig.json",
+    "typecheck": "tsc -p convex/tsconfig.json && tsc -p browser/tsconfig.json",
     "test": "vitest run",
     "copy:recipes": "node copyRecipes.mjs",
     "upload:site": "static-hosting upload --component siteHosting --dist ../../apps/site/dist --build-command 'npm run build -w @saucy-fork/site'",
@@ -27,6 +29,7 @@
     "@convex-dev/r2": "^0.11.1",
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/static-hosting": "^0.2.2",
+    "@sentry/react": "^11.30.0",
     "convex": "^1.52.0",
     "sharp": "^0.35.6"
   },

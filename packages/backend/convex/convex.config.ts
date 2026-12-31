@@ -26,6 +26,9 @@ const app = defineApp({
     OWNER_WORKOS_USER_ID: v.optional(v.string()),
     // A second cook for UI tests. Unset in production.
     TEST_COOK_WORKOS_USER_ID: v.optional(v.string()),
+    // Where errors of the backend go, see monitoring.ts. Off without.
+    SENTRY_DSN: v.optional(v.string()),
+    SENTRY_ENVIRONMENT: v.optional(v.string()),
     // Cloudflare R2 for dish photos, see photoStore.ts. Without these, photos
     // stay in Convex storage.
     R2_ENDPOINT: v.optional(v.string()),

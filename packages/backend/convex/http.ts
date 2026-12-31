@@ -2,7 +2,11 @@ import { httpRouter } from "convex/server";
 import { isOwner, isTestCook } from "./accounts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { env, httpAction, type ActionCtx } from "./_generated/server";
+import {
+  env,
+  httpAction as convexHttpAction,
+  type ActionCtx,
+} from "./_generated/server";
 import { cookReply } from "./cook";
 import {
   isTexts,
@@ -22,6 +26,7 @@ import {
 } from "./dishPhotoPrompt";
 import { kitchenLimiter, type PaidService } from "./kitchenLimits";
 import { Refusal, REFUSAL_SENTENCE } from "./model";
+import { reportError } from "./monitoring";
 import {
   adaptIdeas,
   findDirections,
@@ -51,10 +56,27 @@ const cors = {
 const fail = (status: number, message: string) =>
   new Response(message, { status, headers: cors });
 
+/** An HTTP action that tells Sentry about what it does not catch itself. */
+const httpAction = (
+  handler: (ctx: ActionCtx, request: Request) => Promise<Response>,
+) =>
+  convexHttpAction(async (ctx, request) => {
+    try {
+      return await handler(ctx, request);
+    } catch (error) {
+      await report(error, request);
+      throw error;
+    }
+  });
+
+const report = (error: unknown, request: Request) =>
+  reportError(error, `http:${new URL(request.url).pathname}`);
+
 /** The answer when a call to Claude brought nothing. */
-function failedCall(error: unknown): Response {
+async function failedCall(error: unknown, request: Request): Promise<Response> {
   if (error instanceof Refusal) return fail(422, REFUSAL_SENTENCE);
   console.error(error);
+  await report(error, request);
   return fail(502, "Claude is not reachable right now.");
 }
 
@@ -117,7 +139,11 @@ const token = httpAction(async (ctx, request) => {
       ...(product === "streaming" && { max_session_duration_seconds: 3600 }),
     }),
   });
-  if (!response.ok) return fail(502, `AssemblyAI: ${response.status}`);
+  if (!response.ok) {
+    const problem = new Error(`AssemblyAI answered ${response.status}`);
+    await report(problem, request);
+    return fail(502, `AssemblyAI: ${response.status}`);
+  }
   const { token } = (await response.json()) as { token: string };
   return Response.json({ token }, { headers: cors });
 });
@@ -226,6 +252,7 @@ const chat = httpAction(async (ctx, request) => {
       } catch (error) {
         console.error(error);
         emit({ type: "error", message: "Claude is not reachable right now." });
+        await report(error, request);
       }
       try {
         controller.close();
@@ -333,7 +360,7 @@ const adapt = httpAction(async (ctx, request) => {
       { headers: cors },
     );
   } catch (error) {
-    return failedCall(error);
+    return failedCall(error, request);
   }
 });
 
@@ -411,7 +438,7 @@ const saveHousehold = httpAction(async (ctx, request) => {
     try {
       reading = await readHousehold(apiKey, about);
     } catch (error) {
-      return failedCall(error);
+      return failedCall(error, request);
     }
   }
   const settings = { ...input, reading };
@@ -434,7 +461,7 @@ const planning = <T>(
     try {
       return Response.json(await run(apiKey, input, ctx), { headers: cors });
     } catch (error) {
-      return failedCall(error);
+      return failedCall(error, request);
     }
   });
 
@@ -517,6 +544,7 @@ const productPhoto = httpAction(async (ctx, request) => {
     return Response.json(result, { headers: cors });
   } catch (error) {
     console.error(error);
+    await report(error, request);
     // With a photo, the recipe keeps the cook's own one. Without, nothing does.
     if (sourceId) {
       await ctx.storage.delete(sourceId).catch(() => {});
