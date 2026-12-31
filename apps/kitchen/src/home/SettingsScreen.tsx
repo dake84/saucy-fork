@@ -1,38 +1,29 @@
 import {
-  MAX_EATERS,
-  TASTE_LENGTH,
+  ABOUT_LENGTH,
+  nothingRead,
   type Household,
+  type Reading,
 } from "@saucy-fork/backend/planning";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { BackButton } from "../cook/BackButton";
-import { Box, Stepper } from "./parts";
+import { HttpError } from "../voice/api";
+import { Box } from "./parts";
 import type { useHousehold } from "./useHousehold";
-
-const eaters = [
-  ["flexible", "Eat everything"],
-  ["vegetarian", "Vegetarian"],
-  ["vegan", "Vegan"],
-] as const;
 
 // Monday first. The number is the one JavaScript uses.
 const days = [
-  [1, "Mo", "Monday"],
-  [2, "Tu", "Tuesday"],
-  [3, "We", "Wednesday"],
-  [4, "Th", "Thursday"],
-  [5, "Fr", "Friday"],
-  [6, "Sa", "Saturday"],
-  [0, "Su", "Sunday"],
+  [1, "Monday"],
+  [2, "Tuesday"],
+  [3, "Wednesday"],
+  [4, "Thursday"],
+  [5, "Friday"],
+  [6, "Saturday"],
+  [0, "Sunday"],
 ] as const;
 
-const nobody: Household = {
-  eaters: { flexible: 0, vegetarian: 0, vegan: 0 },
-  cookingDays: [],
-  taste: "",
-  showName: false,
-};
+const nothing: Household = { about: "", reading: nothingRead, showName: false };
 
-/** Who eats here. Only the cook sees it, and the AI that suggests dishes. */
+/** The cook's kitchen in their own words. Only they and the AI see it. */
 export function SettingsScreen({
   household: { kitchen, failed, retry, save },
   timers,
@@ -56,13 +47,13 @@ export function SettingsScreen({
         {timers}
         {kitchen ? (
           <Settings
-            initial={kitchen.settings ?? nobody}
+            saved={kitchen.settings ?? nothing}
             name={kitchen.name}
             onSave={save}
             onDone={onBack}
           />
         ) : (
-          <Box title="Who eats" className="p-4">
+          <Box title="About your kitchen" className="p-4">
             {failed ? (
               <>
                 <p>Your settings could not be loaded.</p>
@@ -86,103 +77,83 @@ export function SettingsScreen({
 }
 
 function Settings({
-  initial,
+  saved,
   name,
   onSave,
   onDone,
 }: {
-  initial: Household;
+  saved: Household;
   name: string | null;
-  onSave: (household: Household) => Promise<void>;
+  onSave: ReturnType<typeof useHousehold>["save"];
   onDone: () => void;
 }) {
-  const [household, setHousehold] = useState(initial);
-  const [saving, setSaving] = useState<"no" | "yes" | "failed">("no");
-  const { cookingDays } = household;
-  const change = (part: Partial<Household>) =>
-    setHousehold({ ...household, ...part });
+  const [about, setAbout] = useState(saved.about);
+  const [showName, setShowName] = useState(saved.showName);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const understood = useRef<HTMLDivElement>(null);
+  const isNew = about.trim() !== saved.about;
+  const changed = isNew || showName !== saved.showName;
 
   return (
     <form
       className="grid grid-cols-1 gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        if (saving === "yes") return;
-        setSaving("yes");
-        onSave(household).then(onDone, () => setSaving("failed"));
+        if (saving) return;
+        if (!changed) return onDone();
+        setSaving(true);
+        setProblem(null);
+        onSave({ about, showName })
+          .then(() => {
+            if (!isNew) return;
+            // It appears above the button, on a phone maybe out of sight.
+            requestAnimationFrame(() =>
+              understood.current?.scrollIntoView({ block: "center" }),
+            );
+          })
+          .catch((cause) =>
+            setProblem(
+              cause instanceof HttpError && cause.status === 429
+                ? "Not saved, too many requests. Try again in a few minutes."
+                : "Not saved. Your text is still here, so try again.",
+            ),
+          )
+          .finally(() => setSaving(false));
       }}
     >
-      <Box title="Who eats">
-        <ul className="divide-y-2 divide-ink">
-          {eaters.map(([diet, label]) => (
-            <li
-              key={diet}
-              className="flex items-center justify-between gap-3 px-4 py-2.5 font-bold"
-            >
-              {label}
-              <Stepper
-                label={label}
-                value={household.eaters[diet]}
-                min={0}
-                max={MAX_EATERS}
-                onChange={(count) =>
-                  change({ eaters: { ...household.eaters, [diet]: count } })
-                }
-              />
-            </li>
-          ))}
-        </ul>
-      </Box>
-
-      <Box title="Cooking days" className="grid gap-3 p-4">
-        <fieldset className="grid grid-cols-7 gap-1.5">
-          <legend className="sr-only">Cooking days</legend>
-          {days.map(([day, short, long]) => (
-            <label
-              key={day}
-              className="grid min-h-13 cursor-pointer place-items-center rounded-xl border-3 border-ink font-bold has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
-            >
-              <input
-                type="checkbox"
-                className="sr-only"
-                aria-label={long}
-                checked={cookingDays.includes(day)}
-                onChange={(event) =>
-                  change({
-                    cookingDays: event.target.checked
-                      ? [...cookingDays, day]
-                      : cookingDays.filter((other) => other !== day),
-                  })
-                }
-              />
-              <span aria-hidden="true">{short}</span>
-            </label>
-          ))}
-        </fieldset>
-        <p className="text-lg text-soft">
-          Meal prep then covers the days until you cook again.
+      <Box title="About your kitchen" className="grid gap-3 p-4">
+        <label htmlFor="about" className="text-xl leading-snug font-bold">
+          Who eats with you? What do you like, what is off the table, and when
+          do you cook?
+        </label>
+        <textarea
+          id="about"
+          className="field block w-full resize-none py-3 leading-snug"
+          rows={7}
+          maxLength={ABOUT_LENGTH}
+          placeholder="Write it in your own words, in any language."
+          value={about}
+          readOnly={saving}
+          onChange={(event) => setAbout(event.target.value)}
+        />
+        <p className="text-lg leading-snug text-soft">
+          The AI gets this text with every suggestion. It is never published.
         </p>
       </Box>
 
-      <Box title="Likes and dislikes" className="p-3">
-        <textarea
-          className="field block w-full resize-none py-3 leading-snug"
-          rows={3}
-          maxLength={TASTE_LENGTH}
-          aria-label="Likes and dislikes"
-          placeholder="Spicy and sour. No coriander."
-          value={household.taste}
-          onChange={(event) => change({ taste: event.target.value })}
-        />
-      </Box>
+      <div ref={understood} role="status">
+        {saved.about && !isNew && <Understood reading={saved.reading} />}
+      </div>
 
       <Box title="On the recipe site" className="p-4">
         <label className="flex min-h-12 cursor-pointer items-center gap-3 font-bold">
           <input
             type="checkbox"
             className="size-6 shrink-0"
-            checked={household.showName}
-            onChange={(event) => change({ showName: event.target.checked })}
+            checked={showName}
+            disabled={saving}
+            onChange={(event) => setShowName(event.target.checked)}
           />
           Show my name on all my dishes
         </label>
@@ -194,22 +165,55 @@ function Settings({
       </Box>
 
       <div className="grid gap-3 pr-1">
-        {saving === "failed" && (
+        {problem && (
           <p role="alert" className="text-xl font-bold text-chilli">
-            Not saved. Check the connection and try again.
+            {problem}
           </p>
         )}
         <button
           className="printed-button min-h-18 bg-ink text-2xl text-white"
-          disabled={saving === "yes"}
+          aria-disabled={saving}
         >
-          {saving === "yes" ? "Saving" : "Save"}
+          {!saving ? (changed ? "Save" : "Done") : isNew ? "Reading" : "Saving"}
         </button>
-        <p className="text-lg leading-snug text-soft">
-          Who eats, the days and your taste are never published. The AI gets
-          them to suggest dishes that fit.
-        </p>
       </div>
     </form>
+  );
+}
+
+/** What the app does with the text by itself, so that a mistake shows. */
+function Understood({
+  reading: { portions, cookingDays, vegetarian, points },
+}: {
+  reading: Reading;
+}) {
+  const cooking = days.filter(([day]) => cookingDays.includes(day));
+  const facts = [
+    portions && `Starts with ${portions} portion${portions === 1 ? "" : "s"}`,
+    vegetarian && "Starts vegetarian",
+    cooking.length > 0 &&
+      `Meal prep lasts until you cook again: ${cooking.map(([, name]) => name).join(", ")}`,
+    ...points,
+  ].filter((fact) => typeof fact === "string");
+  return (
+    <Box title="What the AI understood">
+      {facts.length > 0 && (
+        <ul className="divide-y-2 divide-ink border-b-2 border-ink">
+          {facts.map((fact) => (
+            <li
+              key={fact}
+              className="px-4 py-2.5 leading-snug font-bold wrap-anywhere"
+            >
+              {fact}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="px-4 py-3 text-lg leading-snug text-soft">
+        {facts.length > 0
+          ? "Something wrong or missing? Change your text."
+          : "Nothing it can use for a dish yet. Tell it a little more."}
+      </p>
+    </Box>
   );
 }

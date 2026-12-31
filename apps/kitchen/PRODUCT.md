@@ -45,7 +45,7 @@ variants, and remembers what to change next time. In a plain AI chat that is los
   visitor per day, plus a global daily cap (size open). It works on sample data only and never shows or changes the owner's data.
 - The recipe site is public.
 - Recipes are public as soon as they are saved, also before anyone cooked them. Changed ones appear with the original.
-- The cook sets who eats, the cooking days and their taste. The AI gets that; a recipe never mentions it.
+- The cook describes their kitchen in one free text. The AI gets it with every question about a dish and shows what it understood; a recipe never mentions it. Wishes to tap are written by the AI for that recipe, from this text and the ingredients. No fixed ones.
 - Ratings and comments by visitors with an account (WorkOS) are planned for the finale, not version 1.
 - Terms: recipe, fork or version (a copy linked to its original), note, cook mode, draft, public.
 - Required by Build Break: Convex and partner services, public repository, live URL.

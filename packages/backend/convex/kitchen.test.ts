@@ -117,12 +117,14 @@ const directed = {
   ideas: ["Mehr Säure"],
 };
 const curry = { title: "Curry", note: "mild" };
-const household = {
-  eaters: { flexible: 1, vegetarian: 0, vegan: 2 },
+const reading = {
+  portions: 3,
   cookingDays: [0, 3],
-  taste: "Kein Koriander",
-  showName: false,
+  vegetarian: false,
+  points: ["Kein Koriander"],
 };
+const about = "Wir sind zu dritt, bitte kein Koriander.";
+const household = { about, reading, showName: false };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -315,18 +317,72 @@ describe("the household", () => {
     const t = setup();
     const read = async () => (await post(t, "/household")).json();
     expect(await read()).toEqual({ settings: null, name: null });
-    await post(t, "/household/save", { ...household, taste: "Egal" });
-    await post(t, "/household/save", household);
+    answer({ ...reading, points: [] });
+    answer(reading);
+    await post(t, "/household/save", { about: "Egal", showName: false });
+    const saved = await post(t, "/household/save", { about, showName: false });
+    expect(await saved.json()).toEqual(household);
     expect(await read()).toEqual({ settings: household, name: null });
 
     const soup = await add(t, { visibility: "public" });
     const seen = await publicView(t, soup);
-    for (const secret of ["Koriander", "eaters", "vegan", "showName"]) {
+    for (const secret of ["Koriander", "about", "reading", "showName"]) {
       expect(seen).not.toContain(secret);
     }
     answer(directed);
     await post(t, "/directions", asking);
-    expect(JSON.stringify(claude.requests[0].messages)).toContain("Koriander");
+    // The cook's own words go along, not only what was read in them.
+    expect(JSON.stringify(claude.requests[2].messages)).toContain(about);
+  });
+
+  it("is read again only when the text changes", async () => {
+    const t = setup();
+    answer(reading);
+    const save = async (body: object) =>
+      (await post(t, "/household/save", body)).json();
+    await save({ about, showName: false });
+    expect(await save({ about: ` ${about} `, showName: true })).toEqual({
+      ...household,
+      showName: true,
+    });
+    expect(claude.requests).toHaveLength(1);
+    expect(await save({ about: " ", showName: true })).toMatchObject({
+      about: "",
+      reading: { portions: null, cookingDays: [], points: [] },
+    });
+    expect(claude.requests).toHaveLength(1);
+  });
+
+  it("takes from Claude only what makes sense", async () => {
+    answer({
+      portions: 400,
+      cookingDays: [3, 9, 3, 0],
+      vegetarian: "no",
+      points: ["Mild", "x".repeat(81), "Mild"],
+    });
+    const response = await post(setup(), "/household/save", {
+      about,
+      showName: false,
+    });
+    expect(((await response.json()) as typeof household).reading).toEqual({
+      portions: null,
+      cookingDays: [0, 3],
+      vegetarian: false,
+      points: ["Mild"],
+    });
+  });
+
+  it("keeps the old text when Claude gives no usable answer", async () => {
+    const t = setup();
+    for (const given of [reading, "?", "?"]) answer(given);
+    await post(t, "/household/save", { about, showName: false });
+    const failed = await post(t, "/household/save", {
+      about: "Neu",
+      showName: false,
+    });
+    expect(failed.status).toBe(502);
+    const now = await (await post(t, "/household")).json();
+    expect(now).toMatchObject({ settings: household });
   });
 
   it("names the cook on a dish only if they want that", async () => {
@@ -339,19 +395,17 @@ describe("the household", () => {
     const cookOf = async (recipeId: string) =>
       (await t.query(api.site.recipe, { recipeId }))!.cook;
     expect(await cookOf(soup)).toBeNull();
-    await post(t, "/household/save", household);
+    await post(t, "/household/save", { about: "", showName: false });
     expect(await cookOf(soup)).toBeNull();
-    await post(t, "/household/save", { ...household, showName: true });
+    await post(t, "/household/save", { about: "", showName: true });
     expect(await cookOf(soup)).toBe("Kochlöffel");
     expect(await cookOf(theirs)).toBeNull();
   });
 
   it.each([
-    { ...household, eaters: { flexible: 1, vegetarian: 0 } },
-    { ...household, eaters: { flexible: 99, vegetarian: 0, vegan: 0 } },
-    { ...household, cookingDays: [7] },
-    { ...household, taste: "x".repeat(501) },
-    { ...household, showName: "yes" },
+    { showName: true },
+    { about: "x".repeat(1001), showName: true },
+    { about, showName: "yes" },
   ])("refuses a bad request (%#)", async (body) => {
     expect((await post(setup(), "/household/save", body)).status).toBe(400);
   });
@@ -363,7 +417,10 @@ describe("the household", () => {
     expect(nextCookingIn(household, "2027-01-03")).toBe(3);
     expect(nextCookingIn(household, "2027-01-06")).toBe(4);
     expect(
-      nextCookingIn({ ...household, cookingDays: [4] }, "2026-12-31"),
+      nextCookingIn(
+        { ...household, reading: { ...reading, cookingDays: [4] } },
+        "2026-12-31",
+      ),
     ).toBe(7);
     expect(nextCookingIn(null, "2026-12-31")).toBeNull();
   });
@@ -496,10 +553,11 @@ describe("planning", () => {
 
   it("plans portions and days for cooking ahead", async () => {
     const t = setup();
-    await post(t, "/household/save", household);
+    answer(reading);
     answer(directed);
+    await post(t, "/household/save", { about, showName: false });
     await post(t, "/directions", { ...asking, meals: "prep", useUp: true });
-    const [{ system }] = claude.requests;
+    const [, { system }] = claude.requests;
     expect(system).toContain("2 portions per meal, for the next 3 days");
     expect(system).toContain("use things up");
   });

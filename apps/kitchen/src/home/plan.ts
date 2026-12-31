@@ -1,6 +1,5 @@
 import { isTexts } from "@saucy-fork/backend/cooking";
 import {
-  eatersOf,
   ITEM_LENGTH,
   LINE_LENGTH,
   MAX_ITEMS,
@@ -75,13 +74,10 @@ export const labelOf = ({ labels }: Spot) =>
   Object.values(labels).join(", ") || "Your list";
 
 export const dietOf = ({ diet }: Spot, household: Household | null): Diet =>
-  diet ??
-  (eatersOf(household) && household?.eaters.flexible === 0
-    ? "vegetarian"
-    : "meat");
+  diet ?? (household?.reading.vegetarian ? "vegetarian" : "meat");
 
 export const portionsOf = ({ portions }: Spot, household: Household | null) =>
-  portions ?? eatersOf(household) ?? 2;
+  portions ?? household?.reading.portions ?? 2;
 
 export const latestOf = (draft: Draft): Suggestion =>
   valueOf(draft.versions).result;

@@ -37,8 +37,8 @@ export const get = internalQuery({
   handler: async (ctx) => {
     const found = await findHousehold(ctx);
     if (!found) return null;
-    const { eaters, cookingDays, taste, showName } = found;
-    return { eaters, cookingDays, taste, showName };
+    const { about, reading, showName } = found;
+    return { about, reading, showName };
   },
 });
 

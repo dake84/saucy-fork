@@ -8,7 +8,7 @@ export type Kitchen = {
   name: string | null;
 };
 
-/** Who eats and when there is cooking. Null while it loads. */
+/** How the cook describes their kitchen. Null while it loads. */
 export function useHousehold() {
   const [kitchen, setKitchen] = useState<Kitchen | null>(null);
   const [failed, setFailed] = useState(false);
@@ -28,8 +28,11 @@ export function useHousehold() {
     void load();
   }, [load]);
 
-  const save = async (settings: Household) => {
-    await post("/household/save", settings, AbortSignal.timeout(20_000));
+  /** The AI reads a new text before it is saved, which takes a moment. */
+  const save = async (input: Pick<Household, "about" | "showName">) => {
+    const signal = AbortSignal.timeout(60_000);
+    const response = await post("/household/save", input, signal);
+    const settings = (await response.json()) as Household;
     setKitchen((last) => ({ name: last?.name ?? null, settings }));
   };
   const retry = () => {

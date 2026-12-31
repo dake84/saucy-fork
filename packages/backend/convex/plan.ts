@@ -7,8 +7,11 @@ import {
   MAX_IDEAS,
   MAX_ITEMS,
   MAX_MATCHES,
+  MAX_POINTS,
   MAX_SUGGESTIONS,
+  parseReading,
   parseSuggestion,
+  POINT_LENGTH,
   shortTexts,
   type Direction,
   type DirectionsAnswer,
@@ -17,6 +20,7 @@ import {
   type Household,
   type Match,
   type Photo,
+  type Reading,
   type RefineAnswer,
   type RefineRequest,
   type SuggestRequest,
@@ -45,10 +49,11 @@ const orNull = (schema: Schema): Schema => ({
 
 const ideas = list(
   text(
-    `A wish the cook could tap next, at most ${IDEA_LENGTH - 10} characters, e.g. "Mehr Säure" or "Ohne Ofen".`,
+    `A wish the way a cook would say it, a few words, at most ${IDEA_LENGTH - 10} characters.`,
   ),
 );
-const IDEAS = `- "ideas" are ${MAX_IDEAS} short wishes that would make a real difference to exactly this, each in another way: taste, time, effort, or who eats along. Take the cook's taste into account. Nothing that is already so, and nothing the cook asked for before.`;
+const ideasFor = (subject: string) =>
+  `- "ideas" are ${MAX_IDEAS} short wishes the cook could tap next. Work them out from three things: what <household> says about the people and their taste, the ingredients that are there, and ${subject}. Each one changes something else and makes a real difference here. No stock phrase that would fit any dish, nothing that is already so, and nothing the cook asked for before.`;
 
 const suggestionSchema = object({
   title: text("What the dish is, at most 60 characters, no praise."),
@@ -85,7 +90,9 @@ const RECIPE_RULES = `- Build on what the cook has. Add only what is needed, and
 - Vegetarian means no meat, no fish and nothing made from them, such as gelatine, fish sauce or meat stock.
 - Be terse: no stories, no praise, no serving tips.
 - The recipe is published. Never mention the cook, the household, its people or their number in it. Write "vegan: ohne Käse", not "for the vegan at the table".
-${IDEAS}`;
+${ideasFor("this very recipe")}`;
+
+const HOUSEHOLD = `<household> is how the cook describes the kitchen: who usually eats, what they like and what nobody can eat. Allergies and what somebody never eats are binding, the rest is taste.`;
 
 const DAY_MS = 24 * 60 * 60_000;
 const LEFTOVER_DAYS = 7;
@@ -95,7 +102,7 @@ export function nextCookingIn(
   household: Household | null,
   today: string,
 ): number | null {
-  const days = household?.cookingDays ?? [];
+  const days = household?.reading.cookingDays ?? [];
   if (days.length === 0) return null;
   // The date is the cook's own, so its weekday must not shift with a zone.
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
@@ -114,7 +121,7 @@ const wantedRules = (
       : `One meal with ${portions} portions.`
   }
 ${useUp ? "- The cook wants to use things up: what spoils first and what there is most of goes in, as much of it as the portions take." : ""}
-- <household> says who usually eats and what they like. Everyone should get something good: prefer a dish that suits all, with what some do not eat added at the end or on the side. What the cook says now comes first.
+- ${HOUSEHOLD} Everyone should get something good: prefer a dish that suits all, with what some do not eat added at the end or on the side. What the cook says now comes first.
 - <to_buy> is not there yet, but will be bought. Plan with it.`;
 };
 
@@ -217,13 +224,34 @@ export function readPhoto(apiKey: string, photo: Photo): Promise<string[]> {
   );
 }
 
-const householdTag = (household: Household | null) =>
-  tagged(
-    "household",
-    household
-      ? { eats: household.eaters, taste: household.taste || "not said" }
-      : "not said",
+/**
+ * Reads the cook's own description once, when it is saved. The app needs a few
+ * facts without asking. Every question about a dish gets the whole text.
+ */
+export function readHousehold(apiKey: string, about: string): Promise<Reading> {
+  return ask(
+    apiKey,
+    `A cook describes their kitchen to a cooking app. Read what it says about everyday cooking. Take only what the text says or clearly means, never guess.
+- "portions": how many people usually eat, or null if that is not clear.
+- "cookingDays": the weekdays on which they cook, 0 is Sunday and 6 is Saturday. Empty if the text names none.
+- "vegetarian": true only if nobody here eats meat or fish.
+- "points": at most ${MAX_POINTS} short points with everything else that matters for choosing a dish, what somebody must not eat first. Leave out the number of people and the weekdays. The cook reads them to check that you understood.
+Write the points in the language of the text.`,
+    [tagged("household", about)],
+    object({
+      portions: orNull(integer("People at a usual meal.")),
+      cookingDays: list(integer("Weekday, 0 to 6.")),
+      vegetarian: { type: "boolean" },
+      points: list(
+        text(`A few plain words, at most ${POINT_LENGTH - 20} characters.`),
+      ),
+    }),
+    parseReading,
   );
+}
+
+const householdTag = (household: Household | null) =>
+  tagged("household", household?.about || "not said");
 
 /** Fewest missing first, then the best rated, then the most cooked. */
 const byFit =
@@ -275,7 +303,7 @@ ${meals === "prep" ? `- Each direction is a plan for cooking ahead: 2 or ${MAX_S
 "season": up to 2 vegetables or fruits that are in season in Central Europe on ${today}, go well with what is there, and are neither there nor in <to_buy>.
 "leftovers": up to 2 fresh ingredients that are often left over from <cooked_lately> and go well with this. "from" is the title of that dish. Only what one buys more of than the recipe takes, and nothing that is on the list.
 "enoughFor": how many portions what is there would make altogether, or null without amounts to go by.
-${IDEAS.replace("exactly this", "the directions")}
+${ideasFor("the directions")}
 ${LANGUAGE}`,
     [
       tagged(
@@ -447,7 +475,7 @@ export function refine(
 - If the cook only asks something, return null as the recipe.
 - "answer" is one short spoken sentence: what changed, or the answer to the question. Plain words, no question back, no praise. Write units as words.
 - ${diet === "vegetarian" ? "It stays vegetarian, unless the cook now asks for meat or fish." : "Meat and fish are allowed."}
-- <household> says who usually eats and what they like.
+- ${HOUSEHOLD}
 ${RECIPE_RULES}
 Write the recipe and the ideas in the language it has, and the answer in the language of the recipe.`,
     [

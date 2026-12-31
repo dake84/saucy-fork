@@ -37,13 +37,23 @@ export type TalkLine = { role: "user" | "assistant"; text: string };
 
 export type Photo = { mimeType: string; data: string };
 
-/** Who eats and when there is cooking. Only the cook sees it. */
-export type Household = {
-  /** How many people eat like that. */
-  eaters: { flexible: number; vegetarian: number; vegan: number };
+/** What Claude read in the cook's own words, for the switches of the app. */
+export type Reading = {
+  /** Portions of a usual meal, null when the text does not tell. */
+  portions: number | null;
   /** Weekdays, 0 is Sunday. */
   cookingDays: number[];
-  taste: string;
+  /** Nobody here eats meat or fish. */
+  vegetarian: boolean;
+  /** Everything else that matters for a dish, to check it was understood. */
+  points: string[];
+};
+
+/** How the cook describes their kitchen. Only they and the AI see it. */
+export type Household = {
+  /** Free text. It goes along with every question about a dish. */
+  about: string;
+  reading: Reading;
   showName: boolean;
 };
 
@@ -120,8 +130,9 @@ export const MAX_SHOWN = 12;
 export const MAX_IDEAS = 4;
 export const IDEA_LENGTH = 40;
 export const MAX_PORTIONS = 20;
-export const MAX_EATERS = 12;
-export const TASTE_LENGTH = 500;
+export const ABOUT_LENGTH = 1000;
+export const MAX_POINTS = 6;
+export const POINT_LENGTH = 80;
 export const MAX_LINES = 80;
 export const LINE_LENGTH = 2000;
 export const MAX_MATCHES = 3;
@@ -188,30 +199,34 @@ export const shortTexts = (value: unknown, max: number, length: number) =>
       ].slice(0, max)
     : [];
 
-export function parseHousehold(value: unknown): Household | null {
-  const { eaters, cookingDays, taste, showName } = fields(value);
-  const { flexible, vegetarian, vegan } = fields(eaters);
-  if (!isCount(flexible, 0, MAX_EATERS)) return null;
-  if (!isCount(vegetarian, 0, MAX_EATERS)) return null;
-  if (!isCount(vegan, 0, MAX_EATERS)) return null;
-  if (!Array.isArray(cookingDays) || cookingDays.length > 7) return null;
-  if (!cookingDays.every((day) => isCount(day, 0, 6))) return null;
-  if (typeof taste !== "string" || taste.length > TASTE_LENGTH) return null;
+export function parseHousehold(
+  value: unknown,
+): Pick<Household, "about" | "showName"> | null {
+  const { about, showName } = fields(value);
+  if (typeof about !== "string" || about.length > ABOUT_LENGTH) return null;
   if (typeof showName !== "boolean") return null;
-  return {
-    eaters: { flexible, vegetarian, vegan },
-    cookingDays: [...new Set(cookingDays)].sort(),
-    taste: taste.trim(),
-    showName,
-  };
+  return { about: about.trim(), showName };
 }
 
-/** Null when nobody has said yet who eats. */
-export const eatersOf = (household: Household | null): number | null => {
-  if (!household) return null;
-  const { flexible, vegetarian, vegan } = household.eaters;
-  return Math.min(MAX_PORTIONS, flexible + vegetarian + vegan) || null;
+export const nothingRead: Reading = {
+  portions: null,
+  cookingDays: [],
+  vegetarian: false,
+  points: [],
 };
+
+/** What Claude read. What makes no sense counts as not said. */
+export function parseReading(value: unknown): Reading | null {
+  const { portions, cookingDays, vegetarian, points } = fields(value);
+  if (!Array.isArray(cookingDays) || !Array.isArray(points)) return null;
+  const days = cookingDays.filter((day) => isCount(day, 0, 6));
+  return {
+    portions: isCount(portions, 1, MAX_PORTIONS) ? portions : null,
+    cookingDays: [...new Set(days)].sort(),
+    vegetarian: vegetarian === true,
+    points: shortTexts(points, MAX_POINTS, POINT_LENGTH),
+  };
+}
 
 function parseWanted(value: unknown): Wanted | null {
   const wanted = fields(value);

@@ -31,7 +31,7 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
    - „Was mache ich mit den Resten?“ im Abschlussgespräch
 5. **Import** durch Einfügen eines alten Chats → Rezeptentwurf.
 6. Schalter im Kopf der Startseite: Fleisch/vegetarisch, 1 Mahlzeit/Meal Prep. Meal Prep heißt: aus großen Zutatenmengen zwei bis drei Gerichte vorschlagen, bis zum nächsten Kochtag. Dazu Portionen je Mahlzeit und „Use it up“ (Zutaten verbrauchen).
-   - **Einstellungen** (`?settings`, privat): wer mitisst (alles, vegetarisch, vegan), Kochtage, Vorlieben. Dazu öffentlich, wenn gewünscht: der Anzeigename an allen eigenen Gerichten.
+   - **Einstellungen** (`?settings`, privat): ein freier Text über die eigene Küche (wer mitisst, was schmeckt, was niemand essen kann, wann gekocht wird). Die KI bekommt ihn mit jeder Anfrage zu einem Gericht. Beim Speichern liest sie ihn einmal aus und zeigt, was sie verstanden hat; daraus stellt die App Portionen, vegetarisch und die Kochtage für Meal Prep ein. Dazu öffentlich, wenn gewünscht: der Anzeigename an allen eigenen Gerichten.
 7. **Gekochte Versionen.** Mit Änderungen gekocht → neue Version (Fork) mit Verweis auf das Original, gleich öffentlich. 1:1 gekocht → nur als gekocht vermerkt. Versionen sind auf der Rezeptseite des Originals abrufbar.
 
 Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import (Firecrawl), Wochenplan, mehrere Gerichte gleichzeitig kochen.
@@ -104,7 +104,7 @@ serverseitiges `fallbacks: "default"`.
 | `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                            |
 | `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                  |
 
-`talks` (recipeId, lines[]) hält das Gespräch zu einer Version, `households` (eaters, cookingDays, taste, showName) die Einstellungen.
+`talks` (recipeId, lines[]) hält das Gespräch zu einer Version, `households` (about, reading{portions, cookingDays, vegetarian, points[]}, showName) die Einstellungen.
 
 Öffentlich sind nur Rezepte. `cookings`, `notes`, `talks`, `households`, `transcripts`, `messages` und `profile` sind immer privat. Die Demo speichert keine Transkripte.
 

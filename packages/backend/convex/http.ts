@@ -21,9 +21,16 @@ import {
   parseProductPhotoInput,
 } from "./dishPhotoPrompt";
 import { kitchenLimiter, type PaidService } from "./kitchenLimits";
-import { findDirections, readPhoto, refine, suggest } from "./plan";
+import {
+  findDirections,
+  readHousehold,
+  readPhoto,
+  refine,
+  suggest,
+} from "./plan";
 import {
   parseDirectionsRequest,
+  nothingRead,
   parseHousehold,
   parsePhoto,
   parseRefineRequest,
@@ -312,10 +319,29 @@ const household = httpAction(async (ctx) => {
 const saveHousehold = httpAction(async (ctx, request) => {
   const denied = await guard(ctx);
   if (denied) return denied;
-  const settings = parseHousehold(await request.json().catch(() => null));
-  if (!settings) return fail(400, "Invalid request");
+  const input = parseHousehold(await request.json().catch(() => null));
+  if (!input) return fail(400, "Invalid request");
+  const { about } = input;
+  const before = await ctx.runQuery(internal.household.get, {});
+  let reading = before?.reading ?? nothingRead;
+  if (!about) {
+    reading = nothingRead;
+  } else if (about !== before?.about) {
+    // Only a new text costs a call to Claude.
+    const limited = await guard(ctx, "chat");
+    if (limited) return limited;
+    const apiKey = env.ANTHROPIC_API_KEY;
+    if (!apiKey) return fail(503, "ANTHROPIC_API_KEY is not set");
+    try {
+      reading = await readHousehold(apiKey, about);
+    } catch (error) {
+      console.error(error);
+      return fail(502, "Claude is not reachable right now.");
+    }
+  }
+  const settings = { ...input, reading };
   await ctx.runMutation(internal.household.save, settings);
-  return Response.json({}, { headers: cors });
+  return Response.json(settings, { headers: cors });
 });
 
 /** A route that checks its input and answers with what Claude makes of it. */

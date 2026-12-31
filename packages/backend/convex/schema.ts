@@ -71,16 +71,16 @@ export const talkFields = {
 };
 
 export const householdFields = {
-  /** How many people eat like that. */
-  eaters: v.object({
-    flexible: v.number(),
-    vegetarian: v.number(),
-    vegan: v.number(),
+  /** Who eats, when and what they like, in the cook's own words. */
+  about: v.string(),
+  /** What Claude read in it, for the switches of the app. */
+  reading: v.object({
+    portions: v.union(v.number(), v.null()),
+    /** Weekdays, 0 is Sunday. */
+    cookingDays: v.array(v.number()),
+    vegetarian: v.boolean(),
+    points: v.array(v.string()),
   }),
-  /** Weekdays, 0 is Sunday. */
-  cookingDays: v.array(v.number()),
-  /** Likes and dislikes, in the cook's own words. */
-  taste: v.string(),
   /** Shows the cook's display name on every published dish. */
   showName: v.boolean(),
 };
