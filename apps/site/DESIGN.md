@@ -272,6 +272,7 @@ The area behind a photo or poster takes one of four pairs in a fixed cycle: yolk
 ## Layout
 
 - **Gutters:** 20px, 32px from 768px, 48px from 1024px.
+- **Large text:** the widths at which columns and the bar change are measured in the reader's text size (container queries on `page`, in `rem`, 16px at normal size), so at 200% text the narrow layouts apply and rows wrap. Below 18rem of page width the bar is not sticky. Gutters and type sizes still follow the viewport. Side padding grows with the text only as far as a phone has room for it.
 - **Width:** the cookbook stops at 90rem, the recipe page at 76rem. Bar and footer follow the page they belong to. Empty and missing states stop at 42rem, the load error at 36rem.
 - **Touch:** controls are at least 44px high; printed buttons are 52 or 56px. Links inside a sentence are the exception.
 - **Main area:** at least one viewport high, so the footer stays out of sight while a page loads.
@@ -346,19 +347,20 @@ Printed blocks, as in the kitchen. All use `printed-button`: 3px outline, 12px r
 
 ### Top Bar
 
-White with a 3px ink line below, sticky.
+White with a 3px ink line below, sticky. On a viewport up to 480px high (a phone held sideways) the bar and the search field are slimmer.
 
-- **Cookbook:** mascot and wordmark, search, tags, recipe language, "Kitchen", "Sign in" or "Sign out". From 1408px in one row. Below that the first row (64px) scrolls away and search and tags stay. Below 768px the tags are a second line that scrolls sideways.
-- **Recipe:** mascot and wordmark (hidden below 640px), "All dishes" with a back arrow, recipe language, "Kitchen", "Sign in" or "Sign out". 68px high.
+- **Cookbook:** mascot and wordmark, search, tags, recipe language, "Kitchen", "Sign in" or "Sign out". From 1408px in one row. Below that the first row scrolls away and the rest stays. Below 768px only the search row stays; the tags are white chips on the ground color below the bar, scroll sideways and leave with the page.
+- **Recipe:** mascot and wordmark (hidden below 768px), "All dishes" with a back arrow, recipe language, "Kitchen", "Sign in" or "Sign out". At least 68px high, 56px on short viewports.
+- **Account name:** shown on the account button from 928px; below that only the person icon.
 - **On phones** (below 640px) "Kitchen" shows only its pan, the language shows its code ("EN") and sits beside the search in the cookbook. Below 352px the wordmark and "All dishes" give way to the mascot and the arrow.
 - **Recipe language:** a white, ink-outlined control with a globe. Shown only if the recipes offer more than one language.
 - **Account link:** plain bold text at the far right. Absent while accounts are not configured.
-- **Kitchen link:** yolk with the outline but no edge, 44px, inverted to yolk on ink on hover. Below 368px only its icon is visible.
+- **Kitchen link:** yolk with the outline but no edge, 44px, inverted to yolk on ink on hover. Below 640px only its icon is visible.
 
 ### Search and Tag Filters
 
-- **Search:** a 48px field with the search icon inside at the left and a clear button at the right. It filters while typing.
-- **Tags:** "All" and up to five tags, the most used first. A tag chosen elsewhere takes the first place. Selected is white on chilli; the others are soft ink on ground.
+- **Search:** a 48px field (44px on short viewports) with the search icon inside at the left and a clear button at the right. It filters while typing.
+- **Tags:** "All" and up to five tags, the most used first. A tag chosen elsewhere takes the first place. Selected is white on chilli; the others are soft ink on ground, and on white below 768px, where they sit on the ground color below the bar.
 - A line above the grid says how many dishes are left, with "Show all".
 
 ### Tile

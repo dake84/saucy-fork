@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./fonts.css";
 
+/* A phone held sideways: the sticky bar takes less of the height. */
+@custom-variant short (@media (height <= 30rem));
+
 @theme {
   --font-sans: "Encode Sans Condensed", "Arial Narrow", sans-serif;
   --color-chilli: #c81d1f;
@@ -9,6 +12,8 @@
   --color-soft: #57504b;
   --color-ground: #f4f3f0;
   --color-rule: #dcd7cf;
+  /* Side padding of pages and boxes. Large text on a phone gets no more. */
+  --spacing-gutter: min(1.25rem, 6.25vw);
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -261,7 +266,8 @@
   outline-offset: 5px;
 }
 
-@media (width >= 44rem) {
+/* Measured in the reader's text size, so large text gets fewer columns. */
+@container page (width >= 44rem) {
   .bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: dense;
@@ -286,7 +292,7 @@
   }
 }
 
-@media (width >= 66rem) {
+@container page (width >= 66rem) {
   .bento {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
