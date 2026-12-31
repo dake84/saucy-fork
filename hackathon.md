@@ -13,11 +13,11 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T14:24:17Z
+- **Last updated:** 2026-12-31T14:45:45Z
 
 ## Partner evidence
 
-- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (or Cloudflare R2 when its variables are set), a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page; a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `.github/workflows/deploy-convex.yml`)
+- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (or Cloudflare R2 when its variables are set), a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page; a copy script that moves published recipes between deployments through the Convex CLI, a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `packages/backend/convex/recipeCopy.ts`, `packages/backend/copyRecipes.mjs`, `.github/workflows/deploy-convex.yml`)
 - **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
@@ -154,3 +154,14 @@ Owners still open their own drafts. Two backend tests cover both cases; they are
 repository, and no run of them is shown for this entry
 (`packages/backend/convex/http.ts`, `packages/backend/convex/recipes.ts`,
 `packages/backend/convex/kitchenLimits.test.ts`).
+
+### 2026-12-31 - ddcc789
+Added a script that copies the published recipes of one Convex deployment into another:
+ingredients, translations, tags, times, versions and the shown photo with its AI mark.
+Without `--confirm` it only counts what it would create or change. Running it again
+updates earlier copies and deletes nothing, and the copied fields are listed one by one
+in the code. Adds a `copiedFrom` field and index to recipes (`packages/backend/copyRecipes.mjs`,
+`packages/backend/convex/recipeCopy.ts`, `packages/backend/convex/recipeCopy.test.ts`,
+`packages/backend/convex/schema.ts`, `packages/backend/convex/recipes.ts`,
+`packages/backend/convex/dishImages.ts`, `packages/backend/convex/ingredients.ts`). The tests
+are in the repository, and no run of the script or the tests is shown.

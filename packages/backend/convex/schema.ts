@@ -140,6 +140,12 @@ export default defineSchema({
     r2Image: v.optional(r2ImageValidator),
     /** The picture is generated. Every page that shows it must say so. */
     imageIsAi: v.optional(v.boolean()),
+    /** AI made it from a photo of the cook that is not here. See recipeCopy.ts. */
+    imageIsAiEdit: v.optional(v.boolean()),
+    /** The id of the recipe in the deployment it was first written in. */
+    copiedFrom: v.optional(v.string()),
+    /** Names the source's file the photo was copied from. Gone with a new one. */
+    copiedImage: v.optional(v.string()),
     /** Totals over the `ratings` of this version, kept by `reviews.rate`. */
     ratings: v.optional(v.object({ count: v.number(), sum: v.number() })),
   })
@@ -147,7 +153,8 @@ export default defineSchema({
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes
     .index("by_visibility", ["visibility"])
     .index("by_visibility_and_parent", ["visibility", "parentId"])
-    .index("by_owner_and_title", ["owner", "title"]),
+    .index("by_owner_and_title", ["owner", "title"])
+    .index("by_copiedFrom", ["copiedFrom"]),
 
   /** Join table linking recipes to canonical ingredient entities. */
   recipeIngredients: defineTable({

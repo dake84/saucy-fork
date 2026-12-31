@@ -126,13 +126,18 @@ export const attach = internalAction({
     /** The cook's own photo that a generated picture was made from. */
     sourceId: v.optional(v.id("_storage")),
     isAi: v.boolean(),
+    /** A copy of an AI edit: the cook's photo stayed where it was copied from. */
+    isEdit: v.optional(v.boolean()),
+    /** For `recipeCopy`, kept with the photo. */
+    copiedImage: v.optional(v.string()),
   },
   returns: v.null(),
-  handler: async (ctx, { recipeId, imageId, sourceId, isAi }) => {
+  handler: async (ctx, args) => {
+    const { recipeId, imageId, sourceId, isAi, isEdit, copiedImage } = args;
     const sources = sourceId === undefined ? [] : [sourceId];
     let variants: Variant[] = [];
     let r2Image: R2Image | undefined;
-    const note = aiNoteOf(isAi, sourceId !== undefined);
+    const note = aiNoteOf(isAi, sourceId !== undefined || isEdit === true);
     try {
       // In here, so that the uploads are deleted if R2 is set up wrongly.
       const buckets = r2Buckets();
@@ -165,6 +170,8 @@ export const attach = internalAction({
           // In R2 now, so the files in Convex storage are done with.
           uploads: buckets ? [imageId, ...sources] : [],
           isAi,
+          isEdit,
+          copiedImage,
         },
       );
       if (!attached) throw new Error(`Recipe ${recipeId} not found`);
@@ -313,6 +320,7 @@ type AiPhotos = {
     imageSourceId?: Id<"_storage">;
     imageVariants?: Variant[];
     r2Image?: R2Image;
+    imageIsAiEdit?: boolean;
   }[];
   cursor: string;
   isDone: boolean;
@@ -418,8 +426,10 @@ export const addAiNotes = internalAction({
       });
       for (const found of page.found) {
         const { recipeId, imageId, imageSourceId, imageVariants } = found;
-        const { r2Image } = found;
-        const hasSource = (r2Image?.source ?? imageSourceId) !== undefined;
+        const { r2Image, imageIsAiEdit } = found;
+        const hasSource =
+          (r2Image?.source ?? imageSourceId) !== undefined ||
+          imageIsAiEdit === true;
         const note = aiNoteFor(hasSource);
         try {
           let done = false;

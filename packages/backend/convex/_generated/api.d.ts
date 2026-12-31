@@ -27,6 +27,7 @@ import type * as lineage from "../lineage.js";
 import type * as photoStore from "../photoStore.js";
 import type * as plan from "../plan.js";
 import type * as planning from "../planning.js";
+import type * as recipeCopy from "../recipeCopy.js";
 import type * as recipes from "../recipes.js";
 import type * as reviewLimits from "../reviewLimits.js";
 import type * as reviews from "../reviews.js";
@@ -61,6 +62,7 @@ declare const fullApi: ApiFromModules<{
   photoStore: typeof photoStore;
   plan: typeof plan;
   planning: typeof planning;
+  recipeCopy: typeof recipeCopy;
   recipes: typeof recipes;
   reviewLimits: typeof reviewLimits;
   reviews: typeof reviews;
