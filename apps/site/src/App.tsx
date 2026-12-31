@@ -260,8 +260,8 @@ function Footer({ width }: { width: string }) {
             Recipes, cooked and&nbsp;forked.
           </p>
           <p className="mt-4 max-w-[60ch] text-xl leading-snug text-pretty">
-            Every recipe here comes from the Saucy Fork kitchen app. Cooked with
-            changes, it comes back as a fork of the original.{" "}
+            Cooked with changes in the Saucy Fork kitchen app, a dish comes back
+            as a fork of the original.{" "}
             <a href={kitchenUrl} className="text-link">
               Open the kitchen
             </a>

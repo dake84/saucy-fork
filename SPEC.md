@@ -40,7 +40,7 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
 
 - **Link-Import** mit Firecrawl: Link schicken → Rezeptentwurf.
 - **Gerichtfotos:** eigenes Foto nach dem Kochen; ohne eigenes Foto erzeugt die App ein Bild über treg.
-  - Kleines Modell: FLUX Schnell (`replicate.image-gen.flux-schnell`), 0,003 $ pro Bild.
+  - Modell: Nano Banana (`google-ai.image-gen.gemini-3-1-flash-image`).
   - Fester Stil im Prompt passend zum Saucy-Fork-Look: Hintergrund in Chilirot, Eidottergelb, Weiß oder Schwarz.
   - Sichtbar als KI-generiert: Die Website zeigt das Zeichen auf jedem erzeugten Bild. In der Bilddatei
     selbst steht es nicht. Das Bild wird bei uns gespeichert, weil die Ergebnis-URL des Anbieters abläuft.

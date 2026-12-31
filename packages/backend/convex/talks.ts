@@ -6,7 +6,7 @@ import { OWNER } from "./recipes";
 /**
  * Keeps the questions and answers of a cooking with the version that came out
  * of it, before the transcript expires. Overheard sentences and commands such
- * as "next" stay out.
+ * as "next" stay out. Saved again, the talk replaces the one before.
  */
 export const keepCooking = internalMutation({
   args: { sessionId: v.string(), recipeId: v.id("recipes") },
@@ -27,6 +27,11 @@ export const keepCooking = internalMutation({
       .reverse()
       .map(({ role, text }) => ({ role, text: text.slice(0, LINE_LENGTH) }));
     if (lines.length === 0) return null;
+    const before = await ctx.db
+      .query("talks")
+      .withIndex("by_recipe", (q) => q.eq("recipeId", recipeId))
+      .take(10);
+    for (const { _id } of before) await ctx.db.delete("talks", _id);
     await ctx.db.insert("talks", { owner: OWNER, recipeId, lines });
     return null;
   },

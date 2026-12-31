@@ -20,7 +20,7 @@ import { breakable, count, guessLanguage, longestWord } from "./text";
 const forkLink =
   "fork relative z-10 rounded-lg font-bold focus-visible:outline-offset-1";
 
-function ForkRows({ dish, forks }: { dish: Dish; forks: Version[] }) {
+function ForkRows({ forks }: { forks: Version[] }) {
   return (
     <ol className="grid gap-1.5">
       {forks.map((fork, index) => (
@@ -31,7 +31,7 @@ function ForkRows({ dish, forks }: { dish: Dish; forks: Version[] }) {
           >
             <ForkMark version={fork} index={index} />
             <span className="min-w-0 flex-1 wrap-anywhere">
-              {versionLabel(fork, dish.title)}
+              {versionLabel(fork)}
             </span>
             <RatingSummary rating={fork.rating} />
           </Link>
@@ -41,7 +41,7 @@ function ForkRows({ dish, forks }: { dish: Dish; forks: Version[] }) {
   );
 }
 
-function ForkPills({ dish, forks }: { dish: Dish; forks: Version[] }) {
+function ForkPills({ forks }: { forks: Version[] }) {
   return (
     <ul className="flex flex-wrap gap-2">
       {forks.map((fork) => (
@@ -52,7 +52,7 @@ function ForkPills({ dish, forks }: { dish: Dish; forks: Version[] }) {
           >
             <Fork className="size-4" />
             <span className="min-w-0 wrap-anywhere">
-              {versionLabel(fork, dish.title, 1)}
+              {versionLabel(fork, 1)}
             </span>
           </Link>
         </li>
@@ -124,9 +124,9 @@ function Tile({
               No forks yet
             </p>
           ) : wide ? (
-            <ForkRows dish={dish} forks={forks} />
+            <ForkRows forks={forks} />
           ) : (
-            <ForkPills dish={dish} forks={forks} />
+            <ForkPills forks={forks} />
           )}
           {more > 0 && (
             <Link

@@ -59,7 +59,10 @@ describe("ingredients", () => {
       recipesUpdated: 0,
     });
 
-    const second = await t.mutation(internal.ingredients.importRecipes, payload);
+    const second = await t.mutation(
+      internal.ingredients.importRecipes,
+      payload,
+    );
     expect(second).toEqual({
       ingredientsUpserted: 2,
       recipesCreated: 0,
@@ -128,7 +131,11 @@ describe("ingredients", () => {
     expect(enDish.language).toBe("en");
     expect(enDish.languages).toEqual(["de", "en", "fr"]);
     expect(enDish.words).toEqual(
-      expect.arrayContaining(["Knoblauch-Suppe", "Garlic Soup", "Soupe à l'ail"]),
+      expect.arrayContaining([
+        "Knoblauch-Suppe",
+        "Garlic Soup",
+        "Soupe à l'ail",
+      ]),
     );
 
     const frPage = await t.query(api.site.recipe, {
@@ -139,12 +146,35 @@ describe("ingredients", () => {
     expect(frPage?.language).toBe("fr");
     expect(frPage?.ingredients).toEqual([{ name: "Ail", amount: "4 gousses" }]);
 
-    // Unknown language falls back to base language ("de").
+    // An unknown language falls back to English, as the site's selector does.
     const fallback = await t.query(api.site.recipe, {
       recipeId: enDish._id,
       lang: "ja",
     });
-    expect(fallback?.title).toBe("Knoblauch-Suppe");
-    expect(fallback?.language).toBe("de");
+    expect(fallback?.title).toBe("Garlic Soup");
+    expect(fallback?.language).toBe("en");
+  });
+
+  it("refuses recipes that the kitchen app could not open", async () => {
+    const t = setup();
+    const recipe = {
+      title: "Nudeln",
+      servings: 2,
+      tags: [],
+      visibility: "public" as const,
+      ingredients: [{ name: "Salz", amount: "1 TL" }],
+      steps: [{ text: "Kochen.", uses: ["Salz"] }],
+    };
+    const twice = [...recipe.ingredients, { name: "Salz", amount: "1 EL" }];
+    const load = (changed: object) =>
+      t.mutation(internal.ingredients.importRecipes, {
+        ingredients: [],
+        recipes: [{ ...recipe, ...changed }],
+      });
+    await expect(load({ ingredients: twice })).rejects.toThrow("Nudeln");
+    const en = { title: "Pasta", ingredients: twice, steps: recipe.steps };
+    await expect(load({ translations: { en } })).rejects.toThrow("(en)");
+    expect(await t.query(api.site.cookbook, {})).toEqual([]);
+    await load({});
   });
 });

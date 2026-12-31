@@ -99,11 +99,14 @@ export function isFiller(text: string): boolean {
     .every((word) => fillers.has(word));
 }
 
-/** True when the microphone picked up what the app itself is saying. */
-export function isEcho(text: string, spoken: string): boolean {
+/**
+ * True when the microphone picked up what the app itself is saying. One or two
+ * words may as well be the cook's answer, so a finished sentence needs three.
+ */
+export function isEcho(text: string, spoken: string, words = 3): boolean {
   const heard = normalize(text);
   return (
-    heard.split(" ").length >= 3 &&
+    heard.split(" ").length >= words &&
     ` ${normalize(spoken)} `.includes(` ${heard} `)
   );
 }

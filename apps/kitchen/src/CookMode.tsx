@@ -22,6 +22,7 @@ import {
 import { IngredientsScreen } from "./cook/IngredientsScreen";
 import {
   isChanged,
+  sameResult,
   useSession,
   withTimer,
   type Session,
@@ -32,7 +33,7 @@ import { StepHeader, StepScreen } from "./cook/StepScreen";
 import { useConversation } from "./cook/useConversation";
 import { useTimers } from "./cook/useTimers";
 import { useWakeLock } from "./cook/useWakeLock";
-import { post } from "./voice/api";
+import { HttpError, post } from "./voice/api";
 import { matchCommand } from "./voice/commands";
 
 // What the app says without asking Claude. The voice is a German one.
@@ -79,7 +80,9 @@ export default function CookMode({
   const [pressing, setPressing] = useState(false);
   const [askedLeftovers, setAskedLeftovers] = useState(false);
   const [proposedAt, setProposedAt] = useState(0);
-  const [saving, setSaving] = useState<"no" | "yes" | "failed">("no");
+  const [saving, setSaving] = useState<"no" | "yes" | "failed" | "refused">(
+    "no",
+  );
 
   const conversation = useConversation({
     state: () => {
@@ -195,30 +198,42 @@ export default function CookMode({
   async function save() {
     if (saving === "yes") return;
     setSaving("yes");
-    const now = latest.current;
+    const isClosing = () => latest.current.phase === "closing";
     try {
-      await post(
-        "/finish",
-        {
-          sessionId: now.id,
-          recipeId: now.recipeId,
-          recipe: now.recipe,
-          notes: now.notes,
-          draft: now.draft,
-        },
-        AbortSignal.timeout(20_000),
-      );
+      let sent: Session;
+      // Sent again if something was added meanwhile. The last one counts.
+      do {
+        sent = latest.current;
+        await post(
+          "/finish",
+          {
+            sessionId: sent.id,
+            recipeId: sent.recipeId,
+            recipe: sent.recipe,
+            notes: sent.notes,
+            draft: sent.draft,
+          },
+          AbortSignal.timeout(20_000),
+        );
+      } while (isClosing() && !sameResult(sent, latest.current));
       setSaving("no");
+      // The cook may have gone back to a step and saves again later.
+      if (!isClosing()) return;
       conversation.stop();
       conversation.close();
       update({ phase: "saved" });
-    } catch {
-      setSaving("failed");
+    } catch (cause) {
+      if (cause instanceof HttpError && [401, 403].includes(cause.status)) {
+        conversation.report(cause, "chat");
+        setSaving("refused");
+      } else setSaving("failed");
     }
   }
 
   function handleEvent(event: CookEvent) {
     const now = latest.current;
+    // Too late to be stored, so it must not look as if it were.
+    if (now.phase === "saved") return;
     if (event.type === "step") showStep(event.index);
     else if (event.type === "timer") {
       update({ timers: withTimer(now.timers, event.label, event.minutes) });
@@ -336,7 +351,11 @@ export default function CookMode({
         right:
           saving === "yes"
             ? { label: "Saving" }
-            : { label: "Save", run: () => void save() },
+            : {
+                label: "Save",
+                // The answer may bring a draft or a note.
+                run: conversation.thinking ? undefined : () => void save(),
+              },
       };
     }
     const last = step === recipe.steps.length - 1;
@@ -467,6 +486,11 @@ export default function CookMode({
                 {saving === "failed" && (
                   <p role="alert" className="text-xl font-bold text-chilli">
                     Not saved, there is no connection. Tap Save to try again.
+                  </p>
+                )}
+                {saving === "refused" && (
+                  <p role="alert" className="text-xl font-bold text-chilli">
+                    Not saved yet. Sign in, then tap Save again.
                   </p>
                 )}
                 <div className="-mb-3">

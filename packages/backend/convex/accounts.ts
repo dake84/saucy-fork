@@ -132,14 +132,23 @@ export const remove = action({
     }
     const key = env.WORKOS_API_KEY;
     if (!key) throw new ConvexError("Deleting accounts is not set up yet.");
-    // First, because a failure here must leave everything as it was.
+    const again = await ctx.runMutation(internal.accounts.startRemoval, {
+      userId,
+    });
+    // Before our own data, because a refusal must leave everything as it was.
     const response = await fetch(
       `https://api.workos.com/user_management/users/${encodeURIComponent(userId)}`,
       { method: "DELETE", headers: { Authorization: `Bearer ${key}` } },
     );
-    // Also on 404: a key of another environment does not find the user.
-    if (!response.ok) {
-      console.error(`WorkOS: deleting a user failed, ${response.status}`);
+    // On 404 an earlier attempt got through and broke off afterwards. On the
+    // first attempt it is a refusal: a key of another environment does not find
+    // the user.
+    const { ok, status } = response;
+    if (!ok && !(again && status === 404)) {
+      console.error(`WorkOS: deleting a user failed, ${status}`);
+      if (!again && status < 500) {
+        await ctx.runMutation(internal.accounts.cancelRemoval, { userId });
+      }
       throw new ConvexError("The account could not be deleted. Try again.");
     }
     await ctx.runMutation(internal.accounts.anonymize, {
@@ -147,6 +156,31 @@ export const remove = action({
       author: `deleted:${crypto.randomUUID()}`,
       name: kitchenName(),
     });
+    return null;
+  },
+});
+
+/** Notes that a deletion begins. True if an earlier one did not finish. */
+export const startRemoval = internalMutation({
+  args: { userId: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { userId }) => {
+    const profile = await ownProfile(ctx, userId);
+    if (profile.deleting) return true;
+    await ctx.db.patch("profiles", profile._id, { deleting: true });
+    return false;
+  },
+});
+
+/** WorkOS refused, so the account is still there. */
+export const cancelRemoval = internalMutation({
+  args: { userId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const profile = await findProfile(ctx, userId);
+    if (profile) {
+      await ctx.db.patch("profiles", profile._id, { deleting: undefined });
+    }
     return null;
   },
 });

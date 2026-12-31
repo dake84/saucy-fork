@@ -252,13 +252,21 @@ export const publishDrafts = internalMutation({
       .query("recipes")
       .withIndex("by_visibility", (q) => q.eq("visibility", "draft"))
       .take(BATCH);
-    const own = drafts.filter(({ owner }) => owner === OWNER);
-    for (const { _id } of own) {
+    let published = 0;
+    for (const { _id, owner, parentId } of drafts) {
+      if (owner !== OWNER) continue;
+      // A version without a cooking is one whose changes were taken back.
+      const cooking = await ctx.db
+        .query("cookings")
+        .withIndex("by_recipe", (q) => q.eq("recipeId", _id))
+        .first();
+      if (parentId && !cooking) continue;
       await ctx.db.patch("recipes", _id, { visibility: "public" });
+      published++;
     }
-    if (drafts.length === BATCH && own.length > 0) {
+    if (drafts.length === BATCH && published > 0) {
       await ctx.scheduler.runAfter(0, internal.kitchen.publishDrafts, {});
     }
-    return own.length;
+    return published;
   },
 });
