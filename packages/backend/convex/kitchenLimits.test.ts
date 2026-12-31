@@ -133,6 +133,51 @@ describe("the test cook", () => {
       timesCooked: 0,
     });
   });
+
+  const content = {
+    servings: 2,
+    ingredients: [{ name: "leek", amount: "1" }],
+    steps: [{ text: "Cook.", uses: ["leek"] }],
+  };
+  const addRecipe = (t: Test, visibility: "public" | "draft") =>
+    t.run((ctx) =>
+      ctx.db.insert("recipes", {
+        ...content,
+        title: "Soup",
+        owner: "owner",
+        tags: [],
+        visibility,
+      }),
+    );
+
+  it("cooks a published recipe, but gets no draft", async () => {
+    vi.stubEnv("TEST_COOK_WORKOS_USER_ID", "user_tester");
+    const t = setup();
+    const published = await addRecipe(t, "public");
+    const draft = await addRecipe(t, "draft");
+    const ask = (recipeId: string) =>
+      post(asTester(t), "/recipe", { recipeId });
+
+    const found = await ask(published);
+    expect(found.status).toBe(200);
+    expect(await found.json()).toMatchObject(content);
+
+    // A draft is answered like a recipe that does not exist.
+    const refused = await ask(draft);
+    const unknown = await ask("nothing");
+    expect(refused.status).toBe(404);
+    expect(unknown.status).toBe(404);
+    expect(await refused.text()).toBe(await unknown.text());
+  });
+
+  it("leaves the owner their drafts", async () => {
+    vi.stubEnv("TEST_COOK_WORKOS_USER_ID", "user_tester");
+    const t = setup();
+    const recipeId = await addRecipe(t, "draft");
+    const found = await post(asOwner(t), "/recipe", { recipeId });
+    expect(found.status).toBe(200);
+    expect(await found.json()).toMatchObject(content);
+  });
 });
 
 describe("the limits of the paid services", () => {

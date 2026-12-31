@@ -79,6 +79,15 @@ async function guard(
   return fail(429, `Too many requests. Try again in ${minutes} min.`);
 }
 
+/**
+ * The test cook's sessions are recorded where anyone with the link can watch,
+ * so they are shown no drafts. Call only after `guard` let the request pass.
+ */
+async function seesPublicOnly(ctx: ActionCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  return isTestCook(identity!.subject);
+}
+
 /** Tells the app whether the signed-in visitor may cook here. */
 const access = httpAction(
   async (ctx) =>
@@ -238,6 +247,7 @@ const recipe = httpAction(async (ctx, request) => {
   if (!isRecipeId(body?.recipeId)) return fail(400, "Invalid request");
   const found = await ctx.runQuery(internal.recipes.load, {
     recipeId: body.recipeId,
+    publicOnly: await seesPublicOnly(ctx),
   });
   if (!found) return fail(404, "There is no such recipe");
   return Response.json(found, { headers: cors });
@@ -267,10 +277,8 @@ const transcript = httpAction(async (ctx, request) => {
 const dishes = httpAction(async (ctx) => {
   const denied = await guard(ctx, undefined, true);
   if (denied) return denied;
-  // The test cook's sessions are recorded where anyone with the link can watch.
-  const identity = await ctx.auth.getUserIdentity();
   const shown = await ctx.runQuery(internal.kitchen.dishes, {
-    publicOnly: isTestCook(identity!.subject),
+    publicOnly: await seesPublicOnly(ctx),
   });
   return Response.json(shown, { headers: cors });
 });
