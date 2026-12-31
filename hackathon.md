@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T14:45:45Z
+- **Last updated:** 2026-12-31T15:13:18Z
 
 ## Partner evidence
 
@@ -165,3 +165,13 @@ in the code. Adds a `copiedFrom` field and index to recipes (`packages/backend/c
 `packages/backend/convex/schema.ts`, `packages/backend/convex/recipes.ts`,
 `packages/backend/convex/dishImages.ts`, `packages/backend/convex/ingredients.ts`). The tests
 are in the repository, and no run of the script or the tests is shown.
+
+### 2026-12-31 - 2ddab9e
+Added "+ New recipe" to the kitchen start page. An idea, a pasted recipe or an old chat
+(up to 100,000 characters) becomes a suggested recipe through the existing suggestion
+view. When a chat holds several recipes, up to eight are offered for the cook to choose from.
+The route is `?write`, and the suggest endpoint takes an optional `source` (`apps/kitchen/src/home/NewRecipeScreen.tsx`,
+`apps/kitchen/src/route.ts`, `apps/kitchen/src/home/StartScreen.tsx`,
+`packages/backend/convex/http.ts`, `packages/backend/convex/planning.ts`,
+`packages/backend/convex/plan.ts`, `packages/backend/convex/kitchen.test.ts`). The
+tests are in the repository, and no run of them is shown.
