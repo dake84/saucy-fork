@@ -31,11 +31,15 @@ export async function getCookable(
 
 /** For the kitchen app, which only the owner can use. */
 export const load = internalQuery({
-  args: { recipeId: v.string() },
+  // publicOnly: no drafts, as if there were no such recipe.
+  args: { recipeId: v.string(), publicOnly: v.optional(v.boolean()) },
   returns: v.union(v.object(recipeFields), v.null()),
   // Drops everything that is not needed for cooking.
-  handler: async (ctx, { recipeId }) =>
-    parseRecipe(await getCookable(ctx, recipeId)),
+  handler: async (ctx, { recipeId, publicOnly }) => {
+    const found = await getCookable(ctx, recipeId);
+    if (publicOnly && found?.visibility !== "public") return null;
+    return parseRecipe(found);
+  },
 });
 
 /** The id of an own recipe, or null. */
