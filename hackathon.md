@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T15:46:23Z
+- **Last updated:** 2026-12-31T16:04:40Z
 
 ## Partner evidence
 
@@ -187,3 +187,12 @@ routes and a variant summary in the dish view (`packages/backend/convex/kitchen.
 `packages/backend/convex/plan.ts`, `packages/backend/convex/site.ts`,
 `apps/kitchen/src/home/RecipeView.tsx`, `apps/kitchen/src/home/SuggestionScreen.tsx`).
 The tests are in the repository, and no run of them is shown.
+
+### 2026-12-31 - cd7cfb3
+A dish now offers two ways to cook. "Step by step" goes through the steps with the
+microphone off, and "Talk" turns the microphone on and reads the steps aloud. A reload
+while talking stays at the same step, with the microphone off. "Cook this" on the recipe
+site opens the dish in the kitchen app instead of cook mode. No test run is shown for this
+commit (`apps/kitchen/src/home/RecipeView.tsx`, `apps/kitchen/src/CookMode.tsx`,
+`apps/kitchen/src/route.ts`, `apps/kitchen/src/App.tsx`, `apps/kitchen/src/cook/session.ts`,
+`apps/site/src/kitchen.ts`, `apps/site/src/RecipePage.tsx`, `e2e/tests/smoke.spec.ts`).
