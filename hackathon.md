@@ -9,15 +9,15 @@
 - **Convex deployment:** not deployed
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, workos, treg, assemblyai
-- **Convex features:** schema, tables, indexes, queries, mutations, actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
+- **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T04:14:00Z
+- **Last updated:** 2026-12-31T04:19:29Z
 
 ## Partner evidence
 
-- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos, planner backend for the kitchen start page; a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `.github/workflows/deploy-convex.yml`)
+- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos, a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page; a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `.github/workflows/deploy-convex.yml`)
 - **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
@@ -102,3 +102,12 @@ Pinned ws and minimatch past known vulnerabilities with npm overrides in the roo
 `package.json`, and updated the lockfile to match. This is dependency maintenance only:
 the commit changes the manifest and lockfile, not app source
 (`package.json`, `package-lock.json`).
+
+### 2026-12-31 - 17f936d
+Dish photos are resized on the server into WebP copies at 480, 800 and 1200 px with
+EXIF removed, and the recipe site picks one by srcset. The raw upload or generated file
+and the cook's own source photo are kept in storage but never returned by a public query,
+and they are removed with the image. Generating a photo now needs a recipe. Photos stored
+before this stay hidden until `dishImages:backfill` has run once on each deployment
+(`packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`,
+`packages/backend/convex/schema.ts`, `apps/site/src/DishPhoto.tsx`).
