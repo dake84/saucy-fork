@@ -8,12 +8,12 @@
 - **Frontend:** Convex static hosting
 - **Convex deployment:** not deployed
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
-- **Partner stack:** convex, workos, treg, assemblyai
+- **Partner stack:** convex, workos, treg, assemblyai, revyl
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
 - **Auth:** WorkOS
 - **AI models:** claude-opus-5-6, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2026-12-31T04:19:29Z
+- **Last updated:** 2026-12-31T04:20:40Z
 
 ## Partner evidence
 
@@ -21,6 +21,7 @@
 - **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** Nano Banana product photos for dishes through treg.to; the route needs `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
+- **Revyl:** build tooling, a PR preview build and proof-of-change run for pull requests (`.revyl/config.yaml`)
 
 ## Log
 
@@ -111,3 +112,9 @@ and they are removed with the image. Generating a photo now needs a recipe. Phot
 before this stay hidden until `dishImages:backfill` has run once on each deployment
 (`packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`,
 `packages/backend/convex/schema.ts`, `apps/site/src/DishPhoto.tsx`).
+
+### 2026-12-31 - 53b2e2b
+The recipe site shows a timer of an hour or more in hours, such as "1 h 30 min" or "24 h",
+and keeps minutes for shorter timers. One shared helper formats the timer badge, and the
+design notes describe the rule (`apps/site/src/text.ts`, `apps/site/src/RecipePage.tsx`,
+`apps/site/DESIGN.md`).
