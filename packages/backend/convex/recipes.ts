@@ -7,7 +7,12 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { parseRecipe } from "./cooking";
-import { imageVariantsValidator, recipeFields } from "./schema";
+import { deleteObjects, keysOf } from "./photoStore";
+import {
+  imageVariantsValidator,
+  r2ImageValidator,
+  recipeFields,
+} from "./schema";
 
 // One cook per deployment: the WorkOS user in OWNER_WORKOS_USER_ID.
 export const OWNER = "owner";
@@ -73,54 +78,105 @@ async function deleteFiles(
   }
 }
 
+/**
+ * Whether a recipe still has this file as its raw photo or source. No index, as
+ * only the one-off moves of old photos ask, over a small cookbook.
+ */
+async function isUsed(ctx: QueryCtx, id: Id<"_storage">) {
+  const recipe = await ctx.db
+    .query("recipes")
+    // eslint-disable-next-line @convex-dev/no-filter-in-query
+    .filter((q) =>
+      q.or(q.eq(q.field("imageId"), id), q.eq(q.field("imageSourceId"), id)),
+    )
+    .first();
+  return recipe !== null;
+}
+
 /** Call before a recipe is deleted. */
-export const deleteImages = (ctx: MutationCtx, recipe: Doc<"recipes">) =>
-  deleteFiles(ctx, imageFiles(recipe));
+export async function deleteImages(ctx: MutationCtx, recipe: Doc<"recipes">) {
+  await deleteFiles(ctx, imageFiles(recipe));
+  if (recipe.r2Image) await deleteObjects(ctx, keysOf(recipe.r2Image));
+}
+
+/** A photo in Convex storage. */
+const storedImageValidator = v.object({
+  imageId: v.id("_storage"),
+  imageSourceId: v.optional(v.id("_storage")),
+  imageVariants: imageVariantsValidator,
+});
 
 /**
- * Replaces the photo of a recipe and deletes the files of the old one. Returns
- * false if the recipe is gone. Called by `dishImages.attach`.
+ * Replaces the photo of a recipe and deletes the files of the old one, and the
+ * `uploads` the new one was made from, unless it is made of them. Returns false
+ * if the recipe is gone. Called by `dishImages.attach`.
  */
 export const setImage = internalMutation({
   args: {
     recipeId: v.id("recipes"),
-    imageId: v.id("_storage"),
-    sourceId: v.optional(v.id("_storage")),
-    variants: imageVariantsValidator,
+    photo: v.union(
+      storedImageValidator,
+      v.object({ r2Image: r2ImageValidator }),
+    ),
+    uploads: v.array(v.id("_storage")),
     isAi: v.boolean(),
   },
   returns: v.boolean(),
-  handler: async (ctx, { recipeId, imageId, sourceId, variants, isAi }) => {
+  handler: async (ctx, { recipeId, photo, uploads, isAi }) => {
     const recipe = await ctx.db.get("recipes", recipeId);
     if (!recipe) return false;
-    const image = {
-      imageId,
-      imageSourceId: sourceId,
-      imageVariants: variants,
-    };
-    await deleteFiles(ctx, imageFiles(recipe), imageFiles(image));
-    await ctx.db.patch("recipes", recipeId, { ...image, imageIsAi: isAi });
+    await deleteFiles(
+      ctx,
+      [...imageFiles(recipe), ...uploads],
+      "imageId" in photo ? imageFiles(photo) : [],
+    );
+    // New keys every time, so no old one is part of the new photo.
+    if (recipe.r2Image) await deleteObjects(ctx, keysOf(recipe.r2Image));
+    await ctx.db.patch("recipes", recipeId, {
+      imageId: undefined,
+      imageSourceId: undefined,
+      imageVariants: undefined,
+      r2Image: undefined,
+      ...photo,
+      imageIsAi: isAi,
+    });
     return true;
   },
 });
 
 /** Deletes files that did not become a photo, unless the recipe uses them. */
 export const discardImage = internalMutation({
-  args: { recipeId: v.id("recipes"), ids: v.array(v.id("_storage")) },
+  args: {
+    recipeId: v.id("recipes"),
+    ids: v.array(v.id("_storage")),
+    r2Image: v.optional(r2ImageValidator),
+  },
   returns: v.null(),
-  handler: async (ctx, { recipeId, ids }) => {
+  handler: async (ctx, { recipeId, ids, r2Image }) => {
     const recipe = await ctx.db.get("recipes", recipeId);
     await deleteFiles(ctx, ids, recipe ? imageFiles(recipe) : []);
+    // Keys are never shared: the recipe has all of them or none.
+    if (r2Image && recipe?.r2Image?.raw !== r2Image.raw) {
+      await deleteObjects(ctx, keysOf(r2Image));
+    }
     return null;
   },
 });
 
-/** A page of the recipes whose photo has no variants yet. */
-export const withoutVariants = internalQuery({
+/**
+ * A page of the recipes whose photo is in Convex storage, for
+ * `dishImages.backfill` and `dishImages.migrateToR2`.
+ */
+export const inStorage = internalQuery({
   args: { cursor: v.union(v.string(), v.null()) },
   returns: v.object({
-    missing: v.array(
-      v.object({ recipeId: v.id("recipes"), imageId: v.id("_storage") }),
+    found: v.array(
+      v.object({
+        recipeId: v.id("recipes"),
+        imageId: v.id("_storage"),
+        imageSourceId: v.optional(v.id("_storage")),
+        imageVariants: v.optional(imageVariantsValidator),
+      }),
     ),
     cursor: v.string(),
     isDone: v.boolean(),
@@ -130,8 +186,10 @@ export const withoutVariants = internalQuery({
       .query("recipes")
       .paginate({ cursor, numItems: 100 });
     return {
-      missing: page.flatMap(({ _id, imageId, imageVariants }) =>
-        imageId && !imageVariants ? [{ recipeId: _id, imageId }] : [],
+      found: page.flatMap(({ _id, imageId, imageSourceId, imageVariants }) =>
+        imageId
+          ? [{ recipeId: _id, imageId, imageSourceId, imageVariants }]
+          : [],
       ),
       cursor: continueCursor,
       isDone,
@@ -163,13 +221,8 @@ export const setVariants = internalMutation({
       imageId: rawId,
       imageVariants: variants,
     });
-    // Another recipe with the same file still needs it for its own copy. No
-    // index, as this runs once over a small cookbook.
-    const shared = await ctx.db
-      .query("recipes")
-      // eslint-disable-next-line @convex-dev/no-filter-in-query
-      .filter((q) => q.eq(q.field("imageId"), imageId))
-      .first();
+    // Another recipe with the same file still needs it for its own copy.
+    const shared = await isUsed(ctx, imageId);
     await deleteFiles(
       ctx,
       [
@@ -179,5 +232,40 @@ export const setVariants = internalMutation({
       made,
     );
     return null;
+  },
+});
+
+/**
+ * For `dishImages.migrateToR2`: the recipe now shows the copy in R2, and its
+ * files in Convex storage are deleted. Deletes the copy instead and returns
+ * false if the photo changed meanwhile.
+ */
+export const moveImage = internalMutation({
+  args: {
+    recipeId: v.id("recipes"),
+    imageId: v.id("_storage"),
+    r2Image: r2ImageValidator,
+  },
+  returns: v.boolean(),
+  handler: async (ctx, { recipeId, imageId, r2Image }) => {
+    const recipe = await ctx.db.get("recipes", recipeId);
+    if (recipe?.imageId !== imageId) {
+      await deleteObjects(ctx, keysOf(r2Image));
+      return false;
+    }
+    await ctx.db.patch("recipes", recipeId, {
+      imageId: undefined,
+      imageSourceId: undefined,
+      imageVariants: undefined,
+      r2Image,
+    });
+    // Another recipe with the same raw file or source still needs it for its
+    // own copy. Variants are never shared.
+    const shared: Id<"_storage">[] = [];
+    for (const id of [imageId, recipe.imageSourceId]) {
+      if (id && (await isUsed(ctx, id))) shared.push(id);
+    }
+    await deleteFiles(ctx, imageFiles(recipe), shared);
+    return true;
   },
 });

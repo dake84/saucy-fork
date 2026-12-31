@@ -33,6 +33,12 @@ type Env = {
   readonly ANTHROPIC_API_KEY: string | undefined;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
   readonly OWNER_WORKOS_USER_ID: string | undefined;
+  readonly R2_ACCESS_KEY_ID: string | undefined;
+  readonly R2_ENDPOINT: string | undefined;
+  readonly R2_PRIVATE_BUCKET: string | undefined;
+  readonly R2_PUBLIC_BUCKET: string | undefined;
+  readonly R2_PUBLIC_URL: string | undefined;
+  readonly R2_SECRET_ACCESS_KEY: string | undefined;
   readonly TEST_COOK_WORKOS_USER_ID: string | undefined;
   readonly TREG_TOKEN: string | undefined;
   readonly WORKOS_API_KEY: string | undefined;

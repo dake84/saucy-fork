@@ -56,6 +56,16 @@ export const imageVariantsValidator = v.array(
   v.object({ id: v.id("_storage"), width: v.number() }),
 );
 
+/** A photo in R2: keys of the objects. Takes the place of the storage ids. */
+export const r2ImageValidator = v.object({
+  /** In the private bucket. Never delivered. */
+  raw: v.string(),
+  /** The cook's own photo, private too. */
+  source: v.optional(v.string()),
+  /** In the public bucket, narrowest first. */
+  variants: v.array(v.object({ key: v.string(), width: v.number() })),
+});
+
 export const transcriptFields = {
   /** When it was said, in milliseconds. Unique within a session. */
   at: v.number(),
@@ -126,6 +136,8 @@ export default defineSchema({
     imageVariants: v.optional(imageVariantsValidator),
     /** The cook's own photo a generated one was made from. Never delivered. */
     imageSourceId: v.optional(v.id("_storage")),
+    /** Set instead of the three fields above once the photo is in R2. */
+    r2Image: v.optional(r2ImageValidator),
     /** The picture is generated. Every page that shows it must say so. */
     imageIsAi: v.optional(v.boolean()),
     /** Totals over the `ratings` of this version, kept by `reviews.rate`. */

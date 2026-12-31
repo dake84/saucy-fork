@@ -52,6 +52,35 @@ create an account to rate and comment. Only the owner can use the kitchen app.
 5. Brand the sign-in page with the images in `apps/site/branding` (light and dark) and the colors in
    `apps/site/DESIGN.md`.
 
+### Photos on Cloudflare R2
+
+Optional. Without it, dish photos are served from Convex storage and count against its data egress.
+
+1. In Cloudflare R2, create two buckets per environment. Allow public access to one only (the
+   "Public Development URL", `r2.dev`, or a custom domain). It gets the WebP copies the pages show.
+   The other stays private and gets the raw photos.
+2. Create an R2 API token with "Object Read & Write", limited to these two buckets.
+3. Set all six in Convex (with only some of them set, adding a photo fails):
+
+   | Variable               | Value                                                      |
+   | ---------------------- | ---------------------------------------------------------- |
+   | `R2_ENDPOINT`          | the S3 API address of the Cloudflare account               |
+   | `R2_ACCESS_KEY_ID`     | from the API token                                         |
+   | `R2_SECRET_ACCESS_KEY` | from the API token                                         |
+   | `R2_PUBLIC_BUCKET`     | name of the public bucket                                  |
+   | `R2_PRIVATE_BUCKET`    | name of the private bucket                                 |
+   | `R2_PUBLIC_URL`        | address the public bucket is served from, changeable later |
+
+4. Move the photos that are already in Convex, once. It is safe to run again, for example if it
+   reports failed ones:
+
+   ```bash
+   npx convex run dishImages:migrateToR2   # in packages/backend
+   ```
+
+Once photos are in R2, keep the variables set: without them these photos are not shown, and they cannot
+be replaced or deleted.
+
 ## Host on Convex
 
 ```bash
