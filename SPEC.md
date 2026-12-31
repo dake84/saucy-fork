@@ -13,7 +13,14 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
 ## Umfang v1
 
 1. **Rezeptplattform** (`apps/site`). Alle lesen; veröffentlicht wird aus der Koch-App. In v1 hat nur der Besitzer ein Konto. Wer die App selbst nutzen will, betreibt den Code selbst. Dazu gibt es eine öffentliche Demo ohne Konto.
-2. **Chat** mit Tippen und Foto-Upload. Zutatenfoto → erkannte Liste (korrigierbar) → passende eigene Gerichte → sonst neuer Vorschlag.
+2. **Startseite** der Koch-App: tippen, sprechen oder Foto. Foto und Text gehören zusammen: Das Foto wird sofort gelesen, was du dabei tippst oder sagst, kommt dazu.
+   - Zuerst zeigt die App Richtungen: eigene Gerichte, die passen (wenig fehlt, gut bewertet, oft gekocht), und drei neue Ideen in je einer Zeile. Das ganze Rezept entsteht erst nach der Wahl.
+   - Dazu fragt sie nach möglichen Resten der letzten sieben Tage, nennt Saisonales zum Dazukaufen und schlägt bei großen Mengen Meal Prep vor.
+   - Jede Nachricht ist ein Schritt auf einem Weg. Ein Tipp führt zurück, andere Versuche bleiben erreichbar.
+   - Der Vorschlag sieht gleich wie ein gedrucktes Rezept aus. Wünsche kleben als Sticker darauf und lassen sich zurücknehmen. Die Knöpfe dafür schlägt die KI vor, passend zum Gericht und zum Geschmack.
+   - Erst „Save“ oder „Save and cook“ speichert ihn. Damit ist er öffentlich, ungekocht mit dem Hinweis „Not cooked yet“. Das Gespräch dazu bleibt privat am Rezept.
+   - Fotos speichert die App nicht. Liste, Gesagtes und Vorschläge speichert sie höchstens 12 Stunden, nur auf dem Gerät; zum Antworten gehen sie an die KI.
+   - Jedes Gericht öffnet als normales Rezept auf einer Seite, mit Mengen, Schritten, Timern und Notizen. Das reicht zum Kochen; der Kochmodus ist ein Zusatz. Dort lässt sich ein Rezept auch löschen.
 3. **Rezept speichern und forken.** Ein Fork ist eine Kopie mit Verweis auf das Original.
 4. **Kochmodus mit Gespräch** (freihändig, Deutsch). `/kitchen/?recipe=<id>` öffnet ein Rezept, auch von der Rezeptseite aus:
    - „Nenn mir den nächsten Schritt“
@@ -22,15 +29,16 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
    - „Merk dir: nächstes Mal weniger Salz“
    - „Ich hab noch Champignons, die müssen weg“ → Vorschlag direkt im Rezept, gilt erst nach „Ja“
    - „Was mache ich mit den Resten?“ im Abschlussgespräch
-5. **Import** durch Einfügen eines alten Chats → Rezeptentwurf (privat).
-6. Schalter im Kopf: Fleisch/vegetarisch, 1 Mahlzeit/Meal Prep. Meal Prep heißt: aus großen Zutatenmengen mehrere Gerichte vorschlagen, im Chat.
-7. **Gekochte Versionen.** Mit Änderungen gekocht → neue private Version (Fork) mit Verweis auf das Original. 1:1 gekocht → nur als gekocht vermerkt. Der Abschluss fragt, ob die Version veröffentlicht wird. Veröffentlichte Versionen sind auf der Rezeptseite des Originals abrufbar.
+5. **Import** durch Einfügen eines alten Chats → Rezeptentwurf.
+6. Schalter im Kopf der Startseite: Fleisch/vegetarisch, 1 Mahlzeit/Meal Prep. Meal Prep heißt: aus großen Zutatenmengen zwei bis drei Gerichte vorschlagen, bis zum nächsten Kochtag. Dazu Portionen je Mahlzeit und „Use it up“ (Zutaten verbrauchen).
+   - **Einstellungen** (`?settings`, privat): ein freier Text über die eigene Küche (wer mitisst, was schmeckt, was niemand essen kann, wann gekocht wird). Die KI bekommt ihn mit jeder Anfrage zu einem Gericht. Beim Speichern liest sie ihn einmal aus und zeigt, was sie verstanden hat; daraus stellt die App Portionen, vegetarisch und die Kochtage für Meal Prep ein. Dazu öffentlich, wenn gewünscht: der Anzeigename an allen eigenen Gerichten.
+7. **Gekochte Versionen.** Mit Änderungen gekocht → neue Version (Fork) mit Verweis auf das Original, gleich öffentlich. 1:1 gekocht → nur als gekocht vermerkt. Versionen sind auf der Rezeptseite des Originals abrufbar.
 
 Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import (Firecrawl), Wochenplan, mehrere Gerichte gleichzeitig kochen.
 
 ## Bis zum Finale (15.1.)
 
-- **Link-Import** mit Firecrawl: Link schicken → privater Rezeptentwurf.
+- **Link-Import** mit Firecrawl: Link schicken → Rezeptentwurf.
 - **Gerichtfotos:** eigenes Foto nach dem Kochen; ohne eigenes Foto erzeugt die App ein Bild über treg.
   - Modell: Nano Banana (`google-ai.image-gen.gemini-3-1-flash-image`).
   - Fester Stil im Prompt passend zum Saucy-Fork-Look: Hintergrund in Chilirot, Eidottergelb, Weiß oder Schwarz.
@@ -51,7 +59,7 @@ Die Oberfläche ist Englisch. Gesprochen und getippt wird in beliebiger Sprache,
 | Teil                  | Wahl                                                                    |
 | --------------------- | ----------------------------------------------------------------------- |
 | Monorepo              | Turborepo, npm workspaces                                               |
-| `apps/kitchen`        | Koch-App: Chat, Foto, Kochmodus, Entwürfe (React + Vite, Tailwind)      |
+| `apps/kitchen`        | Koch-App: Startseite, Foto, Kochmodus (React + Vite, Tailwind)          |
 | `apps/site`           | Rezeptplattform: öffentliche Rezepte mit teilbaren Links (React + Vite) |
 | `packages/backend`    | Convex, von beiden Apps genutzt                                         |
 | Backend, DB, Dateien  | Convex                                                                  |
@@ -73,7 +81,7 @@ Mikrofon → AssemblyAI STT → Convex (Claude + Tools, Streaming) → satzweise
 - Einfache Befehle („weiter“, „zurück“, „nochmal“) erledigt die App ohne LLM, damit sie sofort reagiert.
 - Claude kennt das Rezept, den aktuellen Schritt und die bisherigen Notizen.
 - Tools: `findRecipes`, `goToStep`, `startTimer`, `saveNote`, `saveRecipe`, `forkRecipe`, `proposeChange`,
-  `answerChange`, `stopTimer`, `saveDraft`, `setPublish`, `finishCooking`.
+  `answerChange`, `stopTimer`, `saveDraft`, `finishCooking`.
 - Änderungen am Rezept werden erst nach deinem „Ja“ gespeichert.
 - Der Bildschirm bleibt im Kochmodus an (Wake Lock). Ein Knopf schaltet das Mikrofon stumm.
 - Das Mikrofon geht nur per Tipp an, nie von selbst. Aus geht es nach 10 Sekunden im Hintergrund,
@@ -85,18 +93,18 @@ serverseitiges `fallbacks: "default"`.
 
 ## Datenmodell
 
-| Tabelle       | Felder                                                                                                                                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recipes`     | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`draft`/`public`), parentId?, imageId?, imageIsAi?, ratings? (count, sum) |
-| `cookings`    | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                         |
-| `notes`       | owner, recipeId, text                                                                                                                                                               |
-| `transcripts` | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                    |
-| `messages`    | owner, role, text, imageId?, recipeId?                                                                                                                                              |
-| `profile`     | owner, Vorrat, Geräte, Vorlieben, Modus                                                                                                                                             |
-| `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                     |
-| `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                           |
+| Tabelle       | Felder                                                                                                                                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipes`     | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, parentId?, imageId?, imageIsAi?, ratings? (count, sum) |
+| `cookings`    | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                |
+| `notes`       | owner, recipeId, text                                                                                                                                                                                      |
+| `transcripts` | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                           |
+| `talks`       | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                       |
+| `households`  | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                            |
+| `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                            |
+| `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                  |
 
-`cookings`, `notes`, `transcripts`, `messages` und `profile` sind immer privat. Die Demo speichert keine Transkripte.
+Öffentlich sind nur Rezepte. `cookings`, `notes`, `talks`, `households` und `transcripts` sind immer privat. Die Demo speichert keine Transkripte.
 
 ## Datenschutz
 

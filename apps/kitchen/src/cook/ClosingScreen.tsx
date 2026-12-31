@@ -52,21 +52,18 @@ export function ClosingScreen({
   changed,
   notes,
   draft,
-  publish,
   canSaveIdea,
   onAddNote,
   onRemoveNote,
   onLeftovers,
   onSaveIdea,
   onRemoveDraft,
-  onPublish,
 }: {
   original: CookRecipe;
   recipe: CookRecipe;
   changed: boolean;
   notes: string[];
   draft: CookRecipe | null;
-  publish: boolean;
   /** The sous-chef has answered a question about leftovers. */
   canSaveIdea: boolean;
   onAddNote: (text: string) => void;
@@ -74,7 +71,6 @@ export function ClosingScreen({
   onLeftovers: (text: string) => void;
   onSaveIdea: () => void;
   onRemoveDraft: () => void;
-  onPublish: (publish: boolean) => void;
 }) {
   return (
     <>
@@ -123,8 +119,8 @@ export function ClosingScreen({
 
         <Topic title="Leftovers">
           {draft && (
-            <Kept label="Remove the draft" onRemove={onRemoveDraft}>
-              Draft recipe: {draft.title}
+            <Kept label="Remove the new recipe" onRemove={onRemoveDraft}>
+              New recipe: {draft.title}
             </Kept>
           )}
           <form
@@ -149,7 +145,7 @@ export function ClosingScreen({
               className="printed-button mr-1 min-h-14 bg-white px-4"
               onClick={onSaveIdea}
             >
-              Save the idea as a draft recipe
+              Save the idea as a recipe
             </button>
           )}
         </Topic>
@@ -186,17 +182,10 @@ export function ClosingScreen({
                   ),
               )}
             </ol>
-            <fieldset className="grid gap-1 border-t-2 border-ink pt-3">
-              <legend className="float-left w-full text-2xl font-bold">
-                Publish this version?
-              </legend>
-              <Choice checked={!publish} onChange={() => onPublish(false)}>
-                Keep it private
-              </Choice>
-              <Choice checked={publish} onChange={() => onPublish(true)}>
-                Publish it on the recipe site. Notes stay private.
-              </Choice>
-            </fieldset>
+            <p className="border-t-2 border-ink pt-3">
+              Goes on the recipe site as a new version. Your notes and what was
+              said stay private.
+            </p>
           </Topic>
         ) : (
           <p className="text-xl leading-snug">
@@ -208,49 +197,20 @@ export function ClosingScreen({
   );
 }
 
-function Choice({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <label className="flex min-h-12 cursor-pointer items-center gap-3 font-bold">
-      <input
-        type="radio"
-        name="publish"
-        className="size-6 shrink-0"
-        checked={checked}
-        onChange={onChange}
-      />
-      {children}
-    </label>
-  );
-}
-
 export function SavedScreen({
   changed,
-  publish,
   notes,
   draft,
 }: {
   changed: boolean;
-  publish: boolean;
   notes: string[];
   draft: CookRecipe | null;
 }) {
   const saved = [
-    !changed
-      ? "Cooked as written"
-      : publish
-        ? "Your version, published"
-        : "Your version, private",
+    changed ? "Your version, on the recipe site" : "Cooked as written",
     notes.length === 1 && "1 note for next time",
     notes.length > 1 && `${notes.length} notes for next time`,
-    draft && `Draft recipe: ${draft.title}`,
+    draft && `New recipe: ${draft.title}`,
   ].filter(Boolean);
   return (
     <div className="on-chilli grid flex-1 content-center bg-chilli px-6 py-12 text-white">

@@ -16,7 +16,7 @@ Primary users are everyday home cooks and friends browsing or searching a public
 
 ## Positioning
 
-Unlike generic static recipe blogs, every published recipe carries its lineage: when a dish is cooked with changes and published, it appears as a linked fork alongside the original recipe rather than an isolated copy.
+Unlike generic static recipe blogs, every recipe says so if nobody has cooked it yet, and carries its lineage: when a dish is cooked with changes, it appears as a linked fork alongside the original recipe rather than an isolated copy.
 
 ## Operating Context
 
@@ -44,7 +44,7 @@ Unlike generic static recipe blogs, every published recipe carries its lineage: 
 
 ## Brand Commitments
 
-- Name: **Saucy Fork**; tagline: *"Recipes, cooked and forked."*
+- Name: **Saucy Fork**; tagline: _"Recipes, cooked and forked."_
 - Existing brand assets in `apps/site/public/`: `sous-chef-hero.webp` (illustrated chef mascot), `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `manifest.webmanifest`.
 - `SPEC.md` specifies that AI-generated dish photos use fixed-style backgrounds matching the Saucy Fork look (chilli red, egg yolk yellow, white, or black) and that the site visibly marks every generated image as AI.
 - Companion app `apps/kitchen` already ships with a shared Saucy Fork identity.

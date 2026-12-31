@@ -135,7 +135,7 @@ The recipe looks like the cooking instructions on a noodle packet: a chilli red 
 
 The screen is read from about 1 m away with busy hands. So text is large, controls are tall, and each state has a word or a shape as well as a color.
 
-**Scope.** This file is derived from cook mode and the sign-in screen, the only surfaces built so far. Entries marked _Cook mode only_ are not defaults for other surfaces. Everything else is shared by the whole kitchen app.
+**Scope.** This file is derived from cook mode, the sign-in screen, the start page, the suggestion and the recipe page. Entries marked _Cook mode only_ are not defaults for other surfaces. The suggestion borrows cook mode's dock, conversation and compact timers. Everything else is shared by the whole kitchen app.
 
 **Key Characteristics:**
 
@@ -194,7 +194,7 @@ _Cook mode only_, sized for 1 m:
 
 ### Named Rules
 
-**The One Metre Rule.** In cook mode the step text never goes below 1.5rem. Across the app no text is smaller than 1.125rem.
+**The One Metre Rule.** In cook mode and on the recipe page the step text never goes below 1.5rem. Across the app no text is smaller than 1.125rem.
 
 **The One Family Rule.** Hierarchy comes from size and weight (500, 700, 800), not from a second typeface.
 
@@ -202,7 +202,7 @@ _Cook mode only_, sized for 1 m:
 
 The phone in portrait is the base: one column with 16px side gutters. The sign-in and saved screens use 24px.
 
-- **Header overlap:** content starts on the chilli field and crosses its lower edge onto the ground (pulled up 40px on the ingredients screen, 36px on the closing screen).
+- **Header overlap:** content starts on the chilli field and crosses its lower edge onto the ground (pulled up 40px on the ingredients screen, 36px on the closing screen and the start page).
 - **Rhythm:** 8px between timers, 12px between controls, 20px between blocks of a step, 24px between topics.
 - **Width:** recipe content stops at 1024px, reading and form content at 768px, the sign-in screen at 384px.
 - **Safe areas:** top and bottom padding respects the device insets.
@@ -290,9 +290,31 @@ The signature component. A sticker sits exactly on the words or amounts that cha
 
 - **Proposed:** a 2px dashed ink outline inside the sticker.
 - **Applied:** plain yolk.
+- **Solid at once:** on a suggestion nothing is saved yet, so a wish is applied right away and "Undo" takes the last one back. The page then scrolls to what changed.
+- **Step taken out or added:** the old step stays, struck, with a "taken out" sticker; a step without a counterpart starts with a "new" sticker.
 - **Added ingredient:** the whole cell content is a sticker, with "+" before the name.
 - **Removed ingredient:** the name is struck, with a "take out" sticker while proposed.
 - **Change count:** a small upright yolk label, "1 change".
+
+### Dish Rows
+
+Dishes in a box under a tab, divided by 2px rules. The whole row is the button: name in Title, then what helps to choose, with bold lead-ins ("You have:", "Missing:", "Your note:"). At least 64px high; the row turns to ground on hover and press.
+
+### Switch
+
+Two choices in one 3px outline, 48px high, Caption size in 700. The chosen one is printed black. Never yolk: a setting is not live.
+
+### Stepper and Toggle
+
+A stepper is a number between minus and plus in the switch's outline. A toggle is one word in it, printed black while it is on.
+
+### Path
+
+One 48px chip per message, in one row that scrolls sideways, with a chevron between them. The current one is filled: black on the ground, white on chilli. The others lead back. Attempts that branched off follow in a second row after "Also tried:", with a dashed outline.
+
+### Back Link
+
+White chevron and label at the top of a chilli field, 48px high, always named after where it leads.
 
 ### Problem Note
 
@@ -312,6 +334,7 @@ _Cook mode only._ Back, microphone, Next, with the microphone slightly wider. A 
 
 - **Microphone, live** (listening, thinking, speaking): yolk, chilli edge, chilli icon or dots.
 - **Microphone, not live** (off, connecting, no mic): white. Connecting is dashed; "No mic" has a chilli warning icon.
+- **Microphone, off, before cooking** (start page, suggestion): "Talk" with the plain icon, an invitation. In cook mode it says "Mic off", because there it matters that nobody listens.
 
 ### Timers
 

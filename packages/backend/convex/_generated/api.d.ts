@@ -15,16 +15,21 @@ import type * as cookings from "../cookings.js";
 import type * as crons from "../crons.js";
 import type * as dishPhoto from "../dishPhoto.js";
 import type * as dishPhotoPrompt from "../dishPhotoPrompt.js";
+import type * as household from "../household.js";
 import type * as http from "../http.js";
 import type * as ingredients from "../ingredients.js";
+import type * as kitchen from "../kitchen.js";
 import type * as kitchenLimits from "../kitchenLimits.js";
 import type * as kitchenNames from "../kitchenNames.js";
 import type * as lineage from "../lineage.js";
+import type * as plan from "../plan.js";
+import type * as planning from "../planning.js";
 import type * as recipes from "../recipes.js";
 import type * as reviewLimits from "../reviewLimits.js";
 import type * as reviews from "../reviews.js";
 import type * as sampleRecipe from "../sampleRecipe.js";
 import type * as site from "../site.js";
+import type * as talks from "../talks.js";
 import type * as transcripts from "../transcripts.js";
 
 import type {
@@ -41,16 +46,21 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   dishPhoto: typeof dishPhoto;
   dishPhotoPrompt: typeof dishPhotoPrompt;
+  household: typeof household;
   http: typeof http;
   ingredients: typeof ingredients;
+  kitchen: typeof kitchen;
   kitchenLimits: typeof kitchenLimits;
   kitchenNames: typeof kitchenNames;
   lineage: typeof lineage;
+  plan: typeof plan;
+  planning: typeof planning;
   recipes: typeof recipes;
   reviewLimits: typeof reviewLimits;
   reviews: typeof reviews;
   sampleRecipe: typeof sampleRecipe;
   site: typeof site;
+  talks: typeof talks;
   transcripts: typeof transcripts;
 }>;
 

@@ -49,7 +49,6 @@ export type FinishRequest = {
   recipeId: string | null;
   recipe: CookRecipe;
   notes: string[];
-  publish: boolean;
   draft: CookRecipe | null;
 };
 
@@ -71,7 +70,6 @@ export type CookEvent =
   | { type: "proposal"; change: Change }
   | { type: "answer"; accept: boolean }
   | { type: "draft"; recipe: CookRecipe }
-  | { type: "publish"; publish: boolean }
   | { type: "finish" }
   | { type: "error"; message: string }
   | { type: "done" };
