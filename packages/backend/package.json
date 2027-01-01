@@ -13,6 +13,7 @@
     "./lineage": "./convex/lineage.ts",
     "./reviewLimits": "./convex/reviewLimits.ts",
     "./sampleRecipe": "./convex/sampleRecipe.ts",
+    "./speech": "./convex/speech.ts",
     "./visitorMessages": "./convex/visitorMessages.ts"
   },
   "scripts": {

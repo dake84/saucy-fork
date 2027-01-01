@@ -5,9 +5,11 @@ import {
   type Suggestion,
   type TalkLine,
 } from "@saucy-fork/backend/planning";
+import { languageExtra } from "@saucy-fork/backend/speech";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SignInFor } from "../AccountGate";
 import { useAccount, type Role } from "../account";
+import { useViewerSpeech } from "../useViewerSpeech";
 import { BackButton } from "../cook/BackButton";
 import { ProblemNote } from "../cook/Dock";
 import { Stopwatch } from "../cook/icons";
@@ -81,13 +83,16 @@ export function RecipeView({
   /** The draft of an adaptation that is not saved yet. */
   adaptation: string | undefined;
   onOpenDraft: (id: string) => void;
-  onAdapt: (suggestion: Suggestion) => void;
+  onAdapt: (suggestion: Suggestion, language: string | undefined) => void;
   onCook: (start: Start) => void;
   onCooked: () => void;
   onDeleted: () => void;
   onSignIn: () => void;
 }) {
-  const { recipe, problem, retry, attempt, published } = useRecipe(recipeId);
+  const { recipe, problem, retry, attempt, published, language } =
+    useRecipe(recipeId);
+  const viewer = useViewerSpeech();
+  const english = viewer === "english";
   const { role } = useAccount();
   const owns = role === "owner";
   const here = useHere();
@@ -248,14 +253,17 @@ export function RecipeView({
               {role !== "visitor" && (role === "guest" || family) && (
                 <Adapt
                   body={() => ({
-                    ...(local ? { recipe } : { recipeId }),
+                    // Sent along where the translation is on screen.
+                    ...(!local && { recipeId }),
+                    ...((local || english) && { recipe }),
+                    ...languageExtra(viewer),
                     ...householdExtra(role),
                   })}
                   onContinue={
                     adaptation ? () => onOpenDraft(adaptation) : undefined
                   }
                   onAdapt={(suggestion) =>
-                    onAdapt({ ...suggestion, sourceUrl })
+                    onAdapt({ ...suggestion, sourceUrl }, language)
                   }
                   onSignIn={onSignIn}
                 />

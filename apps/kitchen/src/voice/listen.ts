@@ -1,3 +1,4 @@
+import { recognitionLanguages, type Speech } from "@saucy-fork/backend/speech";
 import { assemblyToken, TOKEN_TIMEOUT_MS } from "./api";
 
 type Handlers = {
@@ -11,7 +12,12 @@ type Handlers = {
 };
 
 /** What helps to recognize the words: a situation and names that will come up. */
-export type Topic = { prompt: string; keyterms: string[] };
+export type Topic = {
+  prompt: string;
+  keyterms: string[];
+  /** The language to expect first. */
+  speech: Speech;
+};
 
 export type Listener = {
   /** Tells what the app just said, so a short answer to it is understood. */
@@ -86,7 +92,7 @@ export async function listen(
       inactivity_timeout: "30",
       speech_model: "assemblyai-stt-3-7-realtime-agent",
       // A preference, other languages still get through.
-      language_codes: JSON.stringify(["de"]),
+      language_codes: recognitionLanguages(topic.speech),
       // No `voice_focus`: with extractor hood noise it understood less.
       prompt: topic.prompt.slice(0, 1750),
       keyterms_prompt: JSON.stringify(

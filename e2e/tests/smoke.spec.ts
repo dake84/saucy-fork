@@ -232,6 +232,31 @@ test("the kitchen app offers a stranger the recipes and a sign-in", async ({
   await expectNoSidewaysScrolling(page);
 });
 
+for (const [locale, title, step] of [
+  ["en-US", "Potato fritters", "Grate the potatoes and fry them in the oil."],
+  ["de-DE", "Kartoffelpuffer", "Kartoffeln reiben und im Öl ausbacken."],
+]) {
+  test.describe(`a stranger with a ${locale} browser`, () => {
+    test.use({ locale });
+
+    test("reads and cooks a German recipe in the kitchen app", async ({
+      page,
+    }) => {
+      await page.goto("/kitchen/");
+      await page.getByRole("button", { name: title }).click();
+      await expect(
+        page.getByRole("heading", { level: 1, name: title }),
+      ).toBeVisible();
+      await expect(page.getByText(step)).toBeVisible();
+      await page.getByRole("button", { name: "Step by step" }).click();
+      await page.getByRole("button", { name: "Start step by step" }).click();
+      await expect(page.getByText("Step 1 of 1")).toBeVisible();
+      await expect(page.getByText(step)).toBeVisible();
+      await expectNoSidewaysScrolling(page);
+    });
+  });
+}
+
 test("the owner's unfinished cooking is not shown once signed out", async ({
   page,
 }) => {

@@ -308,7 +308,7 @@ const Status = () => (
     <div className="wrap">
       <h2>Was steht, was kommt</h2>
       <p className="lead">
-        Stand 1. Januar 2027. „Gebaut“ heißt: läuft auf dem Rechner mit
+        Stand 2. Januar 2027. „Gebaut“ heißt: läuft auf dem Rechner mit
         nachgestellten Antworten, noch nicht online und noch nicht mit der
         echten KI geprüft.
       </p>
@@ -395,8 +395,12 @@ const Status = () => (
             </li>
             <li>
               Rezeptseite ganz auf Deutsch (per du) und Englisch, mit einer
-              Sprachwahl für Oberfläche und Rezepte; die Koch-App bleibt
-              englisch
+              Sprachwahl für Oberfläche und Rezepte
+            </li>
+            <li>
+              Koch-App mit englischer Oberfläche: Gäste ohne deutschen Browser
+              lesen und hören Rezepte auf Englisch, wenn übersetzt; noch nicht
+              mit echter Stimme und nicht am Telefon geprüft
             </li>
             <li>
               Schreibt ein Konto etwas, auch bei Sprache und KI, wird seine
@@ -438,6 +442,10 @@ const Status = () => (
 
 const decisions = [
   ["Notizen und Gespräche", "Bleiben privat. Öffentlich sind nur Rezepte."],
+  [
+    "Sprache der Koch-App",
+    "Besitzer und deutsche Browser wie geschrieben, mit deutscher Stimme. Alle anderen auf Englisch, wenn übersetzt, sonst im Original.",
+  ],
   [
     "Demo",
     "Lesen und Kochen ohne Anmeldung, Sprache und KI mit eigenem Konto. Was Gäste kochen und speichern, kommt nicht in die Datenbank oder auf die Rezeptseite.",

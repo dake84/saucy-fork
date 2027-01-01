@@ -26,6 +26,8 @@ export type Saved = {
   parentId: string | null;
   /** The page that inspired it. */
   sourceUrl?: string;
+  /** The language it is written in, where that is known. */
+  language?: string;
 };
 export type Settings = { about: string; reading: Reading };
 export type Here = {
@@ -43,12 +45,14 @@ export const isHere = (recipeId: string) => recipeId.startsWith("local_");
 export const noteKey = (recipeId: string | null) => recipeId ?? "sample";
 
 function parseSaved(value: unknown): Saved | null {
-  const { id, recipe, minutes, parentId, sourceUrl } = (value ?? {}) as Saved;
+  const { id, recipe, minutes, parentId, sourceUrl, language } = (value ??
+    {}) as Saved;
   const parsed = parseRecipe(recipe);
   if (!parsed || typeof id !== "string" || !isHere(id)) return null;
   const source = parseLink(sourceUrl);
   return {
     ...(source && { sourceUrl: source }),
+    ...(typeof language === "string" && { language }),
     id,
     recipe: parsed,
     minutes: typeof minutes === "number" ? minutes : null,
@@ -129,6 +133,8 @@ export function keepRecipe(
   id = localId(),
   sourceUrl = readHere().recipes.find((other) => other.id === parentId)
     ?.sourceUrl,
+  language = readHere().recipes.find((other) => other.id === parentId)
+    ?.language,
 ): string {
   const saved = {
     id,
@@ -136,6 +142,7 @@ export function keepRecipe(
     minutes,
     parentId,
     ...(sourceUrl && { sourceUrl }),
+    ...(language && { language }),
   };
   const others = readHere().recipes.filter((other) => other.id !== id);
   if (others.length >= MAX_RECIPES) {

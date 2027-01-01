@@ -4,6 +4,7 @@ import type {
   CookEvent,
   TranscriptLine,
 } from "@saucy-fork/backend/cooking";
+import type { Speech } from "@saucy-fork/backend/speech";
 import {
   useCallback,
   useEffect,
@@ -29,6 +30,8 @@ export type Problem = {
 type Handlers = {
   /** "none" neither speaks nor asks: for a visitor. */
   voice: "owner" | "guest" | "none";
+  /** The language it speaks. */
+  speech: Speech;
   /** Under which id the talk is kept as text. Null keeps nothing. */
   sessionId: () => string | null;
   /** Everything Claude needs to know, except the history. */
@@ -133,6 +136,7 @@ export function useConversation(handlers: Handlers) {
             milliseconds + 500,
           );
         },
+        () => current.current.speech,
         current.current.voice === "guest",
       )),
     [report],

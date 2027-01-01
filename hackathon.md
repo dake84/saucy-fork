@@ -9,7 +9,7 @@
 - **Convex deployment:** not deployed
 - **Components:** @convex-dev/r2, @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, workos, firecrawl, treg, assemblyai, revyl, sentry
-- **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, internal functions, crons, scheduled functions, file storage, rate limiting
+- **Convex features:** schema, tables, indexes, queries, realtime queries, paginated queries, mutations, optimistic updates, actions, Node.js actions, HTTP actions, internal functions, crons, scheduled functions, file storage, rate limiting
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z

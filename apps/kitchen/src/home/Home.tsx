@@ -4,6 +4,7 @@ import { useQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAccount } from "../account";
+import { useViewerSpeech } from "../useViewerSpeech";
 import { isHere } from "../here";
 import { isUnderway } from "../cook/session";
 import { HttpError, post } from "../voice/api";
@@ -124,8 +125,8 @@ export function Home({
         onOpenDish={(other) => go({ at: "read", recipeId: other })}
         adaptation={store.adaptationOf(recipeId)}
         onOpenDraft={(id) => go({ at: "new", id })}
-        onAdapt={(result) =>
-          go({ at: "new", id: store.adapt(recipeId, result) })
+        onAdapt={(result, language) =>
+          go({ at: "new", id: store.adapt(recipeId, result, language) })
         }
         onCook={(start) =>
           go({ at: "cook", recipeId, cooked: false, start, tapped: true })
@@ -184,10 +185,18 @@ export function Home({
 
 /** What anyone may cook, for who has no kitchen here. Null while it loads. */
 function usePublished(wanted: boolean) {
+  const english = useViewerSpeech() === "english";
   const queries = useMemo(
     (): Parameters<typeof useQueries>[0] =>
-      wanted ? { all: { query: api.site.cookbook, args: {} } } : {},
-    [wanted],
+      wanted
+        ? {
+            all: {
+              query: api.site.cookbook,
+              args: english ? { lang: "en" } : {},
+            },
+          }
+        : {},
+    [english, wanted],
   );
   const all = useQueries(queries).all as
     FunctionReturnType<typeof api.site.cookbook> | Error | undefined;

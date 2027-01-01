@@ -7,8 +7,10 @@ import {
   type Suggestion,
   type SuggestRequest,
 } from "@saucy-fork/backend/planning";
+import { languageExtra } from "@saucy-fork/backend/speech";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../account";
+import { useViewerSpeech } from "../useViewerSpeech";
 import { BackButton } from "../cook/BackButton";
 import { ProblemNote } from "../cook/Dock";
 import { householdExtra } from "../here";
@@ -56,6 +58,7 @@ export function NewRecipeScreen({
   onSignIn: () => void;
 }) {
   const { role } = useAccount();
+  const speech = useViewerSpeech();
   const [text, setText] = useState("");
   const [choices, setChoices] = useState<RecipeChoice[]>([]);
   const [busy, setBusy] = useState(false);
@@ -118,7 +121,11 @@ export function NewRecipeScreen({
       setReading(url !== null);
       const response = await post(
         url ? "/import-link" : "/suggest",
-        { ...(url ? { url, diet } : body), ...householdExtra(role) },
+        {
+          ...(url ? { url, diet } : body),
+          ...languageExtra(speech),
+          ...householdExtra(role),
+        },
         signal,
       );
       const answer = (await response.json()) as ImportAnswer | Suggestion[];
