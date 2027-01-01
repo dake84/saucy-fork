@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-01T20:19:21Z
+- **Last updated:** 2027-01-01T23:06:24Z
 
 ## Partner evidence
 
@@ -21,7 +21,7 @@
 - **WorkOS:** visitor accounts on the recipe site, the owner's kitchen login, and guest sign-in to the kitchen demo, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Firecrawl:** reads the text of a web page behind a link pasted into "New recipe", which becomes a suggestion the cook can save; only the text is kept, and links are off without `FIRECRAWL_API_KEY` set (`packages/backend/convex/link.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`)
 - **Treg:** GPT Image 2.5 Flare product photos for dishes through treg.to (Nano Banana as fallback for premium cooks), generated in the background when a new dish is saved and by hand for older ones; nothing is generated without `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/recipes.ts`, `packages/backend/convex/http.ts`)
-- **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
+- **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, German or English by the recipe shown, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `apps/kitchen/src/useViewerSpeech.ts`, `packages/backend/convex/speech.ts`, `packages/backend/convex/http.ts`)
 - **Revyl:** build tooling, a proof-of-change run for pull requests labelled `revyl` or commented with `@revyl proof`, and the PR preview build (`.revyl/config.yaml`)
 - **Sentry:** error reports from both apps and the backend, off until a DSN is set; the backend posts its events directly (`packages/backend/browser/monitoring.ts`, `packages/backend/convex/monitoring.ts`, `packages/backend/convex/errorReports.ts`, `packages/backend/package.json`)
 
@@ -308,3 +308,15 @@ features: HTTP actions. Partner: Firecrawl reads the page text (`packages/backen
 `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`,
 `apps/kitchen/src/home/SourceLink.tsx`, `apps/site/src/RecipePage.tsx`). Tests are in the
 repository (`packages/backend/convex/link.test.ts`), and no run is shown.
+
+### 2027-01-01 - b7b4aba
+The kitchen app speaks English to guests. Anyone who is not the owner and has no German
+browser reads a published recipe in its English translation where there is one, otherwise
+as written. Voice, recognition preference, fixed lines, units and Claude's default language
+follow the recipe on screen, and the planner follows the same rule. The owner and German
+browsers keep German, and `/speak` takes `language` as `german` or `english`. Tests are in
+the repository (`packages/backend/convex/speech.test.ts`, `packages/backend/convex/demo.test.ts`,
+`e2e/tests/smoke.spec.ts`), and no run is shown (`apps/kitchen/src/useViewerSpeech.ts`,
+`apps/kitchen/src/voice/speaker.ts`, `apps/kitchen/src/voice/listen.ts`,
+`packages/backend/convex/speech.ts`, `packages/backend/convex/cook.ts`,
+`packages/backend/convex/http.ts`, `packages/backend/convex/plan.ts`).
