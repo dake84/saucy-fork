@@ -201,10 +201,12 @@ export function SavedScreen({
   changed,
   notes,
   draft,
+  children,
 }: {
   changed: boolean;
   notes: string[];
   draft: CookRecipe | null;
+  children?: ReactNode;
 }) {
   const saved = [
     changed ? "Your version, on the recipe site" : "Cooked as written",
@@ -223,6 +225,7 @@ export function SavedScreen({
             </li>
           ))}
         </ul>
+        {children}
       </div>
     </div>
   );

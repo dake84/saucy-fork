@@ -44,6 +44,7 @@ export class HttpError extends Error {
 
 export async function post(
   path: string,
+  /** Sent as JSON, a file as it is. */
   body?: unknown,
   signal?: AbortSignal,
   /** Finishes the request even when the page closes. */
@@ -56,10 +57,12 @@ export async function post(
   const response = await fetch(site + path, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type":
+        body instanceof Blob ? body.type : "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body:
+      body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     signal,
     keepalive,
   });

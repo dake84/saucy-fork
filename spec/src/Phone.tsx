@@ -69,6 +69,7 @@ const screens: Record<ScreenId, ReactNode> = {
   dish: <>
     <Head back="All dishes">Gebratene Nudeln mit Tofu</Head>
     <div className="ph-photo"><Shot /></div>
+    <Tab name="Your photo"><Row><Btn>Take photo</Btn><Btn>Choose picture</Btn></Row></Tab>
     <Tab name="Your notes"><p><b>Weniger Sojasoße</b></p></Tab>
     {amounts()}
     <Row><Btn>Adapt</Btn><Btn>View on site</Btn></Row>

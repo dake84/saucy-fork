@@ -162,6 +162,8 @@ export const LINE_LENGTH = 2000;
 export const MAX_MATCHES = 3;
 /** Bytes of a photo. The app sends a scaled-down one, well below this. */
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+/** Bytes of the cook's photo of a dish, which is kept. A phone photo fits. */
+export const MAX_DISH_PHOTO_BYTES = 12 * 1024 * 1024;
 
 /** How the base64 text of each accepted format starts. */
 const signatures = new Map([

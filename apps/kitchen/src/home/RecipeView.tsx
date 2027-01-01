@@ -18,6 +18,7 @@ import type { Start } from "../route";
 import { siteRecipeUrl } from "../site";
 import { HttpError, post } from "../voice/api";
 import { DishPhoto } from "./DishPhoto";
+import { OwnPhoto } from "./OwnPhoto";
 import { Box, Row, Rows, StepNumber } from "./parts";
 import { timerText } from "./printedSteps";
 import type { Photo } from "./usePhotos";
@@ -26,6 +27,8 @@ import type { Photo } from "./usePhotos";
 type Details = {
   isPublic: boolean;
   talk: TalkLine[];
+  /** Missing from a backend that takes no photos of dishes. */
+  takesPhoto?: boolean;
   /** Both missing from a backend that knows no variants. */
   original?: { recipeId: string; title: string } | null;
   variants?: Variant[];
@@ -130,6 +133,9 @@ export function RecipeView({
             sizes="(min-width: 768px) 736px, 100vw"
             className="aspect-[4/3] w-full sm:aspect-video short:aspect-video short:h-[70dvh] short:w-auto short:justify-self-center"
           />
+          {recipe && details?.takesPhoto && details.isPublic && (
+            <OwnPhoto recipeId={recipeId} onSignIn={onSignIn} />
+          )}
           {dish && dish.notes.length > 0 && (
             <Box title="Your notes from last time" className="p-4 font-bold">
               <ul className="grid gap-2">

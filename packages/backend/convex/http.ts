@@ -37,6 +37,7 @@ import {
   suggest,
 } from "./plan";
 import {
+  MAX_DISH_PHOTO_BYTES,
   parseDirectionsRequest,
   nothingRead,
   parseHousehold,
@@ -288,8 +289,8 @@ const finish = httpAction(async (ctx, request) => {
   if (denied) return denied;
   const body = parseFinishRequest(await request.json().catch(() => null));
   if (!body) return fail(400, "Invalid request");
-  await ctx.runMutation(internal.cookings.record, body);
-  return Response.json({}, { headers: cors });
+  const recipeId = await ctx.runMutation(internal.cookings.record, body);
+  return Response.json({ recipeId }, { headers: cors });
 });
 
 /** Stores what was said, so misheard sentences can be looked up. */
@@ -396,7 +397,10 @@ const details = httpAction(async (ctx, request) => {
   const recipeId = await readRecipeId(request);
   if (!recipeId) return fail(400, "Invalid request");
   const found = await ctx.runQuery(internal.kitchen.details, { recipeId });
-  return Response.json(found, { headers: cors });
+  // Tells the app that `/dish-photo` is here, which an older backend lacks.
+  return Response.json(found && { ...found, takesPhoto: true }, {
+    headers: cors,
+  });
 });
 
 const remove = httpAction(async (ctx, request) => {
@@ -557,6 +561,62 @@ const productPhoto = httpAction(async (ctx, request) => {
   }
 });
 
+/** The type of a photo by how its bytes start, or null for any other file. */
+async function imageTypeOf(file: Blob) {
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const text = String.fromCharCode(...head);
+  if (text.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (text.startsWith("\x89PNG\r\n\x1a\n")) return "image/png";
+  if (text.startsWith("RIFF") && text.slice(8) === "WEBP") return "image/webp";
+  return null;
+}
+
+const tooLarge = () => fail(413, "This photo is too large.");
+
+/**
+ * Makes the cook's own photo, sent as the body, the photo of exactly this
+ * version. The pages get the variants made from it, never the file itself. If
+ * that fails, the photo before stays.
+ */
+const dishPhoto = httpAction(async (ctx, request) => {
+  const denied = await guard(ctx);
+  if (denied) return denied;
+  const id = new URL(request.url).searchParams.get("recipeId");
+  if (!isRecipeId(id)) return fail(400, "Invalid request");
+  const recipeId: Id<"recipes"> | null = await ctx.runQuery(
+    internal.recipes.findOwn,
+    { recipeId: id },
+  );
+  if (!recipeId) return fail(404, "There is no such recipe");
+  // Before reading, so that a huge body is not taken in.
+  if (Number(request.headers.get("Content-Length")) > MAX_DISH_PHOTO_BYTES) {
+    return tooLarge();
+  }
+  const file = await request.blob();
+  if (file.size > MAX_DISH_PHOTO_BYTES) return tooLarge();
+  const type = await imageTypeOf(file);
+  if (!type) return fail(415, "This file is no JPEG, PNG or WebP photo.");
+
+  const imageId = await ctx.storage.store(new Blob([file], { type }));
+  try {
+    await ctx.runAction(internal.dishImages.attach, {
+      recipeId,
+      imageId,
+      isAi: false,
+    });
+  } catch (error) {
+    console.error(error);
+    await report(error, request);
+    // `attach` cleans up after itself, unless it never ran.
+    await ctx.runMutation(internal.recipes.discardImage, {
+      recipeId,
+      ids: [imageId],
+    });
+    return fail(502, "The photo could not be saved.");
+  }
+  return Response.json({}, { headers: cors });
+});
+
 const preflight = httpAction(
   async () => new Response(null, { status: 204, headers: cors }),
 );
@@ -606,6 +666,7 @@ for (const [path, handler] of [
   ],
   ["/transcript", transcript],
   ["/product-photo", productPhoto],
+  ["/dish-photo", dishPhoto],
 ] as const) {
   http.route({ path, method: "POST", handler });
   http.route({ path, method: "OPTIONS", handler: preflight });
