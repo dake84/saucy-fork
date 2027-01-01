@@ -1,5 +1,7 @@
 import { LoginRequiredError } from "@workos-inc/authkit-react";
 
+import { setVoiceLeft, voiceGranted } from "./allowance";
+
 const site = import.meta.env.VITE_CONVEX_SITE_URL as string;
 
 type TokenSource = () => Promise<string>;
@@ -74,10 +76,29 @@ export async function post(
 
 export const TOKEN_TIMEOUT_MS = 20_000;
 
+type Token = {
+  token: string;
+  /** For a guest: how long this session may last. */
+  seconds?: number;
+  /** For a guest: how long the token still opens a session, in seconds. */
+  expiresIn?: number;
+};
+
 export async function assemblyToken(
   product: "streaming" | "tts",
   signal: AbortSignal = AbortSignal.timeout(TOKEN_TIMEOUT_MS),
-): Promise<string> {
-  const response = await post(`/token?product=${product}`, undefined, signal);
-  return ((await response.json()) as { token: string }).token;
+): Promise<Token> {
+  const response = await post(
+    `/token?product=${product}`,
+    undefined,
+    signal,
+  ).catch((cause: unknown) => {
+    const over = cause instanceof HttpError && cause.status === 429;
+    if (over && product === "streaming") setVoiceLeft(0);
+    throw cause;
+  });
+  const granted = (await response.json()) as Token & { left?: number };
+  const { seconds, left } = granted;
+  if (seconds !== undefined && left !== undefined) voiceGranted(seconds, left);
+  return granted;
 }

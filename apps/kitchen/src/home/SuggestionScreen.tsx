@@ -1,6 +1,7 @@
 import type { Suggestion } from "@saucy-fork/backend/planning";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAccount } from "../account";
 import { BackButton } from "../cook/BackButton";
 import { markAmounts } from "../cook/changes";
 import {
@@ -13,6 +14,7 @@ import { Keyboard, Stopwatch } from "../cook/icons";
 import { ChangeCount } from "../cook/IngredientsScreen";
 import { Amounts, StepText } from "../cook/Marked";
 import { Scrollable } from "../cook/Scrollable";
+import { useVoiceLeft } from "../voice/allowance";
 import { Path } from "./Path";
 import type { Draft } from "./plan";
 import { printSteps, timerText } from "./printedSteps";
@@ -47,6 +49,9 @@ export function SuggestionScreen({
   onSignIn: () => void;
 }) {
   const { task, pressing, conversation } = planner;
+  const { role } = useAccount();
+  const listening = conversation.microphone === "listening";
+  const voiceLeft = useVoiceLeft(listening);
   const { id, versions } = draft;
   const adapting = draft.of !== undefined;
   // Who adapts has a wish, so the field is there, without raising a keyboard.
@@ -284,6 +289,12 @@ export function SuggestionScreen({
               </Wish>
             ))}
           </div>
+          {role === "guest" && (
+            <p className="text-center text-lg leading-tight text-soft">
+              {recipeId ? "Saved" : "Saving keeps it"} in this browser only.
+              {voiceLeft && ` ${voiceLeft}.`}
+            </p>
+          )}
           <BottomBar
             invite
             conversation={conversation}

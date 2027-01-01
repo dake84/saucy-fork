@@ -385,7 +385,7 @@ async function translate(ctx: ActionCtx, job: Job): Promise<Answer> {
   if (!use.ok) throw new Limited();
   const apiKey = env.ANTHROPIC_API_KEY!;
   return await ask(
-    apiKey,
+    { apiKey },
     RULES,
     [
       tagged("recipe", textOf(source)),

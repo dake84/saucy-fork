@@ -1,5 +1,10 @@
+import { api } from "@saucy-fork/backend/api";
 import type { Dish } from "@saucy-fork/backend/planning";
-import { useCallback, useEffect, useState } from "react";
+import { useQueries } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAccount } from "../account";
+import { isHere } from "../here";
 import { isUnderway } from "../cook/session";
 import { HttpError, post } from "../voice/api";
 import type { Route } from "../route";
@@ -24,10 +29,13 @@ export function Home({
   go: (route: Route, replace?: boolean) => void;
   onSignIn: () => void;
 }) {
+  const { role } = useAccount();
+  const owns = role === "owner";
+  const { published, unavailable } = usePublished(!owns);
   const stove = useStove();
   const store = usePlan();
   const household = useHousehold();
-  const [dishes, setDishes] = useState<Dish[] | null>(null);
+  const [own, setOwn] = useState<Dish[] | null>(null);
   const [failed, setFailed] = useState<"login" | "connection" | null>(null);
 
   const load = useCallback(async () => {
@@ -37,7 +45,7 @@ export function Home({
         undefined,
         AbortSignal.timeout(20_000),
       );
-      setDishes((await response.json()) as Dish[]);
+      setOwn((await response.json()) as Dish[]);
       setFailed(null);
     } catch (cause) {
       const refused =
@@ -46,17 +54,23 @@ export function Home({
     }
   }, []);
   useEffect(() => {
+    if (!owns) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the answer
     void load();
-  }, [load]);
+  }, [load, owns]);
+  const dishes = owns ? own : published;
   const listed = dishes?.map((dish) => dish.recipeId) ?? [];
   // A variant is opened from its original and not in the list.
   const read = route.at === "read" ? route.recipeId : null;
   const photos = usePhotos(
-    read && !listed.includes(read) ? [...listed, read] : listed,
+    read && !isHere(read) && !listed.includes(read)
+      ? [...listed, read]
+      : listed,
   );
 
-  if (route.at === "settings") {
+  // A visitor has nothing that needs the AI, so those pages are the start page.
+  const ai = role !== "visitor";
+  if (route.at === "settings" && ai) {
     return (
       <SettingsScreen
         household={household}
@@ -65,7 +79,7 @@ export function Home({
       />
     );
   }
-  if (route.at === "write") {
+  if (route.at === "write" && ai) {
     const settings = household.kitchen?.settings ?? null;
     const diet = dietOf(store.spot, settings);
     return (
@@ -119,7 +133,7 @@ export function Home({
         onCooked={() => go({ at: "cook", recipeId, cooked: true })}
         onDeleted={() => {
           store.forget(recipeId);
-          void load();
+          if (owns) void load();
           go({ at: "home" }, true);
         }}
         onSignIn={onSignIn}
@@ -131,12 +145,16 @@ export function Home({
   return (
     <Planner
       store={store}
-      open={route.at === "new" ? route.id : null}
+      open={route.at === "new" && ai ? route.id : null}
       household={household.kitchen?.settings ?? null}
       dishes={dishes}
       photos={photos}
-      dishesFailed={dishes === null ? failed : null}
+      dishesFailed={
+        dishes !== null ? null : unavailable ? "connection" : failed
+      }
       onReloadDishes={() => {
+        // A failed query of the published recipes stays failed until a reload.
+        if (!owns) return location.reload();
         setFailed(null);
         void load();
       }}
@@ -152,7 +170,7 @@ export function Home({
       onOpenSettings={() => go({ at: "settings" })}
       onNewRecipe={() => go({ at: "write" })}
       onSaved={(recipeId, then) => {
-        void load();
+        if (owns) void load();
         go(
           then === "cook"
             ? { at: "cook", recipeId, cooked: false }
@@ -162,4 +180,30 @@ export function Home({
       onSignIn={onSignIn}
     />
   );
+}
+
+/** What anyone may cook, for who has no kitchen here. Null while it loads. */
+function usePublished(wanted: boolean) {
+  const queries = useMemo(
+    (): Parameters<typeof useQueries>[0] =>
+      wanted ? { all: { query: api.site.cookbook, args: {} } } : {},
+    [wanted],
+  );
+  const all = useQueries(queries).all as
+    FunctionReturnType<typeof api.site.cookbook> | Error | undefined;
+  const published = useMemo((): Dish[] | null => {
+    if (!all || all instanceof Error) return null;
+    return all.map((dish) => ({
+      recipeId: dish._id,
+      title: dish.title,
+      servings: dish.servings,
+      minutes: null,
+      ingredients: dish.firstIngredients,
+      cookedAt: null,
+      notes: [],
+      timesCooked: 0,
+      rating: dish.rating,
+    }));
+  }, [all]);
+  return { published, unavailable: all instanceof Error };
 }

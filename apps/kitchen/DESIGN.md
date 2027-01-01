@@ -135,7 +135,7 @@ The recipe looks like the cooking instructions on a noodle packet: a chilli red 
 
 The screen is read from about 1 m away with busy hands. So text is large, controls are tall, and each state has a word or a shape as well as a color.
 
-**Scope.** This file is derived from cook mode, the sign-in screen, the start page, the suggestion and the recipe page. Entries marked _Cook mode only_ are not defaults for other surfaces. The suggestion borrows cook mode's dock, conversation and compact timers. Everything else is shared by the whole kitchen app.
+**Scope.** This file is derived from cook mode, the start page, the suggestion and the recipe page. Entries marked _Cook mode only_ are not defaults for other surfaces. The suggestion borrows cook mode's dock, conversation and compact timers. Everything else is shared by the whole kitchen app.
 
 **Key Characteristics:**
 
@@ -151,7 +151,7 @@ A small packet-print palette: one red, one yellow, black, white and a warm off-w
 
 ### Primary
 
-- **Chilli** (#c81d1f): header fields, full-screen moments (sign-in, saved), the live microphone's outline and icon, warnings, failed saves, and native controls through `accent-color`. White on chilli has a contrast of 5.7:1.
+- **Chilli** (#c81d1f): header fields, full-screen moments (loading, saved), the live microphone's outline and icon, warnings, failed saves, and native controls through `accent-color`. White on chilli has a contrast of 5.7:1.
 
 ### Secondary
 
@@ -200,11 +200,11 @@ _Cook mode only_, sized for 1 m:
 
 ## Layout
 
-The phone in portrait is the base: one column with 16px side gutters. The sign-in and saved screens use 24px.
+The phone in portrait is the base: one column with 16px side gutters. The loading and saved screens use 24px.
 
 - **Header overlap:** content starts on the chilli field and crosses its lower edge onto the ground (pulled up 40px on the ingredients screen, 36px on the closing screen and the start page).
 - **Rhythm:** 8px between timers, 12px between controls, 20px between blocks of a step, 24px between topics.
-- **Width:** recipe content stops at 1024px, reading and form content at 768px, the sign-in screen at 384px.
+- **Width:** recipe content stops at 1024px, reading and form content at 768px.
 - **Safe areas:** top and bottom padding respects the device insets.
 - **Touch:** main buttons are 72px high, fields 56px, icon buttons 48 to 52px. "Start over" is the smallest target at 44px.
 - **Offset edge:** rows that hold a solid edge get 4px extra at the right, and at the bottom where needed, so the edge is not clipped.

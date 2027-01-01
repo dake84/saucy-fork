@@ -1,9 +1,12 @@
 import {
   applyChange,
+  sameRecipe,
   type CookEvent,
   type CookRecipe,
 } from "@saucy-fork/backend/cooking";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SignInFor } from "./AccountGate";
+import { useAccount, type Role } from "./account";
 import {
   changedSteps,
   groupByStep,
@@ -36,7 +39,9 @@ import { useWakeLock } from "./cook/useWakeLock";
 import { DishPhoto } from "./home/DishPhoto";
 import { OwnPhoto } from "./home/OwnPhoto";
 import { usePhotos } from "./home/usePhotos";
+import { keepNotes, keepRecipe, localId, NotKept, removeRecipe } from "./here";
 import type { Start } from "./route";
+import { useVoiceLeft } from "./voice/allowance";
 import { HttpError, post } from "./voice/api";
 import { matchCommand } from "./voice/commands";
 
@@ -78,6 +83,8 @@ export default function CookMode({
   onSignIn: () => void;
   onHome: () => void;
 }) {
+  const { role } = useAccount();
+  const ai = role !== "visitor";
   const { session, latest, update, reset } = useSession(initial);
   const { phase, step, original, recipe, proposal } = session;
   const { timers, notes, draft } = session;
@@ -87,9 +94,10 @@ export default function CookMode({
   const [pressing, setPressing] = useState(false);
   const [askedLeftovers, setAskedLeftovers] = useState(false);
   const [proposedAt, setProposedAt] = useState(0);
-  const [saving, setSaving] = useState<"no" | "yes" | "failed" | "refused">(
-    "no",
-  );
+  const [saving, setSaving] = useState<
+    "no" | "yes" | "failed" | "refused" | "notKept"
+  >("no");
+  const [notKept, setNotKept] = useState("");
 
   /** The version the saved cooking belongs to. */
   const [savedId, setSavedId] = useState<string>();
@@ -110,7 +118,9 @@ export default function CookMode({
         })),
       };
     },
-    sessionId: () => latest.current.id,
+    voice: role === "visitor" ? "none" : role,
+    // Only the owner's talk is kept as text.
+    sessionId: () => (role === "owner" ? latest.current.id : null),
     topic: () => {
       const { title, ingredients, steps } = latest.current.recipe;
       return {
@@ -205,7 +215,31 @@ export default function CookMode({
     tell(accept ? lines.changed : lines.unchanged, said, aloud);
   }
 
+  /** A guest's cooking stays in this browser. */
+  function keepHere() {
+    const { id, recipeId, original, recipe, notes, draft } = latest.current;
+    const version = localId(id);
+    const changed = !sameRecipe(recipe, original);
+    try {
+      if (changed) keepRecipe(recipe, null, recipeId, version);
+      // The changes were taken back after the version had been saved.
+      else removeRecipe(version);
+      if (notes.length > 0) keepNotes(changed ? version : recipeId, notes);
+      if (draft) keepRecipe(draft, null, null, `${version}_idea`);
+    } catch (cause) {
+      if (!(cause instanceof NotKept)) throw cause;
+      setNotKept(cause.message);
+      setSaving("notKept");
+      return;
+    }
+    setSaving("no");
+    conversation.stop();
+    conversation.close();
+    update({ phase: "saved" });
+  }
+
   async function save() {
+    if (role !== "owner") return keepHere();
     if (saving === "yes") return;
     setSaving("yes");
     const isClosing = () => latest.current.phase === "closing";
@@ -245,6 +279,7 @@ export default function CookMode({
     }
   }
 
+  /** May return what is to be done once the whole answer is here. */
   function handleEvent(event: CookEvent) {
     const now = latest.current;
     // Too late to be stored, so it must not look as if it were.
@@ -261,8 +296,15 @@ export default function CookMode({
     } else if (event.type === "answer") settleProposal(event.accept);
     else if (event.type === "draft") update({ draft: event.recipe });
     else if (event.type === "finish") {
-      if (now.phase === "closing") void save();
-      else update({ phase: "closing", proposal: null });
+      if (now.phase !== "closing") {
+        update({ phase: "closing", proposal: null });
+      } else if (role === "owner") void save();
+      // Saved at once, a guest would lose what the answer still brings.
+      else {
+        return () => {
+          if (latest.current.phase === "closing") keepHere();
+        };
+      }
     }
   }
 
@@ -294,9 +336,13 @@ export default function CookMode({
     return true;
   }
 
+  // A guest's spoken characters are counted, so only a talking app says it.
+  const announces = role === "owner" || listening;
   const announce = useCallback(
-    (label: string) => say(lines.timer(label)),
-    [say],
+    (label: string) => {
+      if (announces) say(lines.timer(label));
+    },
+    [announces, say],
   );
   const now = useTimers(
     timers,
@@ -386,10 +432,12 @@ export default function CookMode({
   /** Step by step leaves the microphone off and reads nothing aloud. */
   const begin = (start: Start) => {
     update({ phase: "cooking" });
-    if (start === "steps") return;
+    if (start === "steps" || !ai) return;
     conversation.start();
     readStep();
   };
+
+  const voiceLeft = useVoiceLeft(listening);
 
   return (
     <div className="grid h-dvh overflow-hidden grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] short:grid-cols-[minmax(0,1fr)_21rem] short:grid-rows-[auto_minmax(0,1fr)]">
@@ -407,7 +455,7 @@ export default function CookMode({
             conversation.close();
             update({ phase: "ingredients" });
           }}
-          onType={() => setTyping(!typing)}
+          onType={ai ? () => setTyping(!typing) : undefined}
         />
       ) : (
         <div className="short:col-span-2" />
@@ -445,13 +493,14 @@ export default function CookMode({
                     label === (proposed ?? recipe).steps[step].timer?.label,
                 )}
                 crowded={timers.length > 0}
-                onRead={repeatStep}
+                onRead={ai ? repeatStep : undefined}
                 onStartTimer={() => startTimer(recipe.steps[step].timer!)}
                 onLastAnswer={conversation.reopen}
               />
             )}
             {phase === "closing" && (
               <ClosingScreen
+                role={role}
                 original={original}
                 recipe={recipe}
                 changed={changed}
@@ -476,8 +525,13 @@ export default function CookMode({
               />
             )}
             {phase === "saved" && (
-              <SavedScreen changed={changed} notes={notes} draft={draft}>
-                {savedId && (
+              <SavedScreen
+                role={role}
+                changed={changed}
+                notes={notes}
+                draft={draft}
+              >
+                {role === "owner" && savedId && (
                   <SavedPhoto recipeId={savedId} onSignIn={onSignIn} />
                 )}
               </SavedScreen>
@@ -514,6 +568,11 @@ export default function CookMode({
                     Not saved yet. Sign in, then tap Save again.
                   </p>
                 )}
+                {saving === "notKept" && (
+                  <p role="alert" className="text-xl font-bold text-chilli">
+                    Not saved. {notKept}
+                  </p>
+                )}
                 <div className="-mb-3">
                   <ExchangePanel conversation={conversation} open={open}>
                     {asking && (
@@ -526,12 +585,27 @@ export default function CookMode({
                   </ExchangePanel>
                 </div>
                 {typing && <TypeInstead onSend={conversation.handle} />}
-                <BottomBar conversation={conversation} {...sides()} />
+                <BottomBar
+                  conversation={ai ? conversation : null}
+                  {...sides()}
+                />
+                {!ai && phase === "cooking" && (
+                  <SignInFor
+                    what="talk with the sous-chef"
+                    className="text-center"
+                  />
+                )}
+                {role === "guest" && voiceLeft && (
+                  <p className="-mt-1 text-center text-lg leading-tight text-soft">
+                    {voiceLeft}
+                  </p>
+                )}
               </>
             )}
             {phase === "ingredients" && (
               <StartButtons
-                start={start}
+                role={role}
+                start={ai ? start : "steps"}
                 step={begun ? step : null}
                 onBegin={begin}
                 onReset={reset}
@@ -585,21 +659,30 @@ function SavedPhoto({
   );
 }
 
-const kept =
-  "kept as text for 30 days, and with a version you change. Only you see it.";
-
-const about: Record<Start, string> = {
-  steps: `The microphone stays off, you tap through the steps. What you ask is ${kept}`,
-  talk: `Turns on sound and microphone. Say “weiter”, “zurück” or just ask. What is said is ${kept}`,
-};
+/** What happens to the words, which differs for the owner's kitchen. */
+function about(role: Role, start: Start | undefined) {
+  const kept =
+    role === "owner"
+      ? "kept as text for 30 days, and with a version you change. Only you see it."
+      : "sent to the AI to answer you, and not kept.";
+  if (start === "talk") {
+    return `Turns on sound and microphone. Say “weiter”, “zurück” or just ask. What is said is ${kept}`;
+  }
+  if (start === "steps") {
+    return `The microphone stays off, you tap through the steps. What you ask is ${kept}`;
+  }
+  return `“Talk” turns on the microphone and reads the steps aloud, “Step by step” leaves the microphone off. What is said or typed is ${kept}`;
+}
 
 /** The one start chosen at the dish, or both where nothing was chosen yet. */
 function StartButtons({
+  role,
   start,
   step,
   onBegin,
   onReset,
 }: {
+  role: Role;
   start: Start | undefined;
   /** Where cooking goes on, or null if it has not begun. */
   step: number | null;
@@ -647,12 +730,13 @@ function StartButtons({
           >
             Start over
           </button>
-        ) : start ? (
-          about[start]
-        ) : (
-          `“Talk” turns on the microphone and reads the steps aloud, “Step by step” leaves the microphone off. What is said or typed is ${kept}`
+        ) : role === "visitor" ? null : (
+          about(role, start)
         )}
       </p>
+      {role === "visitor" && (
+        <SignInFor what="talk with the sous-chef" className="text-center" />
+      )}
     </div>
   );
 }

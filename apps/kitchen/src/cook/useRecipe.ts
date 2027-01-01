@@ -1,20 +1,49 @@
+import { api } from "@saucy-fork/backend/api";
 import { parseRecipe, type CookRecipe } from "@saucy-fork/backend/cooking";
 import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
-import { useEffect, useState } from "react";
+import { useQueries } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useEffect, useMemo, useState } from "react";
+import { useAccount } from "../account";
+import { isHere, useHere } from "../here";
 import { HttpError, post } from "../voice/api";
 
 export type RecipeProblem = "missing" | "login" | "connection";
+type Published = NonNullable<FunctionReturnType<typeof api.site.recipe>>;
 
-/** Loads the recipe of an id, null for the sample. */
+/**
+ * Loads the recipe of an id, null for the sample. The owner gets their own
+ * ones, drafts too. Everyone else gets what is published, which `published`
+ * holds with its variants, and what their browser keeps.
+ */
 export function useRecipe(recipeId: string | null) {
-  const [recipe, setRecipe] = useState<CookRecipe | null>(
-    recipeId === null ? sampleRecipe : null,
+  const { role } = useAccount();
+  const here = useHere();
+  const local = recipeId !== null && isHere(recipeId);
+  const owns = role === "owner";
+  const kept = local
+    ? here.recipes.find(({ id }) => id === recipeId)?.recipe
+    : undefined;
+
+  const asked = !owns && !local ? recipeId : null;
+  const queries = useMemo(
+    (): Parameters<typeof useQueries>[0] =>
+      asked === null
+        ? {}
+        : { found: { query: api.site.recipe, args: { recipeId: asked } } },
+    [asked],
   );
+  const found = useQueries(queries).found as
+    Published | Error | null | undefined;
+  const published = found && !(found instanceof Error) ? found : null;
+  const shown = useMemo(() => published && parseRecipe(published), [published]);
+
+  const [recipe, setRecipe] = useState<CookRecipe | null>(null);
   const [problem, setProblem] = useState<RecipeProblem | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (recipeId === null) return;
+    if (recipeId === null || !owns || local) return;
     const controller = new AbortController();
     const load = async () => {
       try {
@@ -41,12 +70,30 @@ export function useRecipe(recipeId: string | null) {
     };
     void load();
     return () => controller.abort();
-  }, [attempt, recipeId]);
+  }, [attempt, local, owns, recipeId]);
 
   const retry = () => {
     setProblem(null);
     setAttempt((last) => last + 1);
   };
+  const result = {
+    recipe:
+      recipeId === null
+        ? sampleRecipe
+        : local
+          ? (kept ?? null)
+          : owns
+            ? recipe
+            : (shown ?? null),
+    problem:
+      local && !kept
+        ? ("missing" as const)
+        : asked !== null && found === null
+          ? ("missing" as const)
+          : asked !== null && found instanceof Error
+            ? ("connection" as const)
+            : problem,
+  };
   // `attempt` lets what is loaded next to the recipe be tried again with it.
-  return { recipe, problem, retry, attempt };
+  return { ...result, published, retry, attempt };
 }

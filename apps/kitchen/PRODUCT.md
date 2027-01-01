@@ -10,8 +10,9 @@ web
 
 ## Users
 
-One cook: the owner of the app. In addition a public demo lets visitors and Build Break judges try it
-without an account. Others who want the app for themselves run their own copy of the code.
+One cook: the owner of the app. In addition a public demo lets visitors and Build Break judges read and
+cook recipes without an account, and use voice and AI with one of their own. Others who want the app
+for themselves run their own copy of the code.
 The app is used mainly on a phone next to the stove, often with busy or dirty hands. A session often
 starts with a photo of the ingredients that are at hand.
 
@@ -39,10 +40,12 @@ variants, and remembers what to change next time. In a plain AI chat that is los
 
 - Voice and typed chat, image upload, cook mode with steps and timers, saving and forking recipes,
   publishing to the recipe site.
-- Only the owner can use the app, after signing in with WorkOS. Visitor accounts work on the recipe site only.
+- The owner's kitchen (notes, talks, settings, drafts) is for the owner only. Every other account is a guest of
+  the demo: what they save stays in their browser. Without an account the recipes, steps and timers work.
 - UI text is English; cooks speak and type in any language, German tested first.
-- Speech and model calls cost money per use. The demo includes voice, at most 3 minutes per
-  visitor per day, plus a global daily cap (size open). It works on sample data only and never shows or changes the owner's data.
+- Speech and model calls cost money per use. A guest gets 3 minutes of voice and 20 AI requests a day, all
+  guests together 30 minutes and 300. The demo works with the sample recipe and the published ones, and never
+  shows or changes the owner's private data. It keeps no transcripts and makes no dish photos.
 - The recipe site is public.
 - A new dish gets a generated photo in the background once it is saved; saving and cooking never wait for it. The start page shows it next to the dish, the recipe page large, marked "AI image". A variant without its own photo shows its original's. Suggestions and directions have none: every picture costs money. A dish without a photo just has none, no placeholder.
 - Recipes are public as soon as they are saved, also before anyone cooked them. Changed ones appear with the original.

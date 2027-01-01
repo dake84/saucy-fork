@@ -22,7 +22,7 @@ Unlike generic static recipe blogs, every recipe says so if nobody has cooked it
 
 - Served at `/` by Convex `@convex-dev/static-hosting` alongside the private/demo cooking app at `/kitchen/`.
 - Recipes are created, forked, and published exclusively from `apps/kitchen` by the single owner; `apps/site` is read-only for anonymous visitors.
-- Visitor accounts (WorkOS AuthKit) may only rate and comment; they have no access to owner data, voice, or LLM tokens.
+- On the site, visitor accounts (WorkOS AuthKit) may only rate and comment; in `/kitchen/` they get voice and AI as a demo within daily limits. They have no access to the owner's private data.
 - The site speaks German (per du, short and natural) and English, with one language choice for its own words and the recipes; code is in English. Recipes may be written in any language and are shown translated where that exists. Comments and names stay as written. Every text lives in `src/messages.ts`.
 
 ## Capabilities and Constraints

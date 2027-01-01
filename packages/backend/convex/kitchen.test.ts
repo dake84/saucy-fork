@@ -402,13 +402,12 @@ describe("variants", () => {
     expect((await post(t, "/save-variant", body)).status).toBe(404);
     expect((await post(t, "/adapt", { recipeId: theirs })).status).toBe(404);
     const stranger = t.withIdentity({ subject: "user_stranger" });
-    for (const path of ["/adapt", "/save-variant"]) {
-      const response = await stranger.fetch(path, {
-        method: "POST",
-        body: JSON.stringify({ ...body, recipeId: theirs }),
-      });
-      expect(response.status).toBe(403);
-    }
+    const ask = (path: string, sent: unknown) =>
+      stranger.fetch(path, { method: "POST", body: JSON.stringify(sent) });
+    const save = await ask("/save-variant", { ...body, recipeId: theirs });
+    expect(save.status).toBe(403);
+    // Anyone may adapt a published dish, but not a recipe of somebody else.
+    expect((await ask("/adapt", { recipeId: theirs })).status).toBe(404);
     expect(claude.requests).toHaveLength(0);
     expect(await all(t)).toHaveLength(1);
   });

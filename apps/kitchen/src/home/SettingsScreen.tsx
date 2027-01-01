@@ -5,7 +5,9 @@ import {
   type Reading,
 } from "@saucy-fork/backend/planning";
 import { useRef, useState, type ReactNode } from "react";
+import { useAccount } from "../account";
 import { BackButton } from "../cook/BackButton";
+import { NotKept } from "../here";
 import { HttpError } from "../voice/api";
 import { Box } from "./parts";
 import type { useHousehold } from "./useHousehold";
@@ -87,6 +89,7 @@ function Settings({
   onSave: ReturnType<typeof useHousehold>["save"];
   onDone: () => void;
 }) {
+  const owns = useAccount().role === "owner";
   const [about, setAbout] = useState(saved.about);
   const [showName, setShowName] = useState(saved.showName);
   const [saving, setSaving] = useState(false);
@@ -119,9 +122,12 @@ function Settings({
             if (cause instanceof HttpError && cause.status === 422) {
               return setDeclined(true);
             }
+            if (cause instanceof NotKept) {
+              return setProblem(`Not saved. ${cause.message}`);
+            }
             setProblem(
               cause instanceof HttpError && cause.status === 429
-                ? "Not saved, too many requests. Try again in a few minutes."
+                ? `Not saved. ${cause.message}`
                 : "Not saved. Your text is still here, so try again.",
             );
           })
@@ -144,7 +150,9 @@ function Settings({
           onChange={(event) => setAbout(event.target.value)}
         />
         <p className="text-lg leading-snug text-soft">
-          The AI gets this text with every suggestion. It is never published.
+          {owns
+            ? "The AI gets this text with every suggestion. It is never published."
+            : "Saved in this browser only. The AI gets this text with every suggestion. Clear it and save to delete it."}
         </p>
       </Box>
 
@@ -152,23 +160,25 @@ function Settings({
         {saved.about && !isNew && <Understood reading={saved.reading} />}
       </div>
 
-      <Box title="On the recipe site" className="p-4">
-        <label className="flex min-h-12 cursor-pointer items-center gap-3 font-bold">
-          <input
-            type="checkbox"
-            className="size-6 shrink-0"
-            checked={showName}
-            disabled={saving}
-            onChange={(event) => setShowName(event.target.checked)}
-          />
-          Show my name on all my dishes
-        </label>
-        <p className="mt-1 text-lg text-soft wrap-anywhere">
-          {name
-            ? `Shown as ${name}. You can change the name on the recipe site.`
-            : "You have no name yet. You get one when you sign in on the recipe site."}
-        </p>
-      </Box>
+      {owns && (
+        <Box title="On the recipe site" className="p-4">
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 font-bold">
+            <input
+              type="checkbox"
+              className="size-6 shrink-0"
+              checked={showName}
+              disabled={saving}
+              onChange={(event) => setShowName(event.target.checked)}
+            />
+            Show my name on all my dishes
+          </label>
+          <p className="mt-1 text-lg text-soft wrap-anywhere">
+            {name
+              ? `Shown as ${name}. You can change the name on the recipe site.`
+              : "You have no name yet. You get one when you sign in on the recipe site."}
+          </p>
+        </Box>
+      )}
 
       <div className="grid gap-3 pr-1">
         {declined && (

@@ -71,7 +71,8 @@ export type CookEvent =
   | { type: "answer"; accept: boolean }
   | { type: "draft"; recipe: CookRecipe }
   | { type: "finish" }
-  | { type: "error"; message: string }
+  /** `limit`: the message says which limit is reached, for the cook. */
+  | { type: "error"; message: string; limit?: boolean }
   /** Claude declines. What it said so far does not count. */
   | { type: "refusal" }
   | { type: "done" };

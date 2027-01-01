@@ -21,6 +21,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { useAccount } from "../account";
+import { householdExtra, keepRecipe, NotKept } from "../here";
 import { HttpError, post } from "../voice/api";
 import { isFiller, matchCommand } from "../voice/commands";
 import { useConversation } from "../cook/useConversation";
@@ -56,9 +58,11 @@ const MAX_PHOTOS = 4;
 
 // The voice is a German one, like in cook mode.
 const lines = {
-  directions: (own: string[], fresh: string[]) =>
+  /** `mine` for the owner, whose dishes the matches are. */
+  directions: (own: string[], fresh: string[], mine: boolean) =>
     [
-      own.length > 0 && `Von dir passt: ${own.join(", ")}.`,
+      own.length > 0 &&
+        `${mine ? "Von dir passt" : "Dazu passt"}: ${own.join(", ")}.`,
       fresh.length > 0 &&
         `${own.length > 0 ? "Oder neu" : "Meine Ideen"}: ${fresh.join(", ")}.`,
       "Worauf hast du Lust?",
@@ -108,6 +112,7 @@ export function usePlanner({
   onSaved: (recipeId: string, then: "read" | "cook") => void;
 }) {
   const { now, add, step, writtenNow, setWritten } = store;
+  const { role } = useAccount();
   /** What stands in the field of the start page. */
   const [text, setText] = useState("");
   const [task, setTask] = useState<{ name: Task; you: string } | null>(null);
@@ -128,6 +133,7 @@ export function usePlanner({
 
   const heard = useRef<(text: string) => boolean>(() => true);
   const conversation = useConversation({
+    voice: role === "visitor" ? "none" : role,
     sessionId: () => null,
     // Never called: every sentence is a command to the start page.
     state: () => {
@@ -201,7 +207,7 @@ export function usePlanner({
           cause,
           "No connection. Your list is still here.",
         );
-        if (cause instanceof PhotoError) {
+        if (cause instanceof PhotoError || cause instanceof NotKept) {
           setProblem({ text: cause.message, kind: "chat" });
         } else if (known.kind === "login") {
           setProblem(known);
@@ -226,10 +232,12 @@ export function usePlanner({
               : cause instanceof HttpError && cause.status === 404
                 ? "Not saved. The dish is no longer there."
                 : "Not saved, there is no connection.";
+          const limit = cause instanceof HttpError && cause.status === 429;
           setProblem({
-            text,
+            text: limit ? known.text : text,
             kind: "chat",
-            retry,
+            // Trying again would not help before the limit is over.
+            retry: limit ? undefined : retry,
             inField: name === "directions" && you !== "",
           });
           if (name === "directions" && you) {
@@ -244,9 +252,11 @@ export function usePlanner({
   );
 
   const ask = useCallback(
-    async <T>(path: string, body: unknown, signal: AbortSignal) =>
-      (await (await post(path, body, signal)).json()) as T,
-    [],
+    async <T>(path: string, body: object, signal: AbortSignal) => {
+      const sent = { ...body, ...householdExtra(role) };
+      return (await (await post(path, sent, signal)).json()) as T;
+    },
+    [role],
   );
 
   /** Everything settled about the meal, as the backend wants it. */
@@ -354,6 +364,7 @@ export function usePlanner({
             lines.directions(
               found.matches.flatMap((match) => titleOf(match.recipeId)),
               found.directions.map(({ title }) => title),
+              role === "owner",
             ),
           );
         }
@@ -382,16 +393,24 @@ export function usePlanner({
     void run(
       "photo",
       "",
-      (signal) =>
-        Promise.all(
+      async (signal) => {
+        const results = await Promise.allSettled(
           chosen.map(async (file) =>
             ask<string[]>("/look", await preparePhoto(file), signal),
           ),
-        ),
-      (lists) => {
+        );
+        // What was read is paid for, so one failed photo does not drop it.
+        const lists = results.flatMap((result) =>
+          result.status === "fulfilled" ? [result.value] : [],
+        );
+        const failed = results.find((result) => result.status === "rejected");
+        const found = lists.flat();
+        if (failed && found.length === 0) throw failed.reason;
+        return { found, failed: failed?.reason as unknown };
+      },
+      ({ found, failed }) => {
         const next = queued.current;
         queued.current = null;
-        const found = lists.flat();
         if (found.length === 0) {
           if (next) giveBack(next.text);
           setProblem({
@@ -402,6 +421,16 @@ export function usePlanner({
         }
         const items = cleanItems([...now().items, ...found]);
         step({ photo: chosen.length > 1 ? "Photos" : "Photo" }, { items });
+        if (failed) {
+          // A search would take the place of this message, so the cook starts it.
+          if (next) giveBack(next.text);
+          setProblem(
+            failed instanceof PhotoError
+              ? { text: failed.message, kind: "chat" }
+              : problemOf(failed, "No connection. Not every photo was read."),
+          );
+          return;
+        }
         // Someone who is typing has more to say first.
         const typing =
           document.activeElement instanceof HTMLTextAreaElement ||
@@ -506,12 +535,18 @@ export function usePlanner({
     void run(
       "save",
       "",
-      (signal) =>
-        ask<{ recipeId: string }>(
+      async (signal) => {
+        // A guest's recipe stays in this browser, without the talk.
+        if (role !== "owner") {
+          const { recipe, minutes } = version.result;
+          return { recipeId: keepRecipe(recipe, minutes, of ?? null) };
+        }
+        return await ask<{ recipeId: string }>(
           of ? "/save-variant" : "/save",
           { ...version.result, talk: draft.talk, sourceId: of },
           signal,
-        ),
+        );
+      },
       ({ recipeId }) => {
         change(id, ({ versions }) => ({
           versions: amend(versions, { ...version, recipeId }),

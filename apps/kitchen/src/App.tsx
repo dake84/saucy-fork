@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAccount } from "./account";
 import CookMode from "./CookMode";
-import { Entrance } from "./Entrance";
 import { OpenRecipe } from "./cook/OpenRecipe";
 import {
   beforeTalking,
@@ -22,7 +22,8 @@ function Cook({
   go: (route: Route, replace?: boolean) => void;
   onSignIn: () => void;
 }) {
-  const [stored] = useState(loadSession);
+  const { role } = useAccount();
+  const [stored] = useState(() => loadSession(role));
   const [session, setSession] = useState<Session | null>(() => {
     if (recipeId !== stored.recipeId) return null;
     if (cooked) return toClosing(stored);
@@ -32,19 +33,19 @@ function Cook({
 
   const open = useCallback(
     (opened: Session) => {
-      storeSession(opened);
+      storeSession(opened, role);
       setSession(tapped && start === "talk" ? beforeTalking(opened) : opened);
       // A reload must bring back what is on the stove, not ask again.
       go({ at: "cook", recipeId: opened.recipeId, cooked: false, start }, true);
     },
-    [go, start, tapped],
+    [go, role, start, tapped],
   );
   // "Cooked it" is a step, not a place to come back to with a reload.
   useEffect(() => {
     if (!cooked || !session) return;
-    storeSession(session);
+    storeSession(session, role);
     go({ at: "cook", recipeId, cooked: false, start }, true);
-  }, [cooked, go, recipeId, session, start]);
+  }, [cooked, go, recipeId, role, session, start]);
   const home = () => go({ at: "home" });
 
   if (!session) {
@@ -72,33 +73,12 @@ function Cook({
   );
 }
 
-function Kitchen(props: { onSignIn: () => void }) {
-  const { route, go } = useRoute();
-  if (route.at !== "cook") return <Home {...props} route={route} go={go} />;
-  return <Cook key={route.recipeId ?? ""} {...props} route={route} go={go} />;
-}
-
-/**
- * Remembers that this browser was let in, so a reload at the stove works
- * without a connection. It protects nothing: the backend checks each request.
- */
-const ENTERED = "entered";
-
 export default function App() {
-  const [entered, setEntered] = useState(
-    () => localStorage.getItem(ENTERED) !== null,
-  );
-  const enter = useCallback(() => {
-    localStorage.setItem(ENTERED, "yes");
-    setEntered(true);
-  }, []);
-  if (!entered) return <Entrance onEnter={enter} />;
-  return (
-    <Kitchen
-      onSignIn={() => {
-        localStorage.removeItem(ENTERED);
-        setEntered(false);
-      }}
-    />
-  );
+  const { signIn } = useAccount();
+  const { route, go } = useRoute();
+  if (route.at !== "cook") {
+    return <Home onSignIn={signIn} route={route} go={go} />;
+  }
+  const key = route.recipeId ?? "";
+  return <Cook key={key} onSignIn={signIn} route={route} go={go} />;
 }

@@ -16,7 +16,7 @@ const app = defineApp({
     // Banana when GPT Image fails. Without, nobody does.
     PREMIUM_WORKOS_USER_IDS: v.optional(v.string()),
     // Accounts for both apps. With "none", the site has no visitor accounts
-    // and nobody can use the kitchen app.
+    // and the kitchen app only shows recipes.
     // Required, because Convex refuses an auth config with an unset variable.
     WORKOS_CLIENT_ID: v.string(),
     // The `iss` of its access tokens. It can name another client than
@@ -24,11 +24,9 @@ const app = defineApp({
     WORKOS_ISSUER: v.optional(v.string()),
     // Used only to delete a visitor's account when they ask for it.
     WORKOS_API_KEY: v.optional(v.string()),
-    // The WorkOS user (`user_…`) who cooks in the kitchen app and may delete
-    // any comment.
+    // The WorkOS user (`user_…`) whose kitchen this is and who may delete any
+    // comment. Every other account is a guest of the demo, see demoLimits.ts.
     OWNER_WORKOS_USER_ID: v.optional(v.string()),
-    // A second cook for UI tests. Unset in production.
-    TEST_COOK_WORKOS_USER_ID: v.optional(v.string()),
     // Where errors of the backend go, see monitoring.ts. Off without.
     SENTRY_DSN: v.optional(v.string()),
     SENTRY_ENVIRONMENT: v.optional(v.string()),

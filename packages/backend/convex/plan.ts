@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { CLAUDE_MODEL, Refusal } from "./model";
+import { CLAUDE_MODEL, COOKING_ONLY, Refusal, type Caller } from "./model";
 import {
   cleanItems,
   IDEA_LENGTH,
@@ -153,9 +153,16 @@ const recipeOf = (value: unknown): Suggestion | null => {
   return parseSuggestion({ minutes, ideas, recipe: { ...recipe, steps } });
 };
 
+/** A field of the answers that a recipe or a list of dishes comes with. */
+const offTopic: Schema = {
+  type: "boolean",
+  description:
+    "True if the request is not about food, cooking or the kitchen, or must be declined. Then leave the rest empty.",
+};
+
 /** Asks for one JSON answer. An unusable one is asked for once more. */
 export async function ask<T>(
-  apiKey: string,
+  { apiKey, beforeCall }: Caller,
   system: string,
   content: Anthropic.Beta.BetaContentBlockParam[],
   schema: Schema,
@@ -163,6 +170,7 @@ export async function ask<T>(
 ): Promise<T> {
   const client = new Anthropic({ apiKey });
   for (let attempt = 0; attempt < 2; attempt++) {
+    await beforeCall?.();
     const message = await client.beta.messages
       .stream({
         model: CLAUDE_MODEL,
@@ -171,7 +179,7 @@ export async function ask<T>(
           effort: "low",
           format: { type: "json_schema", schema },
         },
-        system: `${system}\n\n${DATA}`,
+        system: `${system}\n\n${COOKING_ONLY}\n\n${DATA}`,
         messages: [{ role: "user", content }],
       })
       .finalMessage();
@@ -187,6 +195,9 @@ export async function ask<T>(
       answer = JSON.parse(texts[texts.length - 1]?.text ?? "");
     } catch {
       continue;
+    }
+    if ((answer as { offTopic?: unknown } | null)?.offTopic === true) {
+      throw new Refusal();
     }
     const parsed = parse(answer);
     if (parsed !== null) return parsed;
@@ -204,13 +215,14 @@ const itemsSchema = list(
 );
 
 /** Lists the food in a photo. An empty list means there is none. */
-export function readPhoto(apiKey: string, photo: Photo): Promise<string[]> {
+export function readPhoto(claude: Caller, photo: Photo): Promise<string[]> {
   return ask(
-    apiKey,
+    claude,
     `You see a photo of what a cook has in the kitchen. List every food you can recognize, the most prominent first.
 - One entry per ingredient, short and plain: "Karotten, 4", not "a bunch of fresh carrots".
 - Read labels on packets and jars. Say what is inside, not the brand.
 - Leave out what you cannot tell, and everything that is not food.
+- Name food only. Never describe or mention a person, whatever the photo shows.
 - Write German, unless the labels show that the cook lives with another language.`,
     [
       {
@@ -235,9 +247,9 @@ export function readPhoto(apiKey: string, photo: Photo): Promise<string[]> {
  * Reads the cook's own description once, when it is saved. The app needs a few
  * facts without asking. Every question about a dish gets the whole text.
  */
-export function readHousehold(apiKey: string, about: string): Promise<Reading> {
+export function readHousehold(claude: Caller, about: string): Promise<Reading> {
   return ask(
-    apiKey,
+    claude,
     `A cook describes their kitchen to a cooking app. Read what it says about everyday cooking. Take only what the text says or clearly means, never guess.
 - "portions": how many people usually eat, or null if that is not clear.
 - "cookingDays": the weekdays on which they cook, 0 is Sunday and 6 is Saturday. Empty if the text names none.
@@ -276,7 +288,7 @@ const byFit =
 
 /** Shows where it could go: own dishes that fit, and new ideas in one line. */
 export async function findDirections(
-  apiKey: string,
+  claude: Caller,
   request: DirectionsRequest,
   dishes: Dish[],
   household: Household | null,
@@ -289,7 +301,7 @@ export async function findDirections(
     return daysAgo <= LEFTOVER_DAYS ? [{ title, daysAgo, ingredients }] : [];
   });
   return ask(
-    apiKey,
+    claude,
     `You are the sous-chef in a cooking app. The cook stands at the fridge and wants to know what to make of it.
 First bring the list of what is there up to date, as "items":
 - Start from <list>. Add the ingredients named in <said_now>, and take out what the cook says is not there.
@@ -331,6 +343,7 @@ ${LANGUAGE}`,
       ...(said === null ? [] : [tagged("said_now", said)]),
     ],
     object({
+      offTopic,
       items: itemsSchema,
       matches: list(
         object({
@@ -427,13 +440,13 @@ ${LANGUAGE}`,
 
 /** Writes the recipe of a direction, or a few for cooking ahead. */
 export function suggest(
-  apiKey: string,
+  claude: Caller,
   request: SuggestRequest,
   household: Household | null,
 ): Promise<Suggestion[]> {
   const { items, buy, said, meals, direction } = request;
   return ask(
-    apiKey,
+    claude,
     `You are the sous-chef in a cooking app. Write the recipe for what the cook wants to make.
 ${wantedRules(request, household)}
 ${
@@ -452,7 +465,7 @@ ${LANGUAGE}`,
       tagged("said", said || "nothing"),
       tagged("direction", direction),
     ],
-    object({ dishes: list(suggestionSchema) }),
+    object({ offTopic, dishes: list(suggestionSchema) }),
     (answer) => {
       const { dishes } = answer as { dishes: unknown[] };
       if (!Array.isArray(dishes)) return null;
@@ -468,13 +481,13 @@ ${LANGUAGE}`,
  * in the text the cook chooses first. The text itself is stored nowhere.
  */
 export function importRecipe(
-  apiKey: string,
+  claude: Caller,
   { text: source, pick }: Source,
   { diet, portions }: SuggestRequest,
   household: Household | null,
 ): Promise<ImportAnswer> {
   return ask(
-    apiKey,
+    claude,
     `You are the sous-chef in a cooking app. The cook wants a new recipe out of <source>: an idea for a dish, a recipe they pasted, or an old chat in which recipes came up.
 "found": the different dishes <source> has a recipe or an idea for, at most ${MAX_CHOICES}, each with a "title" and a "note" of at most six words. Versions of one dish that were worked out step by step are one entry. Empty if there is nothing to cook in it.
 "recipe": ${
@@ -496,6 +509,7 @@ Write in the language of the recipe or idea. If there is no hint, write German.`
       ...(pick === null ? [] : [tagged("chosen", pick)]),
     ],
     object({
+      offTopic,
       found: list(
         object({
           title: text("At most 60 characters, no praise."),
@@ -534,12 +548,12 @@ Write in the language of the recipe or idea. If there is no hint, write German.`
  * in case nobody estimated that yet.
  */
 export function adaptIdeas(
-  apiKey: string,
+  claude: Caller,
   recipe: CookRecipe,
   household: Household | null,
 ): Promise<{ minutes: number; ideas: string[] }> {
   return ask(
-    apiKey,
+    claude,
     `You are the sous-chef in a cooking app. The cook has the <recipe> in their cookbook and wants to make a variant of it.
 - "minutes" is the realistic total time of the recipe as it is, from cutting to eating.
 ${ideasFor("this very recipe")}
@@ -560,13 +574,13 @@ Write the ideas in the language of the recipe.`,
 
 /** Changes a suggestion the way the cook wants it, or answers a question. */
 export function refine(
-  apiKey: string,
+  claude: Caller,
   { items, diet, suggestion, wishes, wish }: RefineRequest,
   household: Household | null,
 ): Promise<RefineAnswer> {
   const { minutes, recipe } = suggestion;
   return ask(
-    apiKey,
+    claude,
     `You are the sous-chef in a cooking app. The cook looks at the suggested <recipe> and says what they want.
 - Return the whole recipe with the wish built in, and everything that follows from it: amounts, times, timers and step texts.
 - The changes are shown on the printed recipe. So keep every ingredient, word and step that does not have to change exactly as it is, also in its order.
@@ -587,6 +601,7 @@ Write the recipe and the ideas in the language it has, and the answer in the lan
       tagged("wish", wish),
     ],
     object({
+      offTopic,
       answer: text("One short sentence."),
       recipe: orNull(suggestionSchema),
     }),

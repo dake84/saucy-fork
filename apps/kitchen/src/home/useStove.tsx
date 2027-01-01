@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useAccount } from "../account";
 import { Timers } from "../cook/Dock";
 import {
   loadSession,
@@ -13,7 +14,8 @@ import { useState } from "react";
 
 /** What is on the stove while cook mode is not open: its timers go on. */
 export function useStove() {
-  const [initial] = useState<Session>(loadSession);
+  const { role } = useAccount();
+  const [initial] = useState<Session>(() => loadSession(role));
   const { session, latest, update } = useSession(initial);
   const { timers } = session;
   const active = timers.length > 0;

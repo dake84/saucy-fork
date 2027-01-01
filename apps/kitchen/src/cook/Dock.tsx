@@ -309,20 +309,25 @@ export function MicrophoneButton({
 
 type Side = { label: string; run?: () => void };
 
-/** Back, microphone, Next. A proposed change turns them into No and Yes. */
+/**
+ * Back, microphone, Next. A proposed change turns them into No and Yes. Without
+ * voice there is no microphone.
+ */
 export function BottomBar({
   conversation,
   invite,
   left,
   right,
 }: {
-  conversation: Talk;
+  conversation: Talk | null;
   invite?: boolean;
   left: Side;
   right: Side;
 }) {
   return (
-    <div className="grid grid-cols-[1fr_1.15fr_1fr] gap-3 pr-1 pb-1 short:order-first short:*:min-h-16">
+    <div
+      className={`grid gap-3 pr-1 pb-1 short:order-first short:*:min-h-16 ${conversation ? "grid-cols-[1fr_1.15fr_1fr]" : "grid-cols-2"}`}
+    >
       <button
         className="printed-button min-h-18 bg-white text-[min(1.5rem,6.2vw)]"
         disabled={!left.run}
@@ -330,7 +335,9 @@ export function BottomBar({
       >
         {left.label}
       </button>
-      <MicrophoneButton conversation={conversation} invite={invite} />
+      {conversation && (
+        <MicrophoneButton conversation={conversation} invite={invite} />
+      )}
       <button
         className="printed-button min-h-18 bg-ink text-[min(1.5rem,6.2vw)] leading-tight text-white disabled:bg-white"
         disabled={!right.run}

@@ -1,0 +1,6 @@
+{
+  /* The scripts that are run by hand. */
+  "extends": "../convex/tsconfig.json",
+  "compilerOptions": { "types": ["node", "vite/client"] },
+  "include": ["./**/*.ts"]
+}

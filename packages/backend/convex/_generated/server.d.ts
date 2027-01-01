@@ -42,7 +42,6 @@ type Env = {
   readonly R2_SECRET_ACCESS_KEY: string | undefined;
   readonly SENTRY_DSN: string | undefined;
   readonly SENTRY_ENVIRONMENT: string | undefined;
-  readonly TEST_COOK_WORKOS_USER_ID: string | undefined;
   readonly TREG_TOKEN: string | undefined;
   readonly WORKOS_API_KEY: string | undefined;
   readonly WORKOS_CLIENT_ID: string;

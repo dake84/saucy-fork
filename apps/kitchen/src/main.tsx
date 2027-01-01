@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import "./index.css";
+import { AccountGate } from "./AccountGate.tsx";
 import App from "./App.tsx";
 import { Login } from "./Login.tsx";
 
@@ -12,7 +13,9 @@ createRoot(document.getElementById("root")!, reporting).render(
   <StrictMode>
     <ConvexProvider client={convex}>
       <Login>
-        <App />
+        <AccountGate>
+          <App />
+        </AccountGate>
       </Login>
     </ConvexProvider>
   </StrictMode>,

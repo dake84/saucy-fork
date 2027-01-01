@@ -13,6 +13,8 @@ import type * as cook from "../cook.js";
 import type * as cooking from "../cooking.js";
 import type * as cookings from "../cookings.js";
 import type * as crons from "../crons.js";
+import type * as demo from "../demo.js";
+import type * as demoLimits from "../demoLimits.js";
 import type * as dishImages from "../dishImages.js";
 import type * as dishPhoto from "../dishPhoto.js";
 import type * as dishPhotoPrompt from "../dishPhotoPrompt.js";
@@ -53,6 +55,8 @@ declare const fullApi: ApiFromModules<{
   cooking: typeof cooking;
   cookings: typeof cookings;
   crons: typeof crons;
+  demo: typeof demo;
+  demoLimits: typeof demoLimits;
   dishImages: typeof dishImages;
   dishPhoto: typeof dishPhoto;
   dishPhotoPrompt: typeof dishPhotoPrompt;
