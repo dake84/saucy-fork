@@ -24,6 +24,7 @@ import {
   type usePlan,
 } from "./plan";
 import { othersOf, pathOf, valueOf } from "./tree";
+import type { Photo } from "./usePhotos";
 import type { Planner } from "./usePlanner";
 
 const FIRST_DISHES = 8;
@@ -41,6 +42,7 @@ export function StartScreen({
   store,
   household,
   dishes,
+  photos,
   dishesFailed,
   onReloadDishes,
   underway,
@@ -58,6 +60,7 @@ export function StartScreen({
   household: Household | null;
   /** Null while they load. */
   dishes: Dish[] | null;
+  photos: Record<string, Photo>;
   dishesFailed: "login" | "connection" | null;
   onReloadDishes: () => void;
   /** The cooking that was not finished. */
@@ -325,6 +328,7 @@ export function StartScreen({
                     key={dish.recipeId}
                     dish={dish}
                     match={match}
+                    photo={photos[dish.recipeId]}
                     onClick={() => onOpenDish(dish.recipeId)}
                   />
                 ))}
@@ -453,6 +457,7 @@ export function StartScreen({
                 <DishRow
                   key={dish.recipeId}
                   dish={dish}
+                  photo={photos[dish.recipeId]}
                   onClick={() => onOpenDish(dish.recipeId)}
                 />
               ))}
@@ -470,6 +475,7 @@ export function StartScreen({
                   <DishRow
                     key={dish.recipeId}
                     dish={dish}
+                    photo={photos[dish.recipeId]}
                     onClick={() => onOpenDish(dish.recipeId)}
                   />
                 ),
@@ -499,10 +505,10 @@ export function StartScreen({
         )}
 
         <p className="text-lg leading-snug text-soft">
-          Photos are not kept. Your list, your words and new suggestions stay on
-          this device for up to 12 hours, and the AI gets them to answer you. A
-          recipe you save goes on the recipe site. What you said about it is
-          kept with it, for you alone.
+          Photos of your ingredients are not kept. Your list, your words and new
+          suggestions stay on this device for up to 12 hours, and the AI gets
+          them to answer you. A recipe you save goes on the recipe site. What
+          you said about it is kept with it, for you alone.
         </p>
       </div>
     </main>

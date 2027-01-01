@@ -44,6 +44,7 @@ variants, and remembers what to change next time. In a plain AI chat that is los
 - Speech and model calls cost money per use. The demo includes voice, at most 3 minutes per
   visitor per day, plus a global daily cap (size open). It works on sample data only and never shows or changes the owner's data.
 - The recipe site is public.
+- A new dish gets a generated photo in the background once it is saved; saving and cooking never wait for it. The start page shows it next to the dish, the recipe page large, marked "AI image". A variant without its own photo shows its original's. Suggestions and directions have none: every picture costs money. A dish without a photo just has none, no placeholder.
 - Recipes are public as soon as they are saved, also before anyone cooked them. Changed ones appear with the original.
 - The cook describes their kitchen in one free text. The AI gets it with every question about a dish and shows what it understood; a recipe never mentions it. Wishes to tap are written by the AI for that recipe, from this text and the ingredients. No fixed ones.
 - Ratings and comments by visitors with an account (WorkOS) are planned for the finale, not version 1.
@@ -58,7 +59,7 @@ variants, and remembers what to change next time. In a plain AI chat that is los
 
 ## Evidence on Hand
 
-One sample recipe (`packages/backend/convex/sampleRecipe.ts`). No dish photos, users, testimonials or
+One sample recipe (`packages/backend/convex/sampleRecipe.ts`). No users, testimonials or
 usage numbers exist yet. Dish photos are the owner's own or generated and marked as AI images (on the page, and in the metadata of the served files). Do not
 invent users, testimonials or numbers.
 

@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { sameRecipe } from "./cooking";
-import { deleteImages, getCookable, OWNER } from "./recipes";
+import { deleteImages, getCookable, OWNER, requestPhoto } from "./recipes";
 import { sampleRecipe } from "./sampleRecipe";
 import { recipeFields } from "./schema";
 
@@ -28,6 +28,7 @@ async function getSample(ctx: MutationCtx): Promise<Doc<"recipes"> | null> {
     .first();
   if (stored) return stored;
   const id = await ctx.db.insert("recipes", { ...sampleRecipe, ...published });
+  await requestPhoto(ctx, id);
   return await ctx.db.get("recipes", id);
 }
 
@@ -85,6 +86,8 @@ export const record = internalMutation({
         // was deleted meanwhile, the result is kept as a recipe of its own.
         parentId: cooked ? (cooked.parentId ?? cooked._id) : undefined,
       });
+      // Without its original it is a new dish, not a variant.
+      if (!cooked) await requestPhoto(ctx, versionId);
     }
     if (recipeId === versionId) {
       await ctx.scheduler.runAfter(TALK_DELAY, internal.talks.keepCooking, {
@@ -107,6 +110,7 @@ export const record = internalMutation({
     if (draft && draftId) await ctx.db.patch("recipes", draftId, draft);
     else if (draft) {
       draftId = await ctx.db.insert("recipes", { ...draft, ...published });
+      await requestPhoto(ctx, draftId);
     } else if (draftId) {
       const dropped = await ctx.db.get("recipes", draftId);
       if (dropped) await deleteImages(ctx, dropped);

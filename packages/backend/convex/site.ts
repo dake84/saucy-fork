@@ -138,6 +138,17 @@ async function imageOf(ctx: QueryCtx, recipe: Doc<"recipes">) {
     : null;
 }
 
+/** A variant without a photo of its own shows the one of its original. */
+const shownImageOf = async (
+  ctx: QueryCtx,
+  recipe: Doc<"recipes">,
+  original: Doc<"recipes"> | null,
+) =>
+  (await imageOf(ctx, recipe)) ??
+  (original && original._id !== recipe._id
+    ? await imageOf(ctx, original)
+    : null);
+
 /**
  * The version that stands for the dish. The original, unless it is private:
  * then the first published version. Nothing of a private original is returned,
@@ -330,7 +341,7 @@ export const recipe = query({
         ? { language: localizedFound.language }
         : {}),
       languages: languagesOf(found),
-      image: await imageOf(ctx, found),
+      image: await shownImageOf(ctx, found, original),
       rating: ratingOf(found),
       cook: found.owner === OWNER ? await cookName(ctx) : null,
       cooked: await wasCooked(ctx, found),
@@ -346,5 +357,22 @@ export const recipe = query({
         (other) => other._id !== found._id,
       ),
     };
+  },
+});
+
+/**
+ * The photo of one published recipe, for the kitchen app, where it appears as
+ * soon as it is there. Nothing here that `recipe` would not give out.
+ */
+export const photo = query({
+  args: { recipeId: v.string() },
+  returns: v.union(imageValidator, v.null()),
+  handler: async (ctx, { recipeId }) => {
+    const found = await getPublished(ctx, recipeId);
+    if (!found) return null;
+    const original = found.parentId
+      ? await getPublished(ctx, found.parentId)
+      : null;
+    return await shownImageOf(ctx, found, original);
   },
 });

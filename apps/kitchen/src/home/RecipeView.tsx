@@ -17,8 +17,10 @@ import { useWakeLock } from "../cook/useWakeLock";
 import type { Start } from "../route";
 import { siteRecipeUrl } from "../site";
 import { HttpError, post } from "../voice/api";
+import { DishPhoto } from "./DishPhoto";
 import { Box, Row, Rows, StepNumber } from "./parts";
 import { timerText } from "./printedSteps";
+import type { Photo } from "./usePhotos";
 
 /** What only the cook gets to see. Null for a recipe of somebody else. */
 type Details = {
@@ -39,6 +41,7 @@ type Variant = {
 export function RecipeView({
   recipeId,
   dish,
+  photo,
   running,
   timers,
   onStartTimer,
@@ -55,6 +58,7 @@ export function RecipeView({
   recipeId: string;
   /** What the list knows about it, there before the recipe is. */
   dish: Dish | undefined;
+  photo: Photo | undefined;
   running: Timer[];
   timers: ReactNode;
   onStartTimer: (label: string, minutes: number) => void;
@@ -120,6 +124,12 @@ export function RecipeView({
           </div>
         </header>
         <div className="mx-auto -mt-10 grid w-full max-w-3xl grid-cols-1 gap-6 px-4">
+          <DishPhoto
+            photo={photo}
+            alt={title ? `The finished dish: ${title}` : "The finished dish"}
+            sizes="(min-width: 768px) 736px, 100vw"
+            className="aspect-[4/3] w-full sm:aspect-video short:aspect-video short:h-[70dvh] short:w-auto short:justify-self-center"
+          />
           {dish && dish.notes.length > 0 && (
             <Box title="Your notes from last time" className="p-4 font-bold">
               <ul className="grid gap-2">

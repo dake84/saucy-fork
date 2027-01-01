@@ -146,6 +146,10 @@ export default defineSchema({
     copiedFrom: v.optional(v.string()),
     /** Names the source's file the photo was copied from. Gone with a new one. */
     copiedImage: v.optional(v.string()),
+    /** Set while a photo is generated, so that only one is paid for. */
+    photoClaimedAt: v.optional(v.number()),
+    /** When generating a photo last failed, so that others are tried first. */
+    photoFailedAt: v.optional(v.number()),
     /** Totals over the `ratings` of this version, kept by `reviews.rate`. */
     ratings: v.optional(v.object({ count: v.number(), sum: v.number() })),
   })
