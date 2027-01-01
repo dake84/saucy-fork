@@ -260,7 +260,7 @@ The area behind a photo or poster takes one of four pairs in a fixed cycle: yolk
 - **Poster lines** are sized one by one, `min(var(--cap), 158cqi / var(--length))`, and never wrap.
 - **Soft hyphens.** Words of 25 letters or more get soft hyphens from `breakable()`, placed before the consonants that start a syllable, for browsers without a hyphenation dictionary.
 - **The `words` utility** allows automatic hyphenation from 13 letters, with at least 5 before and 4 after the break, and breaks anywhere as a last resort.
-- **Language.** `lang` is the recipe's `language`. Where a recipe has none yet, `guessLanguage()` sets it to German or English, or leaves it empty. English interface text inside a tile is marked `lang="en"`.
+- **Language.** `lang` is the recipe's `language`. Where a recipe has none yet, `guessLanguage()` sets it to German or English, or leaves it empty. The document's `lang` is the site's language. A tile is not marked as a whole: its title, ingredients and fork names carry the recipe's `lang`, and the site's words the document's.
 - **Headings** are balanced (`text-wrap: balance`). Amounts keep number and unit on one line.
 
 ### Named Rules
@@ -349,11 +349,12 @@ Printed blocks, as in the kitchen. All use `printed-button`: 3px outline, 12px r
 
 White with a 3px ink line below, sticky. On a viewport up to 480px high (a phone held sideways) the bar and the search field are slimmer.
 
-- **Cookbook:** mascot and wordmark, search, tags, recipe language, "Kitchen", "Sign in" or "Sign out". From 1408px in one row. Below that the first row scrolls away and the rest stays. Below 768px only the search row stays; the tags are white chips on the ground color below the bar, scroll sideways and leave with the page.
-- **Recipe:** mascot and wordmark (hidden below 768px), "All dishes" with a back arrow, recipe language, "Kitchen", "Sign in" or "Sign out". At least 68px high, 56px on short viewports.
+- **Cookbook:** mascot and wordmark, search, tags, language, "Kitchen", "Sign in" or "Sign out". From 1408px in one row. Below that the first row scrolls away and the rest stays. Below 768px only the search row stays; the tags are white chips on the ground color below the bar, scroll sideways and leave with the page.
+- **Recipe:** mascot and wordmark (hidden below 768px), "All dishes" with a back arrow, language, "Kitchen", "Sign in" or "Sign out". At least 68px high, 56px on short viewports.
 - **Account name:** shown on the account button from 928px; below that only the person icon.
 - **On phones** (below 640px) "Kitchen" shows only its pan, the language shows its code ("EN") and sits beside the search in the cookbook. Below 352px the wordmark and "All dishes" give way to the mascot and the arrow.
-- **Recipe language:** a white, ink-outlined control with a globe. Shown only if the recipes offer more than one language.
+- **Language:** a white, ink-outlined control with a globe, always shown: Deutsch or English, for the site and the recipes.
+- **Words.** Names in quotes on this page are the English ones; `src/messages.ts` holds both languages.
 - **Account link:** plain bold text at the far right. Absent while accounts are not configured.
 - **Kitchen link:** yolk with the outline but no edge, 44px, inverted to yolk on ink on hover. Below 640px only its icon is visible.
 
@@ -431,7 +432,7 @@ Chilli with the mascot, the tagline and one sentence with a link to the kitchen.
 - **Do** use the ingredient poster when there is no photo.
 - **Do** label every generated picture "AI image".
 - **Do** size titles by their longest word, and test them with long compounds and hyphenated names.
-- **Do** set `lang` on recipe text and `lang="en"` on interface text inside it.
+- **Do** set `lang` on recipe text, and the site's `lang` on its own words inside it.
 - **Do** put `.on-chilli` on a chilli area with controls, so the focus outline is white.
 - **Do** keep text at 1.125rem or larger; 1rem only for bold marks, pills and the image label.
 - **Do** give every new animation a reduced-motion version.

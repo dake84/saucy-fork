@@ -138,6 +138,10 @@
     color: #fff;
     background: var(--color-ink);
     border-radius: 8px 0 0 0;
+    /* A long word with large text breaks inside the tab, not out of it. */
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    hyphens: auto;
     clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 100%, 0 100%);
   }
 

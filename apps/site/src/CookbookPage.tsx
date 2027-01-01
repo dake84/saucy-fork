@@ -1,20 +1,23 @@
 import { useEffect, type CSSProperties } from "react";
+import { Changes } from "./Changes";
 import { DishPhoto } from "./DishPhoto";
 import {
   arrange,
   findDishes,
   groundAt,
-  versionLabel,
+  tagLabels,
+  tagLanguage,
   wideTiles,
   type Dish,
   type Version,
 } from "./dishes";
 import { ForkMark } from "./ForkMark";
 import { Fork, Forward } from "./icons";
+import { useLanguage, useText } from "./language";
 import { Link } from "./Link";
 import { RatingSummary } from "./RatingSummary";
 import { filterCookbook, forksPath, recipePath } from "./router";
-import { breakable, count, guessLanguage, longestWord } from "./text";
+import { breakable, guessLanguage, longestWord } from "./text";
 
 /**
  * How wide a tile shows its photo, by the columns of `.bento`. A wide tile's
@@ -30,7 +33,24 @@ const photoSizes = {
 const forkLink =
   "fork relative z-10 rounded-lg font-bold focus-visible:outline-offset-1";
 
-function ForkRows({ forks }: { forks: Version[] }) {
+/** What a version is called next to its dish: versions often share the title. */
+function VersionName({
+  version: { title, renamed, changes },
+  limit,
+  lang,
+}: {
+  version: Version;
+  limit: number;
+  lang: string;
+}) {
+  return renamed ? (
+    <span lang={lang}>{title}</span>
+  ) : (
+    <Changes changes={changes} limit={limit} lang={lang} />
+  );
+}
+
+function ForkRows({ forks, lang }: { forks: Version[]; lang: string }) {
   return (
     <ol className="grid gap-1.5">
       {forks.map((fork, index) => (
@@ -41,7 +61,7 @@ function ForkRows({ forks }: { forks: Version[] }) {
           >
             <ForkMark version={fork} index={index} />
             <span className="min-w-[min(8rem,100%)] flex-1 wrap-anywhere @max-[18rem]/page:min-w-full">
-              {versionLabel(fork)}
+              <VersionName version={fork} limit={2} lang={lang} />
             </span>
             <RatingSummary rating={fork.rating} />
           </Link>
@@ -51,7 +71,7 @@ function ForkRows({ forks }: { forks: Version[] }) {
   );
 }
 
-function ForkPills({ forks }: { forks: Version[] }) {
+function ForkPills({ forks, lang }: { forks: Version[]; lang: string }) {
   return (
     <ul className="flex flex-wrap gap-2">
       {forks.map((fork) => (
@@ -62,7 +82,7 @@ function ForkPills({ forks }: { forks: Version[] }) {
           >
             <Fork className="size-4" />
             <span className="min-w-0 wrap-anywhere">
-              {versionLabel(fork, 1)}
+              <VersionName version={fork} limit={1} lang={lang} />
             </span>
           </Link>
         </li>
@@ -85,16 +105,16 @@ function Tile({
   /** Has the first photo on the page. */
   first: boolean;
 }) {
+  const t = useText();
+  const language = useLanguage();
+  const lang = dish.language ?? guessLanguage(dish.words.join(" "));
   const forks = dish.topForks.slice(0, wide ? 3 : 2);
   const more = dish.forkCount - forks.length;
   const labels = dish.tags.map(
     (name, index) => dish.tagLabels?.[index] ?? name,
   );
   return (
-    <article
-      className={`tile ${wide ? "tile-wide" : ""}`}
-      lang={dish.language ?? guessLanguage(dish.words.join(" "))}
-    >
+    <article className={`tile ${wide ? "tile-wide" : ""}`}>
       <DishPhoto
         image={dish.image}
         ingredients={dish.firstIngredients}
@@ -103,11 +123,13 @@ function Tile({
         eager={index < 3}
         priority={first}
         moves={moves}
+        lang={lang}
       />
       <div className="tile-text flex min-w-0 flex-col gap-5 p-gutter">
         <div>
           <h2
             className={`tile-title words leading-[1.06] font-extrabold tracking-[-0.01em] ${wide ? "[--largest:1.875rem] lg:[--largest:2.25rem]" : "[--largest:1.625rem]"}`}
+            lang={lang}
             style={
               {
                 "--longest": longestWord(dish.title),
@@ -123,18 +145,15 @@ function Tile({
               {breakable(dish.title)}
             </Link>
           </h2>
-          <p
-            className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-tight font-bold text-soft"
-            lang="en"
-          >
+          <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-tight font-bold text-soft">
             <span className="contents text-chilli">
               <RatingSummary rating={dish.rating} withCount />
             </span>
-            <span>{count(dish.servings, "serving")}</span>
+            <span>{t.servings(dish.servings)}</span>
             {labels.slice(0, 2).map((label, index) => (
               <span
                 key={dish.tags[index]}
-                lang={label === dish.tags[index] ? undefined : "de"}
+                lang={tagLanguage(dish.tags[index], label, language)}
               >
                 {label}
               </span>
@@ -143,22 +162,19 @@ function Tile({
         </div>
         <div className="mt-auto grid gap-2.5 border-t-2 border-rule pt-3.5">
           {forks.length === 0 ? (
-            <p className="text-lg text-soft" lang="en">
-              No forks yet
-            </p>
+            <p className="text-lg text-soft">{t.noForks}</p>
           ) : wide ? (
-            <ForkRows forks={forks} />
+            <ForkRows forks={forks} lang={lang} />
           ) : (
-            <ForkPills forks={forks} />
+            <ForkPills forks={forks} lang={lang} />
           )}
           {more > 0 && (
             <Link
               to={forksPath(dish._id)}
               opens={dish._id}
               className={`${forkLink} -my-1.5 flex min-h-11 items-center gap-1.5 justify-self-start text-lg leading-tight text-chilli hover:underline hover:decoration-2 hover:underline-offset-4`}
-              lang="en"
             >
-              {count(more, "more fork")}
+              {t.moreForks(more)}
               <Forward className="size-4.5" />
             </Link>
           )}
@@ -169,8 +185,9 @@ function Tile({
 }
 
 function LoadingTiles() {
+  const t = useText();
   return (
-    <div className="bento" role="status" aria-label="Loading the recipes">
+    <div className="bento" role="status" aria-label={t.loadingRecipes}>
       {[0, 1, 2, 3, 4].map((index) => (
         <div key={index} className={`tile ${index ? "" : "tile-wide"}`}>
           <div className="photo skeleton rounded-none!" />
@@ -196,9 +213,10 @@ export function CookbookPage({
   tag: string;
   opened: string | null;
 }) {
+  const t = useText();
   useEffect(() => {
-    document.title = "Saucy Fork: recipes, cooked and forked";
-  }, []);
+    document.title = t.siteTitle;
+  }, [t]);
 
   if (!published) return <LoadingTiles />;
   if (published.length === 0) {
@@ -211,11 +229,11 @@ export function CookbookPage({
           height={200}
           className="mx-auto"
         />
-        <h2 className="words mt-6 text-5xl leading-none font-extrabold">
-          Nothing is published yet
+        <h2 className="words mt-6 text-[min(3rem,13vw)] leading-none font-extrabold">
+          {t.nothingPublished}
         </h2>
         <p className="mt-4 text-xl leading-snug text-pretty">
-          A dish appears here as soon as it is saved in the kitchen app.
+          {t.nothingPublishedText}
         </p>
       </section>
     );
@@ -226,6 +244,7 @@ export function CookbookPage({
   const found = findDishes(all, search, tag);
   const wide = wideTiles(found);
   const firstPhoto = found.find((dish) => dish.image);
+  const label = (tag && tagLabels(published).get(tag)) || tag;
   return (
     <>
       <p
@@ -238,15 +257,13 @@ export function CookbookPage({
       >
         {filtered && (
           <>
-            {count(found.length, "dish", "dishes")}
-            {tag && ` tagged ${tag}`}
-            {search.trim() && ` with “${search.trim()}”`}
+            {t.found(found.length, label, search.trim())}
             {found.length > 0 && (
               <button
                 className="text-link min-h-11"
                 onClick={() => filterCookbook("", "")}
               >
-                Show all
+                {t.showAll}
               </button>
             )}
           </>
@@ -255,18 +272,16 @@ export function CookbookPage({
       {found.length === 0 ? (
         <section className="mx-auto max-w-2xl py-14 text-center">
           <h2 className="words text-4xl leading-none font-extrabold sm:text-5xl">
-            No dish matches
-            {search.trim() && ` “${search.trim()}”`}
-            {tag && ` in ${tag}`}
+            {t.noMatch(search.trim(), label)}
           </h2>
           <p className="mt-4 text-xl leading-snug text-pretty">
-            Try a single ingredient, in the language the recipe is written in.
+            {t.searchHint}
           </p>
           <button
             className="printed-button mt-8 min-h-14 bg-white px-6 text-xl"
             onClick={() => filterCookbook("", "")}
           >
-            Show all dishes
+            {t.showAllDishes}
           </button>
         </section>
       ) : (

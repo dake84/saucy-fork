@@ -1,6 +1,7 @@
 import { api } from "@saucy-fork/backend/api";
 import type { FunctionReturnType } from "convex/server";
-import { count, simplify, unbroken } from "./text";
+import type { Messages } from "./messages";
+import { simplify, unbroken } from "./text";
 
 export type Dish = FunctionReturnType<typeof api.site.cookbook>[number];
 export type Recipe = NonNullable<FunctionReturnType<typeof api.site.recipe>>;
@@ -60,6 +61,10 @@ export function tagLabels(
   return labels;
 }
 
+/** A label that is the tag itself is English, as tags are. */
+export const tagLanguage = (tag: string, label: string, language: string) =>
+  label === tag ? "en" : language;
+
 /** The most used tags first. */
 export function topTags(dishes: Dish[], limit: number): string[] {
   const uses = new Map<string, number>();
@@ -72,35 +77,58 @@ export function topTags(dishes: Dish[], limit: number): string[] {
     .map(([tag]) => tag);
 }
 
-/** What a version is called next to its dish: versions often share the title. */
-export const versionLabel = (
-  { title, renamed, changes }: Version,
-  limit = 2,
-): string => (renamed ? title : describe(changes, limit));
+/** A piece of a sentence. A `name` is written in the language of the recipe. */
+export type Part = { text: string; name?: boolean };
 
 type IngredientChange = Version["changes"]["ingredients"][number];
 
-function describeIngredient({ kind, name, amount, was }: IngredientChange) {
-  if (kind === "added") return `with ${name}`;
-  if (kind === "removed") return `without ${name}`;
-  if (!amount) return `${name} without an amount`;
-  const now = `${unbroken(amount)} ${name}`;
-  return was ? `${now} instead of ${unbroken(was)}` : now;
+function describeIngredient(
+  t: Messages,
+  { kind, name, amount, was }: IngredientChange,
+): Part[] {
+  const [before, said, after] =
+    kind === "added"
+      ? t.added(name)
+      : kind === "removed"
+        ? t.removed(name)
+        : !amount
+          ? t.noAmount(name)
+          : t.changed(unbroken(amount), name, was ? unbroken(was) : "");
+  return [{ text: before }, { text: said, name: true }, { text: after }];
 }
 
+/** Keeps a number with the word after it. Longer phrases may still break. */
+const counted = (text: string) => text.replace(" ", "\u00a0");
+
 /** For example "With Champignons, 1 EL Sojasoße instead of 2 EL". */
-export function describe(changes: Version["changes"], limit: number): string {
+export function describe(
+  t: Messages,
+  changes: Version["changes"],
+  limit: number,
+): Part[] {
   const { ingredients, steps } = changes;
-  const changedSteps = unbroken(`${count(steps, "step")} changed`);
+  const changedSteps = { text: counted(t.stepsChanged(steps)) };
   if (ingredients.length === 0) {
-    return `Same ingredients, ${steps ? changedSteps : "same steps"}`;
+    return [
+      { text: `${t.sameIngredients}, ` },
+      steps ? changedSteps : { text: t.sameSteps },
+    ];
   }
-  const parts = ingredients.slice(0, limit).map(describeIngredient);
-  const hidden = ingredients.length - parts.length;
-  if (hidden > 0) parts.push(unbroken(`${hidden} more`));
-  else if (parts.length < limit && steps > 0) parts.push(changedSteps);
-  const text = parts.join(", ");
-  return text[0].toUpperCase() + text.slice(1);
+  const listed = ingredients
+    .slice(0, limit)
+    .map((change) => describeIngredient(t, change));
+  const hidden = ingredients.length - listed.length;
+  if (hidden > 0) listed.push([{ text: counted(t.more(hidden)) }]);
+  else if (listed.length < limit && steps > 0) listed.push([changedSteps]);
+  const parts = listed
+    .flatMap((part, index) => (index ? [{ text: ", " }, ...part] : part))
+    .filter(({ text }) => text);
+  const [first] = parts;
+  parts[0] = {
+    ...first,
+    text: first.text[0].toUpperCase() + first.text.slice(1),
+  };
+  return parts;
 }
 
 /** What a version is known by first: the ingredients that are its own. */

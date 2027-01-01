@@ -23,7 +23,7 @@ Unlike generic static recipe blogs, every recipe says so if nobody has cooked it
 - Served at `/` by Convex `@convex-dev/static-hosting` alongside the private/demo cooking app at `/kitchen/`.
 - Recipes are created, forked, and published exclusively from `apps/kitchen` by the single owner; `apps/site` is read-only for anonymous visitors.
 - Visitor accounts (WorkOS AuthKit) may only rate and comment; they have no access to owner data, voice, or LLM tokens.
-- UI copy and code are in English; recipe titles, ingredients, steps, tags, and comments may be in any language (tested in German first).
+- The site speaks German (per du, short and natural) and English, with one language choice for its own words and the recipes; code is in English. Recipes may be written in any language and are shown translated where that exists. Comments and names stay as written. Every text lives in `src/messages.ts`.
 
 ## Capabilities and Constraints
 
@@ -60,5 +60,5 @@ Unlike generic static recipe blogs, every recipe says so if nobody has cooked it
 - **Cookbook first, app second:** Lead with real, browsable recipes; keep the `/kitchen/` app and demo as a clear but secondary path.
 - **Lineage is first-class:** Forks and parent recipes are connected parts of a dish's story, not buried metadata.
 - **Strict public/private boundary:** Only published recipe fields and public community feedback cross onto the site; personal cooking data never leaks.
-- **Honest provenance:** Real photos and AI-generated dish images are clearly distinguished by the "AI image" label that the page lays over generated ones.
-- **English chrome, multilingual recipes:** Interface labels stay clean English while accommodating arbitrary-language recipe content (including longer German compounds).
+- **Honest provenance:** Real photos and AI-generated dish images are clearly distinguished by the "AI image" ("KI-Bild") label that the page lays over generated ones.
+- **Two languages, one choice:** Interface and recipes are German or English together. German runs longer, so layouts are checked in both.

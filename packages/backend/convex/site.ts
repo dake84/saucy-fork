@@ -57,15 +57,11 @@ const MAX_LANG_LENGTH = 35;
 
 const normalizeLang = (lang: string) => lang.trim().toLowerCase();
 
-/** Lists all BCP-47 language codes available for a recipe. */
-function languagesOf(recipe: Doc<"recipes">): string[] {
-  const codes = new Set<string>();
-  if (recipe.language) codes.add(normalizeLang(recipe.language));
-  for (const code of Object.keys(recipe.translations ?? {})) {
-    codes.add(normalizeLang(code));
-  }
-  return [...codes];
-}
+/**
+ * Nothing reads `languages` any more. A site loaded before that still walks
+ * the list and breaks without it, so it stays, empty, until none is left.
+ */
+const NO_LANGUAGES: string[] = [];
 
 /**
  * The text in the requested language, else in English, else as it was written.
@@ -279,7 +275,7 @@ export const cookbook = query({
           ...(localized.language !== undefined
             ? { language: localized.language }
             : {}),
-          languages: languagesOf(head),
+          languages: NO_LANGUAGES,
           image: await imageOf(ctx, head),
           rating: ratingOf(head),
           forkCount: versions.length,
@@ -382,7 +378,7 @@ export const recipe = query({
       ...(localizedFound.language !== undefined
         ? { language: localizedFound.language }
         : {}),
-      languages: languagesOf(found),
+      languages: NO_LANGUAGES,
       image: await shownImageOf(ctx, found, original),
       rating: ratingOf(found),
       cook: found.owner === OWNER ? await cookName(ctx) : null,

@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-01T17:10:09Z
+- **Last updated:** 2027-01-01T18:09:19Z
 
 ## Partner evidence
 
@@ -252,3 +252,14 @@ move it. Ingredient amounts wrap below a long name instead of squeezing it, numb
 such as "2–3" stay on one line, and a number stays with its unit
 (`apps/site/src/App.tsx`, `apps/site/src/RecipePage.tsx`, `apps/site/src/text.ts`,
 `apps/site/DESIGN.md`). No test run is shown for this commit.
+
+### 2027-01-01 - 8e89a22
+The recipe site is now in German and English throughout. One language choice covers the
+site's own words and its recipes, is always shown, and follows the browser on a first
+visit. Visitor messages from the backend are translated too, and a missing site text fails
+the typecheck. The kitchen app stays English. Recipe queries still return an empty
+`languages` list so a loaded site does not break during a deploy
+(`apps/site/src/messages.ts`, `apps/site/src/language.ts`, `apps/site/src/LanguageSelect.tsx`,
+`packages/backend/convex/visitorMessages.ts`, `packages/backend/convex/accounts.ts`).
+Tests are in the repository (`packages/backend/convex/visitorMessages.test.ts`,
+`e2e/tests/smoke.spec.ts`), and no run is shown.

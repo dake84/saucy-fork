@@ -69,7 +69,10 @@ into a public log. To see why it failed, the owner runs `npx convex deploy` with
 - Public functions check who is calling and bound the size of every input.
 - Recipes are public from the start. Notes, talks and the household never are.
 - Public queries return only published recipes and only the fields the page needs.
-- UI text and code are English; cooks may speak and type in any language.
+- Code is English, and so is the text of the kitchen app; cooks may speak and type in any language.
+- The recipe site speaks German (per du) and English. Every text it says is in
+  `apps/site/src/messages.ts`, in both languages; a missing one fails the typecheck. A message the
+  backend sends to a visitor is in `packages/backend/convex/visitorMessages.ts`.
 - Write new code; do not copy from earlier projects (Build Break requires a new app).
 
 <!-- BEGIN:convex-agent-rules -->

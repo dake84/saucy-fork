@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Dish, Ground } from "./dishes";
+import { useText } from "./language";
 
 const colors: Record<Ground, string> = {
   yolk: "bg-yolk text-ink",
@@ -14,6 +15,7 @@ export function DishPhoto({
   ingredients,
   ground,
   alt = "",
+  lang,
   sizes,
   eager = false,
   priority = false,
@@ -24,6 +26,8 @@ export function DishPhoto({
   ingredients: string[];
   ground: Ground;
   alt?: string;
+  /** The language of the dish, for `alt` and the ingredients. */
+  lang: string;
   /** How wide the picture is shown, for the choice among its sizes. */
   sizes: string;
   eager?: boolean;
@@ -33,6 +37,7 @@ export function DishPhoto({
   moves: boolean;
   className?: string;
 }) {
+  const t = useText();
   return (
     <div
       className={`photo relative overflow-hidden ${colors[ground]} ${className}`}
@@ -43,6 +48,7 @@ export function DishPhoto({
           {/* `src` comes last, so that no browser loads it beside `srcSet`. */}
           <img
             alt={alt}
+            lang={lang}
             loading={eager || priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : undefined}
             sizes={sizes}
@@ -54,13 +60,17 @@ export function DishPhoto({
           />
           {image.isAi && (
             <span className="absolute bottom-2.5 left-2.5 rounded-md bg-ink px-2 py-0.5 text-base font-bold text-white">
-              AI image
+              {t.aiImage}
             </span>
           )}
         </>
       ) : (
         <div className="poster absolute inset-0 grid content-end p-4">
-          <ul aria-hidden="true" className="font-extrabold uppercase">
+          <ul
+            aria-hidden="true"
+            className="font-extrabold uppercase"
+            lang={lang}
+          >
             {ingredients.map((name) => (
               <li
                 key={name}
