@@ -29,6 +29,7 @@ import { HttpError, post } from "../voice/api";
 import { DishPhoto } from "./DishPhoto";
 import { OwnPhoto } from "./OwnPhoto";
 import { Box, Row, Rows, StepNumber } from "./parts";
+import { SourceLink } from "./SourceLink";
 import { timerText } from "./printedSteps";
 import type { Photo } from "./usePhotos";
 
@@ -38,6 +39,7 @@ type Details = {
   talk: TalkLine[];
   /** Missing from a backend that takes no photos of dishes. */
   takesPhoto?: boolean;
+  sourceUrl?: string;
   /** Both missing from a backend that knows no variants. */
   original?: { recipeId: string; title: string } | null;
   variants?: Variant[];
@@ -112,6 +114,12 @@ export function RecipeView({
     loadDetails().catch(() => {});
     return () => controller.abort();
   }, [attempt, owns, recipeId]);
+
+  const sourceUrl = local
+    ? kept?.sourceUrl
+    : owns
+      ? details?.sourceUrl
+      : published?.sourceUrl;
 
   // Others see the variants the recipe site shows.
   const head = published?.head;
@@ -246,7 +254,9 @@ export function RecipeView({
                   onContinue={
                     adaptation ? () => onOpenDraft(adaptation) : undefined
                   }
-                  onAdapt={onAdapt}
+                  onAdapt={(suggestion) =>
+                    onAdapt({ ...suggestion, sourceUrl })
+                  }
                   onSignIn={onSignIn}
                 />
               )}
@@ -278,6 +288,7 @@ export function RecipeView({
               {role === "visitor" && (
                 <SignInFor what="talk with the sous-chef" noted />
               )}
+              <SourceLink url={sourceUrl} />
               {family && (
                 <Family
                   original={family.original}

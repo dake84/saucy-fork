@@ -135,6 +135,8 @@ export default defineSchema({
     owner: v.string(),
     tags: v.array(v.string()),
     visibility: v.union(v.literal("draft"), v.literal("public")),
+    /** The page a recipe was inspired by. Public, like the recipe. */
+    sourceUrl: v.optional(v.string()),
     /** Estimated for a dish the app suggested. */
     minutes: v.optional(v.number()),
     /** BCP-47 language code of the primary recipe text (e.g. "de", "en"). */

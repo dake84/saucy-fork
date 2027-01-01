@@ -12,6 +12,8 @@ const app = defineApp({
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
     // treg team token for dish photo generation.
     TREG_TOKEN: v.optional(v.string()),
+    // Reads a recipe page behind a link, see link.ts. Off without.
+    FIRECRAWL_API_KEY: v.optional(v.string()),
     // WorkOS users (`user_…`, comma-separated) who get a dish photo from Nano
     // Banana when GPT Image fails. Without, nobody does.
     PREMIUM_WORKOS_USER_IDS: v.optional(v.string()),

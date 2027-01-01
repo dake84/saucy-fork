@@ -18,14 +18,16 @@ export function OpenRecipe({
   onHome: () => void;
   onSignIn: () => void;
 }) {
-  const { recipe, problem, retry } = useRecipe(recipeId);
+  const { recipe, problem, retry, published } = useRecipe(recipeId);
+  // Missing for the owner, and from a backend that imports no links.
+  const sourceUrl = published?.sourceUrl;
   const busy = isUnderway(running);
 
   useEffect(() => {
     if (recipe && !busy) {
-      onOpen(startSession(recipeId, recipe, running.timers));
+      onOpen(startSession(recipeId, recipe, running.timers, sourceUrl));
     }
-  }, [busy, onOpen, recipe, recipeId, running]);
+  }, [busy, onOpen, recipe, recipeId, running, sourceUrl]);
 
   if (recipe && busy) {
     return (
@@ -36,7 +38,9 @@ export function OpenRecipe({
         <Button onClick={() => onOpen(running)}>Continue cooking</Button>
         <Button
           quiet
-          onClick={() => onOpen(startSession(recipeId, recipe, running.timers))}
+          onClick={() =>
+            onOpen(startSession(recipeId, recipe, running.timers, sourceUrl))
+          }
         >
           Open “{recipe.title}”
         </Button>

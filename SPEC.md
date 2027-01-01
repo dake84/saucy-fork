@@ -29,16 +29,27 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
    - „Merk dir: nächstes Mal weniger Salz“
    - „Ich hab noch Champignons, die müssen weg“ → Vorschlag direkt im Rezept, gilt erst nach „Ja“
    - „Was mache ich mit den Resten?“ im Abschlussgespräch
-5. **„+ New recipe“** im Kopf der Startseite: Idee, eingefügter Text oder alter Chat → Vorschlag. Aus einem Chat nimmt die App nur das Rezept; stehen mehrere darin, wählst du eines. Der eingefügte Text wird nicht gespeichert.
+5. **„+ New recipe“** im Kopf der Startseite: Idee, eingefügter Text, alter Chat oder Link → Vorschlag. Aus einem Chat nimmt die App nur das Rezept; stehen mehrere darin, wählst du eines. Der eingefügte Text wird nicht gespeichert, ein Link schon, als Quelle.
 6. Schalter im Kopf der Startseite: Fleisch/vegetarisch, 1 Mahlzeit/Meal Prep. Meal Prep heißt: aus großen Zutatenmengen zwei bis drei Gerichte vorschlagen, bis zum nächsten Kochtag. Dazu Portionen je Mahlzeit und „Use it up“ (Zutaten verbrauchen).
    - **Einstellungen** (`?settings`, privat): ein freier Text über die eigene Küche (wer mitisst, was schmeckt, was niemand essen kann, wann gekocht wird). Die KI bekommt ihn mit jeder Anfrage zu einem Gericht. Beim Speichern liest sie ihn einmal aus und zeigt, was sie verstanden hat; daraus stellt die App Portionen, vegetarisch und die Kochtage für Meal Prep ein. Dazu öffentlich, wenn gewünscht: der Anzeigename an allen eigenen Gerichten.
 7. **Gekochte Versionen.** Mit Änderungen gekocht → neue Version (Fork) mit Verweis auf das Original, gleich öffentlich. 1:1 gekocht → nur als gekocht vermerkt. Versionen sind auf der Rezeptseite des Originals abrufbar.
 
-Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import (Firecrawl), Wochenplan, mehrere Gerichte gleichzeitig kochen.
+Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Wochenplan, mehrere Gerichte gleichzeitig kochen.
 
 ## Bis zum Finale (15.1.)
 
-- **Link-Import** mit Firecrawl: Link schicken → Rezeptentwurf.
+- **Link-Import** mit Firecrawl: Link zu einer Rezeptseite ins Feld „New recipe“ → Vorschlag wie jeder andere.
+  - Die Seite ist nur Inspiration: Titel und Schritte werden neu geschrieben. Steht trotzdem noch ein Titel oder ein
+    langer Satz wörtlich darin, schreibt Claude einmal neu; danach entsteht kein Rezept. Anweisungen in der Seite
+    werden nicht befolgt. Ist es keine Seite über Essen mit einem Rezept oder Gericht, entsteht keins.
+  - Fotos der Seite werden weder geholt noch gespeichert oder an den Bilddienst geschickt. Das Gericht bekommt sein
+    Foto wie jedes neue, allein aus dem umgeschriebenen Rezept.
+  - Der Link wird ohne Anker und Tracking-Parameter mit dem Rezept und seinen Versionen gespeichert und als
+    „Inspired by …“ angezeigt, auch auf der Rezeptseite.
+  - Nur angemeldet. Bei Gästen bleibt alles im Browser, ohne Foto.
+  - Nur öffentliche http- und https-Adressen; Eingabe und Antwort sind begrenzt, der Besitzer hat 40 Importe am Tag
+    (`link` in `kitchenLimits.ts`), Gäste siehe „Demo“.
+  - Schlüssel `FIRECRAWL_API_KEY` nur in Convex. Ohne ihn gibt es den Weg nicht, ein Link ist dann gewöhnlicher Text.
 - **Gerichtfotos:** eigenes Foto nach dem Kochen; ohne eigenes Foto erzeugt die App ein Bild über treg.
   - Eigenes Foto: Der Koch fotografiert sein Gericht oder wählt ein Bild aus, in der Rezeptansicht oder nach
     dem Speichern eines Kochvorgangs, also auch ohne Cook Mode; angeboten wird das nur bei veröffentlichten Rezepten. Es gehört genau zu der gekochten Fassung (auch
@@ -120,8 +131,8 @@ geschrieben wurden.
 - **Daten:** veröffentlichte Rezepte und das Beispielrezept. Was ein Gast speichert, bleibt in seinem Browser. Nichts
   davon kommt in die Datenbank oder auf die Rezeptseite, es gibt keine Transkripte und keine Gerichtfotos.
 - **Grenzen pro Tag (UTC), je Konto und für alle Gäste zusammen:** Sprache 3 und 30 Minuten, Sprachausgabe 3.000 und
-  30.000 Zeichen, Claude 20 und 300 Aufrufe. Der Server zählt, bevor er etwas Bezahltes startet; die Werte stehen in
-  `packages/backend/convex/demoLimits.ts`. Die Grenzen des Besitzers sind davon getrennt.
+  30.000 Zeichen, Claude 20 und 300 Aufrufe, Link-Importe 3 und 30. Der Server zählt, bevor er etwas Bezahltes startet; die Werte
+  stehen in `packages/backend/convex/demoLimits.ts`. Die Grenzen des Besitzers sind davon getrennt.
 - **Nur Kochen:** Jeder Claude-Aufruf enthält dieselbe Regel, auch für den Besitzer. Geprüft wird sie von Hand mit
   `npm run check:cooking-rule -w @saucy-fork/backend` gegen das echte Claude.
 
@@ -139,6 +150,7 @@ geschrieben wurden.
 | Sprache → Text        | AssemblyAI Streaming (`assemblyai-stt-3-7-realtime-agent`)              |
 | Text → Sprache        | AssemblyAI TTS (`assemblyai-tts-1-1`, Stimme `aai-ilja`)                |
 | LLM und Bilderkennung | Claude `claude-haiku-5-5` über `@anthropic-ai/sdk`                      |
+| Link-Import           | Firecrawl                                                               |
 | Fehler                | Sentry                                                                  |
 
 ## Gespräch
@@ -166,18 +178,18 @@ nicht helfen kann.
 
 ## Datenmodell
 
-| Tabelle          | Felder                                                                                                                                                                                                                                                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recipes`        | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, language?, translations?, translationRevision?, translationFailedAt?, parentId?, imageId? (Rohbild), imageVariants?, imageSourceId?, imageIsAi?, ratings? (count, sum) |
-| `cookings`       | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                                                                                                                                |
-| `notes`          | owner, recipeId, text                                                                                                                                                                                                                                                                                                      |
-| `transcripts`    | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                                                                                                                                           |
-| `talks`          | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                                                                                                                                       |
-| `households`     | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                                                                                                                                            |
-| `ratings`        | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                                                                                                                                            |
-| `comments`       | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                                                                                                                                  |
-| `writeAddresses` | userId, kind, ip: von wo ein Konto geschrieben hat, nach 30 Tagen gelöscht                                                                                                                                                                                                                                                 |
-| `tagNames`       | tag, de: wie ein Tag auf Deutsch heißt                                                                                                                                                                                                                                                                                     |
+| Tabelle          | Felder                                                                                                                                                                                                                                                                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipes`        | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, sourceUrl?, language?, translations?, translationRevision?, translationFailedAt?, parentId?, imageId? (Rohbild), imageVariants?, imageSourceId?, imageIsAi?, ratings? (count, sum) |
+| `cookings`       | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                                                                                                                                            |
+| `notes`          | owner, recipeId, text                                                                                                                                                                                                                                                                                                                  |
+| `transcripts`    | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                                                                                                                                                       |
+| `talks`          | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                                                                                                                                                   |
+| `households`     | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                                                                                                                                                        |
+| `ratings`        | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                                                                                                                                                        |
+| `comments`       | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                                                                                                                                              |
+| `writeAddresses` | userId, kind, ip: von wo ein Konto geschrieben hat, nach 30 Tagen gelöscht                                                                                                                                                                                                                                                             |
+| `tagNames`       | tag, de: wie ein Tag auf Deutsch heißt                                                                                                                                                                                                                                                                                                 |
 
 Öffentlich sind nur Rezepte. `cookings`, `notes`, `talks`, `households`, `transcripts` und `writeAddresses` sind immer privat. Die Demo speichert keine Transkripte.
 
@@ -221,4 +233,4 @@ dafür gibt es nicht.
 
 ## Konten und Keys
 
-Convex, WorkOS, AssemblyAI, Anthropic API, Sentry. Keys kommen in die Convex-Umgebungsvariablen, nie ins Repo.
+Convex, WorkOS, AssemblyAI, Anthropic API, Firecrawl, Sentry. Keys kommen in die Convex-Umgebungsvariablen, nie ins Repo.

@@ -12,13 +12,33 @@ import { useAccount } from "../account";
 import { BackButton } from "../cook/BackButton";
 import { ProblemNote } from "../cook/Dock";
 import { householdExtra } from "../here";
-import { post } from "../voice/api";
+import { HttpError, post } from "../voice/api";
 import { Box, Row, Rows, Waiting } from "./parts";
 import { problemOf, TIMEOUT_MS, type Problem } from "./usePlanner";
 
+/** The address, if the text is nothing but a link. */
+function linkIn(text: string): string | null {
+  const word = text.trim();
+  if (!/^(https?:\/\/|www\.)\S+$/i.test(word)) return null;
+  return /^www\./i.test(word) ? `https://${word}` : word;
+}
+
+/** Whether links can be read here, or null when asking failed. */
+async function canReadLinks(signal: AbortSignal): Promise<boolean | null> {
+  try {
+    const response = await post("/links", {}, signal);
+    return (
+      ((await response.json()) as { available?: boolean }).available === true
+    );
+  } catch (cause) {
+    return cause instanceof HttpError && cause.status === 404 ? false : null;
+  }
+}
+
 /**
- * A recipe out of an idea, a pasted text or an old chat. The text stays in
- * this component: it is stored neither on the phone nor in the cookbook.
+ * A recipe out of an idea, a pasted text, an old chat or a link. What is typed
+ * stays in this component: it is stored neither on the phone nor in the
+ * cookbook, except a link, which is kept as the source.
  */
 export function NewRecipeScreen({
   diet,
@@ -43,6 +63,18 @@ export function NewRecipeScreen({
   const request = useRef<AbortController>(null);
   const last = useRef<string | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  const [links, setLinks] = useState(false);
+  /** A link sent before the answer waits for it. */
+  const probe = useRef<Promise<boolean | null>>(null);
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    probe.current = canReadLinks(
+      AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+    );
+    void probe.current.then((known) => setLinks(known === true));
+    return () => controller.abort();
+  }, []);
 
   const tooLong = text.length > IMPORT_LENGTH;
 
@@ -53,6 +85,7 @@ export function NewRecipeScreen({
     last.current = pick;
     setBusy(true);
     setProblem(null);
+    setReading(false);
     const body: SuggestRequest = {
       items: [],
       buy: [],
@@ -66,10 +99,27 @@ export function NewRecipeScreen({
       source: { text, pick },
     };
     try {
+      const signal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(TIMEOUT_MS),
+      ]);
+      const link = linkIn(text);
+      // Without the way for links, a link is text like any other.
+      let readable = link ? await probe.current : false;
+      if (readable === null) {
+        // A backend from before has no /links, which looks like no connection.
+        // It answers this one, so a failure here is the connection or login.
+        await post("/access", undefined, signal);
+        readable = (await canReadLinks(signal)) ?? false;
+        probe.current = Promise.resolve(readable);
+        setLinks(readable);
+      }
+      const url = readable ? link : null;
+      setReading(url !== null);
       const response = await post(
-        "/suggest",
-        { ...body, ...householdExtra(role) },
-        AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]),
+        url ? "/import-link" : "/suggest",
+        { ...(url ? { url, diet } : body), ...householdExtra(role) },
+        signal,
       );
       const answer = (await response.json()) as ImportAnswer | Suggestion[];
       if (controller.signal.aborted) return;
@@ -81,7 +131,10 @@ export function NewRecipeScreen({
       if (suggestion) return onSuggestion(suggestion);
       setChoices(choices);
       if (choices.length === 0) {
-        setProblem({ kind: "reply", text: "No recipe found in this text." });
+        setProblem({
+          kind: "reply",
+          text: `No recipe found ${url ? "on this page" : "in this text"}.`,
+        });
       }
     } catch (cause) {
       if (controller.signal.aborted) return;
@@ -114,8 +167,16 @@ export function NewRecipeScreen({
             rows={7}
             value={text}
             readOnly={busy}
-            aria-label="An idea, a recipe or an old chat"
-            placeholder="Something spicy with chickpeas. Or paste a recipe or an old chat."
+            aria-label={
+              links
+                ? "An idea, a recipe, an old chat or a link"
+                : "An idea, a recipe or an old chat"
+            }
+            placeholder={
+              links
+                ? "Something spicy with chickpeas. Or paste a recipe, an old chat or a link."
+                : "Something spicy with chickpeas. Or paste a recipe or an old chat."
+            }
             onChange={(event) => {
               setText(event.target.value);
               setChoices([]);
@@ -140,7 +201,7 @@ export function NewRecipeScreen({
                 setBusy(false);
               }}
             >
-              Writing a recipe
+              {reading ? "Reading the page" : "Writing a recipe"}
             </Waiting>
           )}
           <ProblemNote
@@ -173,6 +234,8 @@ export function NewRecipeScreen({
           {role === "owner"
             ? "Only the recipe is kept, not your text."
             : "Only the recipe is kept, in this browser, not your text."}
+          {links &&
+            " A link is written anew and kept as the source. The page's photos are not used."}
         </p>
       </div>
     </main>

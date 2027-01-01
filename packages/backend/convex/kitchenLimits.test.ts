@@ -50,6 +50,8 @@ const paths = [
   "/directions",
   "/suggest",
   "/refine",
+  "/links",
+  "/import-link",
   "/transcript",
   "/product-photo",
   "/dish-photo",

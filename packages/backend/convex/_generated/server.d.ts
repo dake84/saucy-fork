@@ -32,6 +32,7 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly ANTHROPIC_API_KEY: string | undefined;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
+  readonly FIRECRAWL_API_KEY: string | undefined;
   readonly OWNER_WORKOS_USER_ID: string | undefined;
   readonly PREMIUM_WORKOS_USER_IDS: string | undefined;
   readonly R2_ACCESS_KEY_ID: string | undefined;

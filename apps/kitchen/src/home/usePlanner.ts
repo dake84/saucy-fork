@@ -22,7 +22,7 @@ import {
   useState,
 } from "react";
 import { useAccount } from "../account";
-import { householdExtra, keepRecipe, NotKept } from "../here";
+import { householdExtra, keepRecipe, localId, NotKept } from "../here";
 import { HttpError, post } from "../voice/api";
 import { isFiller, matchCommand } from "../voice/commands";
 import { useConversation } from "../cook/useConversation";
@@ -488,7 +488,12 @@ export function usePlanner({
         unsent.current = "";
         change(id, ({ versions, talk }) => ({
           versions: result
-            ? grow(versions, { wish: words, result, recipeId: null })
+            ? grow(versions, {
+                wish: words,
+                // The source stays through every change.
+                result: { ...result, sourceUrl: latestOf(draft).sourceUrl },
+                recipeId: null,
+              })
             : versions,
           talk: newestLines([
             ...talk,
@@ -538,8 +543,11 @@ export function usePlanner({
       async (signal) => {
         // A guest's recipe stays in this browser, without the talk.
         if (role !== "owner") {
-          const { recipe, minutes } = version.result;
-          return { recipeId: keepRecipe(recipe, minutes, of ?? null) };
+          const { recipe, minutes, sourceUrl } = version.result;
+          const id = localId();
+          return {
+            recipeId: keepRecipe(recipe, minutes, of ?? null, id, sourceUrl),
+          };
         }
         return await ask<{ recipeId: string }>(
           of ? "/save-variant" : "/save",

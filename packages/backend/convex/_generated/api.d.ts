@@ -27,6 +27,7 @@ import type * as kitchen from "../kitchen.js";
 import type * as kitchenLimits from "../kitchenLimits.js";
 import type * as kitchenNames from "../kitchenNames.js";
 import type * as lineage from "../lineage.js";
+import type * as link from "../link.js";
 import type * as monitoring from "../monitoring.js";
 import type * as photoStore from "../photoStore.js";
 import type * as plan from "../plan.js";
@@ -70,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   kitchenLimits: typeof kitchenLimits;
   kitchenNames: typeof kitchenNames;
   lineage: typeof lineage;
+  link: typeof link;
   monitoring: typeof monitoring;
   photoStore: typeof photoStore;
   plan: typeof plan;

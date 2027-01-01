@@ -322,6 +322,8 @@ export const recipe = query({
       tagLabels: v.optional(v.array(v.string())),
       language: v.optional(v.string()),
       languages: v.array(v.string()),
+      /** The page that inspired the recipe. */
+      sourceUrl: v.optional(v.string()),
       image: v.union(imageValidator, v.null()),
       rating: v.union(ratingValidator, v.null()),
       /** Who cooks it, if the cook wants to be named. */
@@ -379,6 +381,7 @@ export const recipe = query({
         ? { language: localizedFound.language }
         : {}),
       languages: NO_LANGUAGES,
+      ...(found.sourceUrl !== undefined && { sourceUrl: found.sourceUrl }),
       image: await shownImageOf(ctx, found, original),
       rating: ratingOf(found),
       cook: found.owner === OWNER ? await cookName(ctx) : null,
