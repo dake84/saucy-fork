@@ -326,6 +326,88 @@ export function parseLink(value: unknown): string | null {
   return url.href.length <= LINK_LENGTH ? url.href : null;
 }
 
+/**
+ * A post of TikTok or Instagram. A `short` link, as the share button makes
+ * them, only names where the post is and is followed before the post is read.
+ */
+export type PostLink = { kind: "post" | "short"; url: string };
+
+/** The link without what tells who shared it, or null for any other page. */
+export function postLink(value: unknown): PostLink | null {
+  const link = parseLink(value);
+  if (!link) return null;
+  const { hostname, pathname, port } = new URL(link);
+  if (port) return null;
+  const post = (url: string): PostLink => ({ kind: "post", url });
+  const short = (url: string): PostLink => ({ kind: "short", url });
+  if (/^(vm|vt)\.tiktok\.com$/.test(hostname)) {
+    const code = /^\/([\w-]+)\/?$/.exec(pathname)?.[1];
+    return code ? short(`https://${hostname}/${code}/`) : null;
+  }
+  if (/^((www|m)\.)?tiktok\.com$/.test(hostname)) {
+    const code = /^\/t\/([\w-]+)\/?$/.exec(pathname)?.[1];
+    if (code) return short(`https://www.tiktok.com/t/${code}/`);
+    const video = /^\/(@[\w.-]*)\/(video|photo)\/(\d+)\/?$/.exec(pathname);
+    return video
+      ? post(`https://www.tiktok.com/${video[1]}/${video[2]}/${video[3]}`)
+      : null;
+  }
+  if (/^((www|m)\.)?instagram\.com$/.test(hostname)) {
+    const share = /^\/share\/((reel|p)\/)?[\w-]+\/?$/.exec(pathname);
+    if (share) return short(`https://www.instagram.com${pathname}`);
+    // With or without the name of the account in front.
+    const found = /^(\/[\w.]+)?\/(reels?|p|tv)\/([\w-]+)\/?$/.exec(pathname);
+    if (!found) return null;
+    const type = found[2] === "reels" ? "reel" : found[2];
+    return post(`https://www.instagram.com/${type}/${found[3]}/`);
+  }
+  return null;
+}
+
+/** What the share button puts around a link is shorter than this. */
+const SHARED_WORDS = 200;
+
+/** The one post the text links to, and how its link stands there. */
+function findPost(text: string) {
+  const links =
+    text.match(/(https?:\/\/|\bwww\.|\b(vm|vt)\.tiktok\.com\/)\S+/gi) ?? [];
+  const posts = links.flatMap((found) => {
+    const written = found.replace(/[.,;:!?)\]"'»“”]+$/, "");
+    const full = /^https?:/i.test(written) ? written : `https://${written}`;
+    const post = postLink(full);
+    return post ? [{ written, url: post.url }] : [];
+  });
+  if (new Set(posts.map(({ url }) => url)).size !== 1) return null;
+  return { url: posts[0].url, written: posts.map((p) => p.written), links };
+}
+
+/**
+ * The link to a post, if the text is essentially nothing but that: the link
+ * alone, or with the few words that sharing adds. Null for any other text.
+ */
+export function sharedPostLink(text: unknown): string | null {
+  if (typeof text !== "string" || text.length > LINK_LENGTH) return null;
+  const post = findPost(text);
+  if (!post) return null;
+  const words = post.links.reduce((rest, link) => rest.replace(link, ""), text);
+  return words.trim().length <= SHARED_WORDS ? post.url : null;
+}
+
+/**
+ * What the screen does when the link `url`, read out of `text`, gave neither a
+ * recipe nor a choice. Null for any other page than a post. A post asks for the
+ * text instead, and what the cook wrote besides the link stays in the field.
+ */
+export function askForText(text: string, url: string, choices: number) {
+  if (choices > 0 || !postLink(url)) return null;
+  const written = findPost(text)?.written ?? [text.trim()];
+  return {
+    text: written.reduce((rest, link) => rest.replace(link, ""), text).trim(),
+    notice:
+      "There is no recipe in this post. Paste the text of the recipe yourself.",
+  };
+}
+
 /** What a link is called on screen. */
 export const siteName = (link: string) =>
   new URL(link).hostname.replace(/^www\./, "");

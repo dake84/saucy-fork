@@ -100,7 +100,7 @@ export const paths: Path[] = [
     when: "Du hast eine Idee, ein Rezept aus einem alten Chat oder einen Link.",
     steps: [
       { at: "start", do: "Oben auf „+ New recipe“ tippen.", app: "Der Knopf steht im Kopf der Startseite." },
-      { at: "new", do: "Idee beschreiben, Text oder Link einfügen.", app: "Macht daraus ein Rezept mit Mengen und Schritten. Bei einem alten Chat nimmt sie nur das Rezept, nicht das Gespräch; stehen mehrere darin, wählst du eins aus. Die Seite hinter einem Link schreibt sie neu und merkt sich die Quelle." },
+      { at: "new", do: "Idee beschreiben, Text oder Link einfügen.", app: "Macht daraus ein Rezept mit Mengen und Schritten. Bei einem alten Chat nimmt sie nur das Rezept, nicht das Gespräch; stehen mehrere darin, wählst du eins aus. Die Seite hinter einem Link schreibt sie neu und merkt sich die Quelle. Steht in einem TikTok- oder Instagram-Beitrag kein Rezept, bittet sie um den Text." },
       { at: "suggestion", do: "Prüfen und anpassen.", app: "Dieselbe Ansicht wie bei jedem Vorschlag." },
       { at: "dish", do: "Speichern und später kochen.", app: "Steht auf der Startseite unter „Not cooked yet“." },
     ],

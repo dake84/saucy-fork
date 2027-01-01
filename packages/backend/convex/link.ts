@@ -3,6 +3,8 @@
  * photo of the page is asked for, kept or passed on.
  */
 
+import { postLink } from "./planning";
+
 export type Page = { title: string; markdown: string };
 
 const FIRECRAWL = "https://api.firecrawl.dev/v2/scrape";
@@ -12,6 +14,38 @@ const TIMEOUT_MS = 45_000;
 export const MAX_ANSWER_BYTES = 2 * 1024 * 1024;
 /** Characters of a page that Claude reads. A recipe fits many times. */
 const MAX_PAGE_LENGTH = 40_000;
+
+/** Hops from a short link to its post, and how long each gets. */
+const MAX_HOPS = 3;
+const HOP_TIMEOUT_MS = 10_000;
+
+/**
+ * The post behind a short link, or null. Only short links of TikTok and
+ * Instagram are ever called here, and where one points is only read: an
+ * address elsewhere is not followed.
+ */
+export async function followShortLink(url: string): Promise<string | null> {
+  let next = url;
+  for (let hop = 0; hop < MAX_HOPS; hop++) {
+    let location: string | null;
+    try {
+      const response = await fetch(next, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
+      });
+      location = response.headers.get("Location");
+      await response.body?.cancel();
+    } catch {
+      return null;
+    }
+    if (!location || !URL.canParse(location, next)) return null;
+    const link = postLink(new URL(location, next).href);
+    if (!link) return null;
+    if (link.kind === "post") return link.url;
+    next = link.url;
+  }
+  return null;
+}
 
 /** The body as text, or null when it is longer than allowed. */
 async function limitedText(response: Response): Promise<string | null> {

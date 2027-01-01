@@ -331,9 +331,10 @@ const Status = () => (
               „+ New recipe“: Idee, Text oder alter Chat wird ein Vorschlag
             </li>
             <li>
-              Link zu einer Rezeptseite wird über Firecrawl ein neu
-              geschriebener Vorschlag, ohne die Fotos der Seite, mit Quelle am
-              Rezept; noch nicht mit echtem Firecrawl und Claude geprüft
+              Link zu einer Rezeptseite, einem TikTok oder Instagram-Beitrag
+              wird über Firecrawl ein neu geschriebener Vorschlag, ohne fremde
+              Fotos, mit Quelle am Rezept; noch nicht mit echtem Firecrawl und
+              Claude geprüft
             </li>
             <li>Am Gericht „Step by step“ und „Talk“ getrennt starten</li>
             <li>Portionen, Meal Prep und „Use it up“ getrennt wählbar</li>
@@ -456,7 +457,7 @@ const decisions = [
   ],
   [
     "Rezept aus einem Link",
-    "Die fremde Seite ist nur Inspiration: neu geschrieben, ohne ihre Fotos, mit Link zur Quelle.",
+    "Die fremde Seite ist nur Inspiration: neu geschrieben, ohne ihre Fotos, mit Link zur Quelle. Bei TikTok und Instagram zählen Bildunterschrift und Transkript; fehlen Zutaten oder Zubereitung, bittet die App um den Text.",
   ],
   [
     "Nur Kochen",

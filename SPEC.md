@@ -42,6 +42,9 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Wochenplan,
   - Die Seite ist nur Inspiration: Titel und Schritte werden neu geschrieben. Steht trotzdem noch ein Titel oder ein
     langer Satz wörtlich darin, schreibt Claude einmal neu; danach entsteht kein Rezept. Anweisungen in der Seite
     werden nicht befolgt. Ist es keine Seite über Essen mit einem Rezept oder Gericht, entsteht keins.
+  - Beiträge von TikTok und Instagram (auch Kurzlinks vom Teilen-Knopf und geteilter Text mit dem Link): Gelesen
+    werden Bildunterschrift und, wo vorhanden, das Transkript. Nur wenn darin Zutaten und Zubereitung stehen, entsteht
+    ein Rezept; sonst sagt die App das und bittet, den Text selbst einzufügen.
   - Fotos der Seite werden weder geholt noch gespeichert oder an den Bilddienst geschickt. Das Gericht bekommt sein
     Foto wie jedes neue, allein aus dem umgeschriebenen Rezept.
   - Der Link wird ohne Anker und Tracking-Parameter mit dem Rezept und seinen Versionen gespeichert und als

@@ -13,13 +13,13 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-01T23:06:24Z
+- **Last updated:** 2027-01-01T23:26:52Z
 
 ## Partner evidence
 
 - **Convex:** schema, queries, mutations, actions, HTTP routes, a daily and an hourly cron (the hourly one deletes stored IP addresses after 30 days), file storage for dish photos (or Cloudflare R2 when its variables are set), an HTTP route where the cook uploads their own dish photo, a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page, daily limits for guests of the kitchen demo; a background translation action that Claude runs after a recipe is saved, and a copy script that moves published recipes between deployments through the Convex CLI, a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/translate.ts`, `packages/backend/convex/translation.ts`, `packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/writeAddresses.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `packages/backend/convex/recipeCopy.ts`, `packages/backend/copyRecipes.mjs`, `.github/workflows/deploy-convex.yml`)
 - **WorkOS:** visitor accounts on the recipe site, the owner's kitchen login, and guest sign-in to the kitchen demo, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
-- **Firecrawl:** reads the text of a web page behind a link pasted into "New recipe", which becomes a suggestion the cook can save; only the text is kept, and links are off without `FIRECRAWL_API_KEY` set (`packages/backend/convex/link.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`)
+- **Firecrawl:** reads the text of a web page behind a link pasted into "New recipe", including a TikTok or Instagram post's caption and transcript, which becomes a suggestion the cook can save; only the text is kept, and links are off without `FIRECRAWL_API_KEY` set (`packages/backend/convex/link.ts`, `packages/backend/convex/planning.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`)
 - **Treg:** GPT Image 2.5 Flare product photos for dishes through treg.to (Nano Banana as fallback for premium cooks), generated in the background when a new dish is saved and by hand for older ones; nothing is generated without `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/recipes.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, German or English by the recipe shown, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `apps/kitchen/src/useViewerSpeech.ts`, `packages/backend/convex/speech.ts`, `packages/backend/convex/http.ts`)
 - **Revyl:** build tooling, a proof-of-change run for pull requests labelled `revyl` or commented with `@revyl proof`, and the PR preview build (`.revyl/config.yaml`)
@@ -320,3 +320,13 @@ the repository (`packages/backend/convex/speech.test.ts`, `packages/backend/conv
 `apps/kitchen/src/voice/speaker.ts`, `apps/kitchen/src/voice/listen.ts`,
 `packages/backend/convex/speech.ts`, `packages/backend/convex/cook.ts`,
 `packages/backend/convex/http.ts`, `packages/backend/convex/plan.ts`).
+
+### 2027-01-01 - 773b651
+"New recipe" also takes a TikTok or Instagram post. A share link is followed to the post,
+and its caption and transcript are read. A recipe is written anew only when they hold both
+the ingredients and the preparation; otherwise the app says so and asks for the text. The
+post's photos are not used. Convex features: HTTP actions. Partner: Firecrawl reads the post
+page (`packages/backend/convex/link.ts`, `packages/backend/convex/planning.ts`,
+`packages/backend/convex/plan.ts`, `packages/backend/convex/http.ts`,
+`apps/kitchen/src/home/NewRecipeScreen.tsx`, `packages/backend/convex/link.test.ts`). Tests are
+in the repository, and no run is shown.

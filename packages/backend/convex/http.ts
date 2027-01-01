@@ -31,7 +31,7 @@ import {
   parseProductPhotoInput,
 } from "./dishPhotoPrompt";
 import { kitchenLimiter, type PaidService } from "./kitchenLimits";
-import { readPage } from "./link";
+import { followShortLink, readPage } from "./link";
 import { Refusal, REFUSAL_SENTENCE, type Caller } from "./model";
 import { reportError } from "./monitoring";
 import {
@@ -40,6 +40,7 @@ import {
   findDirections,
   importRecipe,
   isRecipePage,
+  isRecipePost,
   readHousehold,
   readPhoto,
   refine,
@@ -53,6 +54,7 @@ import {
   nothingRead,
   parseHousehold,
   parseLinkRequest,
+  postLink,
   parsePhoto,
   parseReading,
   parseRefineRequest,
@@ -815,20 +817,33 @@ const importLink = httpAction(async (ctx, request) => {
     // Counted before the page is read, which is paid for.
     if (!cook.owner) await spend(ctx, cook.userId, "link", 1);
     const claude = await countedClaude(ctx, cook, apiKey);
-    const page = await readPage(firecrawlKey, input.url);
-    if (!page) return fail(422, "This page could not be read.");
-    if (!(await isRecipePage(claude, page))) {
+    const post = postLink(input.url);
+    const url =
+      post?.kind === "short"
+        ? await followShortLink(post.url)
+        : (post?.url ?? input.url);
+    const page = url ? await readPage(firecrawlKey, url) : null;
+    if (!url || !page) {
+      return fail(
+        422,
+        post
+          ? "This post could not be read. Paste the text of the recipe in place of the link."
+          : "This page could not be read.",
+      );
+    }
+    const usable = post ? isRecipePost : isRecipePage;
+    if (!(await usable(claude, page))) {
       return Response.json(nothing, { headers: cors });
     }
     const suggestion = await rewritePage(
       claude,
       page,
-      input,
+      { ...input, url },
       await householdOf(ctx, cook, body),
     );
     const answer: ImportAnswer = {
       choices: [],
-      suggestion: { ...suggestion, sourceUrl: input.url },
+      suggestion: { ...suggestion, sourceUrl: url },
     };
     return Response.json(answer, { headers: cors });
   } catch (error) {

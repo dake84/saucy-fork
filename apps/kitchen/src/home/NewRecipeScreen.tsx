@@ -1,6 +1,8 @@
 import {
   IMPORT_LENGTH,
   SAID_LENGTH,
+  askForText,
+  sharedPostLink,
   type Diet,
   type ImportAnswer,
   type RecipeChoice,
@@ -18,8 +20,13 @@ import { HttpError, post } from "../voice/api";
 import { Box, Row, Rows, Waiting } from "./parts";
 import { problemOf, TIMEOUT_MS, type Problem } from "./usePlanner";
 
-/** The address, if the text is nothing but a link. */
+/**
+ * The address, if the text is nothing but a link, or but what the share button
+ * of TikTok or Instagram gives.
+ */
 function linkIn(text: string): string | null {
+  const shared = sharedPostLink(text);
+  if (shared) return shared;
   const word = text.trim();
   if (!/^(https?:\/\/|www\.)\S+$/i.test(word)) return null;
   return /^www\./i.test(word) ? `https://${word}` : word;
@@ -70,6 +77,9 @@ export function NewRecipeScreen({
   /** A link sent before the answer waits for it. */
   const probe = useRef<Promise<boolean | null>>(null);
   const [reading, setReading] = useState(false);
+  /** A post without a recipe: its text is asked for instead. */
+  const [wantsText, setWantsText] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     probe.current = canReadLinks(
@@ -137,7 +147,13 @@ export function NewRecipeScreen({
         : answer;
       if (suggestion) return onSuggestion(suggestion);
       setChoices(choices);
-      if (choices.length === 0) {
+      const asked = url ? askForText(text, url, choices.length) : null;
+      if (asked) {
+        setText(asked.text);
+        setWantsText(true);
+        field.current?.focus();
+        setProblem({ kind: "reply", text: asked.notice });
+      } else if (choices.length === 0) {
         setProblem({
           kind: "reply",
           text: `No recipe found ${url ? "on this page" : "in this text"}.`,
@@ -170,6 +186,7 @@ export function NewRecipeScreen({
           }}
         >
           <textarea
+            ref={field}
             className="field block w-full resize-y py-3 leading-snug"
             rows={7}
             value={text}
@@ -180,12 +197,15 @@ export function NewRecipeScreen({
                 : "An idea, a recipe or an old chat"
             }
             placeholder={
-              links
-                ? "Something spicy with chickpeas. Or paste a recipe, an old chat or a link."
-                : "Something spicy with chickpeas. Or paste a recipe or an old chat."
+              wantsText
+                ? "Paste the ingredients and how to make it."
+                : links
+                  ? "Something spicy with chickpeas. Or paste a recipe, an old chat or a link."
+                  : "Something spicy with chickpeas. Or paste a recipe or an old chat."
             }
             onChange={(event) => {
               setText(event.target.value);
+              setWantsText(false);
               setChoices([]);
               setProblem(null);
             }}
