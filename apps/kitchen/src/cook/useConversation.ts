@@ -13,7 +13,7 @@ import {
 } from "react";
 import { HttpError, post } from "../voice/api";
 import { isEcho, isFiller, normalize } from "../voice/commands";
-import { listen, type Listener, type Topic } from "../voice/listen";
+import { hasSpare, listen, type Listener, type Topic } from "../voice/listen";
 import { Speaker } from "../voice/speaker";
 import { Transcript } from "../voice/transcript";
 
@@ -27,11 +27,14 @@ export type Problem = {
 };
 
 type Handlers = {
+  /** "none" neither speaks nor asks: for a visitor. */
+  voice: "owner" | "guest" | "none";
   /** Under which id the talk is kept as text. Null keeps nothing. */
   sessionId: () => string | null;
   /** Everything Claude needs to know, except the history. */
   state: () => Omit<ChatRequest, "history">;
-  onEvent: (event: CookEvent) => void;
+  /** What it returns is done once the whole answer has arrived. */
+  onEvent: (event: CookEvent) => void | (() => void);
   /** Handles a spoken command. False sends the text to Claude. */
   onCommand: (text: string) => boolean;
   /** What the talk is about, for the speech recognition. */
@@ -50,6 +53,8 @@ const SESSION_OVER = "Microphone off after an hour. Tap it to talk.";
 const AWAY = "Microphone off while you were away. Tap it to talk.";
 
 const NO_CONNECTION = "No connection. Recipe, timers and buttons still work.";
+const DROPPED =
+  "The voice connection dropped. Tap the microphone to try again.";
 
 function microphoneProblem(cause: unknown): string | null {
   if (!navigator.mediaDevices) {
@@ -99,16 +104,17 @@ export function useConversation(handlers: Handlers) {
   const report = useCallback((cause: unknown, kind: Problem["kind"]) => {
     if (cause instanceof HttpError && [401, 403].includes(cause.status)) {
       setProblem({ text: "Please sign in again.", kind: "login" });
+    } else if (cause instanceof HttpError && cause.status === 429) {
+      // It says which limit is reached and when it goes on.
+      setProblem((last) =>
+        last?.text === cause.message ? last : { text: cause.message, kind },
+      );
     } else if (kind === "voice") {
       const text = "No sound right now. Answers appear here.";
       // Every sentence fails then. Once is enough.
       setProblem((last) => (last?.text === text ? last : { text, kind }));
     } else if (cause instanceof HttpError) {
-      const text =
-        cause.status === 429
-          ? cause.message
-          : "The sous-chef is not available right now.";
-      setProblem({ text, kind });
+      setProblem({ text: "The sous-chef is not available right now.", kind });
     } else {
       setProblem({ text: NO_CONNECTION, kind });
     }
@@ -127,12 +133,14 @@ export function useConversation(handlers: Handlers) {
             milliseconds + 500,
           );
         },
+        current.current.voice === "guest",
       )),
     [report],
   );
 
   const say = useCallback(
     (sentence: string) => {
+      if (current.current.voice === "none") return;
       const speaker = getSpeaker();
       void speaker.say(sentence);
       listener.current?.said(speaker.spoken.trim());
@@ -196,6 +204,8 @@ export function useConversation(handlers: Handlers) {
       let pending = "";
       let timedOut = false;
       let refused = false;
+      // Set while the answer is read.
+      let afterwards = undefined as (() => void) | void;
       let deadline: ReturnType<typeof setTimeout> | undefined;
       const extend = () => {
         clearTimeout(deadline);
@@ -224,10 +234,12 @@ export function useConversation(handlers: Handlers) {
           history.current = history.current.slice(0, -1);
         } else if (event.type === "error") {
           setProblem({
-            text: "The sous-chef is not available right now.",
+            text: event.limit
+              ? event.message
+              : "The sous-chef is not available right now.",
             kind: "chat",
           });
-        } else current.current.onEvent(event);
+        } else afterwards = current.current.onEvent(event) ?? afterwards;
       };
 
       try {
@@ -263,6 +275,7 @@ export function useConversation(handlers: Handlers) {
         request.current = null;
         setThinking(false);
       }
+      afterwards?.();
     },
     [addTurn, interrupt, note, report, say],
   );
@@ -317,7 +330,7 @@ export function useConversation(handlers: Handlers) {
     startedAt.current = Date.now();
     setProblem(null);
 
-    const connect = async (attempt: number) => {
+    const connect = async (attempt: number, spareOnly = false) => {
       disconnect();
       const controller = new AbortController();
       connection.current = controller;
@@ -327,7 +340,7 @@ export function useConversation(handlers: Handlers) {
       let overlaps = false;
       setMicrophone("connecting");
 
-      const fail = (cause?: unknown) => {
+      const fail = (cause?: unknown, over = false) => {
         if (signal.aborted) return;
         // A lost connection is restored only while the cook is here.
         if (document.visibilityState !== "visible") return pause(AWAY, true);
@@ -335,23 +348,34 @@ export function useConversation(handlers: Handlers) {
           return pause(SESSION_OVER);
         }
         disconnect();
+        if (cause instanceof HttpError && cause.status === 429) {
+          return pause(cause.message);
+        }
         const blocked = microphoneProblem(cause);
         const refused = cause instanceof HttpError;
         // A connection that held for a while starts counting anew.
         const stable = openedAt && Date.now() - openedAt > STABLE_MS;
         const next = stable ? 1 : attempt + 1;
-        if (blocked || refused || next > RETRIES) {
+        // Each new token costs a guest voice time. By itself it goes on only
+        // after a session that ran to its end, or with a token not yet used.
+        const unpaid = current.current.voice === "guest" && !over;
+        const costly = unpaid && !hasSpare();
+        if (blocked || refused || costly || next > RETRIES) {
           setMicrophone("error");
           if (blocked) setProblem({ text: blocked, kind: "voice" });
           else if (refused) report(cause, "chat");
-          else setProblem({ text: NO_CONNECTION, kind: "voice" });
+          else {
+            const text = costly ? DROPPED : NO_CONNECTION;
+            setProblem({ text, kind: "voice" });
+          }
           return;
         }
         setMicrophone("connecting");
         setTimeout(
           () => {
             if (wanted.current && connection.current === controller) {
-              void connect(next);
+              // The spare token may expire while this waits.
+              void connect(next, unpaid);
             }
           },
           500 * 2 ** next,
@@ -382,10 +406,15 @@ export function useConversation(handlers: Handlers) {
             if (echo) note("user", text, "ignored");
             else handle(text);
           },
-          closed: () => fail(),
+          closed: (over: boolean) => fail(undefined, over),
           lost: () => pause("The phone took the microphone. Tap it to talk."),
         };
-        const opened = await listen(current.current.topic(), handlers, signal);
+        const opened = await listen(
+          current.current.topic(),
+          handlers,
+          signal,
+          spareOnly,
+        );
         if (!signal.aborted) listener.current = opened;
       } catch (cause) {
         fail(cause);

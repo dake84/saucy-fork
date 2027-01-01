@@ -1,6 +1,7 @@
 /**
- * What the kitchen app may use of the paid services. Only the owner gets that
- * far, so this bounds the bill when a session is stolen or the app misbehaves.
+ * What the owner may use of the paid services. This bounds the bill when their
+ * session is stolen or the app misbehaves. Guests have limits of their own, in
+ * demoLimits.ts.
  */
 import { DAY, RateLimiter } from "@convex-dev/rate-limiter";
 import { components } from "./_generated/api";

@@ -12,7 +12,7 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
 
 ## Umfang v1
 
-1. **Rezeptplattform** (`apps/site`). Alle lesen; veröffentlicht wird aus der Koch-App. In v1 hat nur der Besitzer ein Konto. Wer die App selbst nutzen will, betreibt den Code selbst. Dazu gibt es eine öffentliche Demo ohne Konto.
+1. **Rezeptplattform** (`apps/site`). Alle lesen; veröffentlicht wird aus der Koch-App. Die eigene Küche hat nur der Besitzer. Wer sie selbst nutzen will, betreibt den Code selbst. Dazu gibt es eine öffentliche Demo (siehe „Demo“).
 2. **Startseite** der Koch-App: tippen, sprechen oder Foto. Foto und Text gehören zusammen: Das Foto wird sofort gelesen, was du dabei tippst oder sagst, kommt dazu.
    - Zuerst zeigt die App Richtungen: eigene Gerichte, die passen (wenig fehlt, gut bewertet, oft gekocht), und drei neue Ideen in je einer Zeile. Das ganze Rezept entsteht erst nach der Wahl.
    - Dazu fragt sie nach möglichen Resten der letzten sieben Tage, nennt Saisonales zum Dazukaufen und schlägt bei großen Mengen Meal Prep vor.
@@ -100,7 +100,7 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
 - **Konto:** Anzeigename (zuerst ein erzeugter Küchenname wie „Smoky Paprika“), Sprache (Deutsch oder Englisch),
   Konto löschen.
   Beim Löschen bleiben Bewertungen und Kommentare, immer unter einer neu erzeugten ID und einem neuen Namen.
-- Besucherkonten dürfen nur bewerten und kommentieren. Sie bekommen keine Sprach- oder Claude-Tokens.
+- Auf der Rezeptseite dürfen Besucherkonten nur bewerten und kommentieren. Sprache und KI gibt es für sie nur in der Koch-App, als Demo.
 - Eine Bewertung gilt der einzelnen Version, nicht der Rezeptfamilie. Nur so lassen sich die Forks eines Gerichts nach Bewertung ordnen.
 
 Die Oberfläche der Koch-App ist Englisch. Gesprochen und getippt wird in beliebiger Sprache, zuerst getestet auf
@@ -110,6 +110,20 @@ Die Rezeptseite gibt es ganz auf Deutsch (per du) und Englisch. Eine Sprachwahl 
 und ist immer sichtbar. Beim ersten Besuch entscheidet die Sprache des Browsers (Deutsch bei Deutsch, sonst
 Englisch), danach die Wahl, gespeichert auf dem Gerät und im Konto. Kommentare und Namen bleiben, wie sie
 geschrieben wurden.
+
+## Demo
+
+- **Ohne Anmeldung:** Startseite, Rezeptansicht, Schritte und Timer. „Cook this“ führt ohne Umweg dorthin. Sprache
+  und KI sagen in einem Satz, dass man sich dafür anmeldet.
+- **Mit Anmeldung, jedes Konto:** Zutatenfoto, Richtungen, Vorschläge, Nachschärfen, Einstellungen, Speichern,
+  Cook Mode mit Sprache und das Gespräch am Ende.
+- **Daten:** veröffentlichte Rezepte und das Beispielrezept. Was ein Gast speichert, bleibt in seinem Browser. Nichts
+  davon kommt in die Datenbank oder auf die Rezeptseite, es gibt keine Transkripte und keine Gerichtfotos.
+- **Grenzen pro Tag (UTC), je Konto und für alle Gäste zusammen:** Sprache 3 und 30 Minuten, Sprachausgabe 3.000 und
+  30.000 Zeichen, Claude 20 und 300 Aufrufe. Der Server zählt, bevor er etwas Bezahltes startet; die Werte stehen in
+  `packages/backend/convex/demoLimits.ts`. Die Grenzen des Besitzers sind davon getrennt.
+- **Nur Kochen:** Jeder Claude-Aufruf enthält dieselbe Regel, auch für den Besitzer. Geprüft wird sie von Hand mit
+  `npm run check:cooking-rule -w @saucy-fork/backend` gegen das echte Claude.
 
 ## Stack
 
@@ -133,7 +147,7 @@ geschrieben wurden.
 Mikrofon → AssemblyAI STT → Convex (Claude + Tools, Streaming) → satzweise an AssemblyAI TTS → Lautsprecher
 ```
 
-- API-Keys liegen nur in Convex. Der Browser bekommt kurzlebige AssemblyAI-Tokens, nur nach Login oder im Rahmen der Demo-Grenzen.
+- API-Keys liegen nur in Convex. Der Browser bekommt kurzlebige AssemblyAI-Tokens, nur nach Login; für Gäste im Rahmen der Demo-Grenzen.
 - Unterbrechen: Sobald du sprichst, stoppt die Wiedergabe. Füllwörter („mhm“, „okay“) unterbrechen nicht.
 - Einfache Befehle („weiter“, „zurück“, „nochmal“) erledigt die App ohne LLM, damit sie sofort reagiert.
 - Claude kennt das Rezept, den aktuellen Schritt und die bisherigen Notizen.
@@ -183,8 +197,8 @@ in Screenshots oder im Demo-Video.
 
 - Ein Gericht lässt sich vom Zutatenfoto bis zur gespeicherten Notiz durchspielen.
 - Im Kochmodus funktionieren die vier Sätze oben ohne Berührung.
-- Ohne Login sind nur öffentliche Rezepte sichtbar, und Schreiben schlägt fehl. Tokens gibt es ohne Login nur für die Demo.
-- Die Demo läuft nur auf Beispieldaten, hat Sprache, höchstens 3 Minuten pro Besucher und Tag plus eine Gesamtgrenze pro Tag (Vorschlag: 30 Minuten), und erreicht keine Daten des Besitzers.
+- Ohne Login sind nur öffentliche Rezepte sichtbar, Schreiben schlägt fehl, und nichts Bezahltes startet.
+- Die Demo läuft mit dem Beispielrezept und allen veröffentlichten Rezepten, hat Sprache und KI innerhalb der Tagesgrenzen und erreicht keine Daten des Besitzers.
 
 ## Risiken
 

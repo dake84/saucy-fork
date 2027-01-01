@@ -14,7 +14,8 @@ import { recipeFields, talkFields } from "./schema";
 import { ratingOf } from "./site";
 import { requestTranslation } from "./translate";
 
-// Only the owner reaches this, through the routes in http.ts.
+// Reached through the routes in http.ts. A guest gets only what `publicOnly` lets
+// through; everything else is for the owner.
 
 const MAX_RECIPES = 300;
 const MAX_COOKINGS = 500;
@@ -82,7 +83,15 @@ export const dishes = internalQuery({
       const family = familyOf(recipe);
       if (families.has(family)) continue;
       families.set(family, {
-        recipe: byId.get(family) ?? recipe,
+        // Without its original, a guest gets the version that the recipe
+        // site, and so their list, stands for the dish: the first one.
+        recipe:
+          byId.get(family) ??
+          (publicOnly
+            ? [...uncooked]
+                .reverse()
+                .find((other) => familyOf(other) === family)!
+            : recipe),
         cookedAt: null,
       });
     }
@@ -231,7 +240,8 @@ export const saveVariant = internalMutation({
 
 /** An own recipe to adapt, with its estimated time. */
 export const toAdapt = internalQuery({
-  args: { recipeId: v.string() },
+  // publicOnly: what anyone may see, as for a guest.
+  args: { recipeId: v.string(), publicOnly: v.optional(v.boolean()) },
   returns: v.union(
     v.object({
       recipe: v.object(recipeFields),
@@ -239,8 +249,9 @@ export const toAdapt = internalQuery({
     }),
     v.null(),
   ),
-  handler: async (ctx, { recipeId }) => {
+  handler: async (ctx, { recipeId, publicOnly }) => {
     const found = await getOwn(ctx, recipeId);
+    if (publicOnly && found?.visibility !== "public") return null;
     const recipe = found && parseRecipe(found);
     return recipe ? { recipe, minutes: found.minutes ?? null } : null;
   },

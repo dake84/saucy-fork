@@ -4,7 +4,8 @@ type Handlers = {
   open: () => void;
   partial: (text: string) => void;
   final: (text: string) => void;
-  closed: () => void;
+  /** `over` for a guest's session that lasted as long as it may. */
+  closed: (over: boolean) => void;
   /** The phone took the microphone away, for example for a call. */
   lost: () => void;
 };
@@ -17,11 +18,31 @@ export type Listener = {
   said: (text: string) => void;
 };
 
+/** A guest's token that has opened no session yet. It was counted already. */
+let spare: { token: string; seconds: number; until: number } | null = null;
+
+export const hasSpare = () => spare !== null && Date.now() < spare.until;
+
+async function sessionToken(signal: AbortSignal, spareOnly: boolean) {
+  if (hasSpare()) return spare!;
+  if (spareOnly) throw new Error("The spare token has expired");
+  const granted = await assemblyToken("streaming", signal);
+  const { token, seconds, expiresIn } = granted;
+  // A second early, as the token was made before it arrived.
+  spare =
+    seconds && expiresIn
+      ? { token, seconds, until: Date.now() + (expiresIn - 1) * 1000 }
+      : null;
+  return granted;
+}
+
 /** Streams the microphone to AssemblyAI until the signal ends it. */
 export async function listen(
   topic: Topic,
   handlers: Handlers,
   signal: AbortSignal,
+  /** Opens with a token already counted, or not at all. */
+  spareOnly = false,
 ): Promise<Listener> {
   const on = { ...handlers };
   const microphone = await navigator.mediaDevices.getUserMedia({
@@ -33,9 +54,11 @@ export async function listen(
   }
   const audio = new AudioContext({ sampleRate: 16000 });
   let socket: WebSocket | undefined;
+  let sessionEnd: ReturnType<typeof setTimeout> | undefined;
 
   const stop = () => {
     on.partial = on.final = on.open = on.closed = on.lost = () => {};
+    clearTimeout(sessionEnd);
     microphone.getTracks().forEach((track) => track.stop());
     if (audio.state !== "closed") void audio.close();
     if (socket?.readyState === WebSocket.OPEN) {
@@ -52,9 +75,9 @@ export async function listen(
     await audio.audioWorklet.addModule(
       `${import.meta.env.BASE_URL}pcm-worklet.js`,
     );
-    const token = await assemblyToken(
-      "streaming",
+    const { token, seconds } = await sessionToken(
       AbortSignal.any([signal, AbortSignal.timeout(TOKEN_TIMEOUT_MS)]),
+      spareOnly,
     );
     signal.throwIfAborted();
     const query = new URLSearchParams({
@@ -83,8 +106,23 @@ export async function listen(
       if (message.type !== "Turn" || !message.transcript) return;
       (message.end_of_turn ? on.final : on.partial)(message.transcript);
     };
-    socket.onopen = () => on.open();
-    socket.onclose = () => on.closed();
+    let over = false;
+    socket.onopen = () => {
+      spare = null;
+      on.open();
+      if (seconds === undefined) return;
+      // A guest's session is over. What was said last is still delivered, and
+      // a new session starts if there is time left.
+      sessionEnd = setTimeout(() => {
+        over = true;
+        socket?.send(JSON.stringify({ type: "Terminate" }));
+      }, seconds * 1000);
+    };
+    socket.onclose = (event) => {
+      clearTimeout(sessionEnd);
+      // 3008: the server ended the session at its limit, before our timer.
+      on.closed(over || event.code === 3008);
+    };
 
     const worklet = new AudioWorkletNode(audio, "pcm-worklet");
     worklet.port.onmessage = (event) => {

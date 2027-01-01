@@ -7,6 +7,7 @@ import {
 } from "@saucy-fork/backend/cooking";
 import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
 import { useCallback, useRef, useState } from "react";
+import { storageKey, useAccount, type Role } from "../account";
 import { newId } from "../id";
 
 export type Timer = {
@@ -74,10 +75,12 @@ const MAX_AGE = 12 * 60 * 60_000;
 type Stored = Session & { storedAt: number };
 
 /** A phone may drop the page in the middle of cooking, so pick it up again. */
-export function loadSession(): Session {
+export function loadSession(role: Role): Session {
   const sample = startSession(null, sampleRecipe);
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "") as Stored;
+    const stored = JSON.parse(
+      localStorage.getItem(storageKey(KEY, role)) ?? "",
+    ) as Stored;
     const recipe = parseRecipe(stored.recipe);
     const original = parseRecipe(stored.original ?? sampleRecipe);
     const recipeId = stored.recipeId ?? null;
@@ -111,10 +114,10 @@ export function loadSession(): Session {
   }
 }
 
-export function storeSession(session: Session) {
+export function storeSession(session: Session, role: Role) {
   try {
     const stored: Stored = { ...session, storedAt: Date.now() };
-    localStorage.setItem(KEY, JSON.stringify(stored));
+    localStorage.setItem(storageKey(KEY, role), JSON.stringify(stored));
   } catch {
     // Private mode or a full disk: cooking works, only resuming does not.
   }
@@ -154,17 +157,21 @@ export const toClosing = (session: Session): Session => ({
 type Update = Partial<Session> | ((session: Session) => Partial<Session>);
 
 export function useSession(initial: Session) {
+  const { role } = useAccount();
   const [session, setSession] = useState(initial);
   // Voice callbacks outlive renders, so they read the latest state here.
   const latest = useRef(session);
 
-  const update = useCallback((change: Update) => {
-    const patch =
-      typeof change === "function" ? change(latest.current) : change;
-    latest.current = { ...latest.current, ...patch };
-    setSession(latest.current);
-    storeSession(latest.current);
-  }, []);
+  const update = useCallback(
+    (change: Update) => {
+      const patch =
+        typeof change === "function" ? change(latest.current) : change;
+      latest.current = { ...latest.current, ...patch };
+      setSession(latest.current);
+      storeSession(latest.current, role);
+    },
+    [role],
+  );
 
   /** Starts the same recipe anew. */
   const reset = useCallback(

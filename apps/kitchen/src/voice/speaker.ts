@@ -1,4 +1,4 @@
-import { assemblyToken } from "./api";
+import { assemblyToken, post } from "./api";
 
 const RATE = 24000;
 // In seconds. The recognition hears the last words a little later, and its
@@ -14,6 +14,10 @@ export class Speaker {
   private playhead = 0;
   private cancelling = false;
   private generation = 0;
+  /** A guest's sentences play in the order they were said. */
+  private queue = Promise.resolve();
+  private requests = new AbortController();
+  private overHttp: boolean;
 
   private onError: (cause: unknown) => void;
   private onSpeaking: (milliseconds: number) => void;
@@ -27,7 +31,10 @@ export class Speaker {
     onError: (cause: unknown) => void,
     /** Told how much speech is left whenever that changes. */
     onSpeaking: (milliseconds: number) => void,
+    /** A guest gets no token, the server speaks each sentence for them. */
+    overHttp = false,
   ) {
+    this.overHttp = overHttp;
     this.onError = onError;
     this.onSpeaking = onSpeaking;
   }
@@ -82,6 +89,7 @@ export class Speaker {
       this.sounded = false;
     }
     this.spoken = `${this.spoken} ${sentence}`.slice(-4000);
+    if (this.overHttp) return this.sayOverHttp(sentence);
     try {
       const socket = await this.connect();
       if (generation !== this.generation) return; // interrupted meanwhile
@@ -93,8 +101,32 @@ export class Speaker {
     }
   }
 
+  private sayOverHttp(sentence: string) {
+    const generation = this.generation;
+    const { signal } = this.requests;
+    const audio = post("/speak", { text: sentence.slice(0, 2000) }, signal)
+      .then((response) => response.arrayBuffer())
+      .then(
+        (buffer) => ({ buffer }),
+        (cause: unknown) => ({ cause }),
+      );
+    this.queue = this.queue.then(async () => {
+      const result = await audio;
+      if (generation !== this.generation) return;
+      if ("buffer" in result) this.play(new Uint8Array(result.buffer));
+      else {
+        this.sounded = true; // never will be
+        this.onError(result.cause);
+      }
+    });
+    return this.queue;
+  }
+
   interrupt() {
     this.generation++;
+    this.requests.abort();
+    this.requests = new AbortController();
+    this.queue = Promise.resolve();
     this.playing.forEach((source) => source.stop());
     this.playing.clear();
     this.onSpeaking(0);
@@ -129,7 +161,7 @@ export class Speaker {
       language: "german",
       sample_rate: String(RATE),
       encoding: "pcm_s16le",
-      token: await assemblyToken("tts"),
+      token: (await assemblyToken("tts")).token,
     });
     const socket = new WebSocket(`wss://tts.us.assemblyai.com/v1/ws?${query}`);
     return new Promise((resolve, reject) => {
@@ -142,7 +174,9 @@ export class Speaker {
         if (message.type === "Begin") resolve(socket);
         if (message.type === "Cancelled") this.cancelling = false;
         if (message.type === "Audio" && message.audio && !this.cancelling) {
-          this.play(message.audio);
+          this.play(
+            Uint8Array.from(atob(message.audio), (c) => c.charCodeAt(0)),
+          );
         }
         if (message.type === "Error") {
           this.onError(new Error(message.error ?? "Speech output failed"));
@@ -156,8 +190,7 @@ export class Speaker {
     });
   }
 
-  private play(base64: string) {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  private play(bytes: Uint8Array<ArrayBuffer>) {
     const pcm = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
     if (pcm.length === 0) return;
     const buffer = this.audio.createBuffer(1, pcm.length, RATE);

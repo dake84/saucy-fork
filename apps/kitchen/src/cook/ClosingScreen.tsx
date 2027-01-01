@@ -1,5 +1,7 @@
 import { sameStep, type CookRecipe } from "@saucy-fork/backend/cooking";
 import type { FormEvent, ReactNode } from "react";
+import { SignInFor } from "../AccountGate";
+import type { Role } from "../account";
 import { listDifferences, markStep } from "./changes";
 import { Close } from "./icons";
 import { StepText } from "./Marked";
@@ -47,6 +49,7 @@ function Kept({
 }
 
 export function ClosingScreen({
+  role,
   original,
   recipe,
   changed,
@@ -59,6 +62,7 @@ export function ClosingScreen({
   onSaveIdea,
   onRemoveDraft,
 }: {
+  role: Role;
   original: CookRecipe;
   recipe: CookRecipe;
   changed: boolean;
@@ -123,30 +127,36 @@ export function ClosingScreen({
               New recipe: {draft.title}
             </Kept>
           )}
-          <form
-            className="flex gap-3 pr-1"
-            onSubmit={(event) => {
-              const text = submitted(event);
-              if (text) onLeftovers(text);
-            }}
-          >
-            <input
-              name="text"
-              className="field"
-              maxLength={500}
-              autoComplete="off"
-              aria-label="What is left, cooked or raw"
-              placeholder="What is left?"
-            />
-            <button className="printed-button bg-white px-4">Ask</button>
-          </form>
-          {canSaveIdea && !draft && (
-            <button
-              className="printed-button mr-1 min-h-14 bg-white px-4"
-              onClick={onSaveIdea}
-            >
-              Save the idea as a recipe
-            </button>
+          {role === "visitor" ? (
+            <SignInFor what="ask what to make of the leftovers" />
+          ) : (
+            <>
+              <form
+                className="flex gap-3 pr-1"
+                onSubmit={(event) => {
+                  const text = submitted(event);
+                  if (text) onLeftovers(text);
+                }}
+              >
+                <input
+                  name="text"
+                  className="field"
+                  maxLength={500}
+                  autoComplete="off"
+                  aria-label="What is left, cooked or raw"
+                  placeholder="What is left?"
+                />
+                <button className="printed-button bg-white px-4">Ask</button>
+              </form>
+              {canSaveIdea && !draft && (
+                <button
+                  className="printed-button mr-1 min-h-14 bg-white px-4"
+                  onClick={onSaveIdea}
+                >
+                  Save the idea as a recipe
+                </button>
+              )}
+            </>
           )}
         </Topic>
 
@@ -183,8 +193,9 @@ export function ClosingScreen({
               )}
             </ol>
             <p className="border-t-2 border-ink pt-3">
-              Goes on the recipe site as a new version. Your notes and what was
-              said stay private.
+              {role === "owner"
+                ? "Goes on the recipe site as a new version. Your notes and what was said stay private."
+                : "Saved in this browser only. It does not go on the recipe site."}
             </p>
           </Topic>
         ) : (
@@ -198,18 +209,24 @@ export function ClosingScreen({
 }
 
 export function SavedScreen({
+  role,
   changed,
   notes,
   draft,
   children,
 }: {
+  role: Role;
   changed: boolean;
   notes: string[];
   draft: CookRecipe | null;
   children?: ReactNode;
 }) {
   const saved = [
-    changed ? "Your version, on the recipe site" : "Cooked as written",
+    changed
+      ? role === "owner"
+        ? "Your version, on the recipe site"
+        : "Your version"
+      : "Cooked as written",
     notes.length === 1 && "1 note for next time",
     notes.length > 1 && `${notes.length} notes for next time`,
     draft && `New recipe: ${draft.title}`,
@@ -226,6 +243,11 @@ export function SavedScreen({
           ))}
         </ul>
         {children}
+        {role !== "owner" && (
+          <p className="mt-4 text-xl leading-snug font-bold">
+            Saved in this browser only.
+          </p>
+        )}
       </div>
     </div>
   );

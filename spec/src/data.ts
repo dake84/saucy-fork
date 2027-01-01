@@ -157,8 +157,8 @@ export const paths: Path[] = [
       { at: "site", do: "Suchen oder nach Tags filtern.", app: "Zeigt alle veröffentlichten Gerichte." },
       { at: "siteRecipe", do: "„Cook this“ tippen.", app: "Lesen, vergleichen und bewerten geht ganz ohne Koch-App." },
       { at: "dish", do: "Weiterlesen oder kochen.", app: "Der Knopf öffnet das Gericht. Dort startest du „Step by step“ oder „Talk“." },
-      { at: "talk", do: "Freihändig kochen.", app: "Braucht den Zugang zur Koch-App. Für Besucher ist eine begrenzte Demo geplant." },
-      { at: "closing", do: "Abschließen.", app: "Mit Änderungen gekocht: Die Variante erscheint am Original." },
+      { at: "talk", do: "Freihändig kochen.", app: "Braucht eine Anmeldung. Andere Konten probieren es als Demo, mit Tagesgrenzen." },
+      { at: "closing", do: "Abschließen.", app: "Mit Änderungen gekocht: Deine Variante erscheint am Original. In der Demo bleibt sie im Browser." },
       { at: "siteRecipe", do: "Variante ansehen.", app: "Vom Gericht führt „View on the recipe site“ dorthin." },
     ],
   },
@@ -169,6 +169,6 @@ export const troubles = [
   ["Mikrofon gesperrt", "Die App sagt, wo man es erlaubt. Alle Knöpfe funktionieren."],
   ["Keine Verbindung", "Dein Text bleibt im Feld. Rezept und Timer laufen beim Kochen weiter."],
   ["Anderes Gericht läuft noch", "„Still cooking“: weiterkochen oder das neue öffnen."],
-  ["Zu viele Anfragen", "Die App sagt, dass du kurz warten sollst. Dein Text bleibt im Feld."],
+  ["Zu viele Anfragen", "Die App sagt, dass du kurz warten sollst, in der Demo bei erreichter Tagesgrenze, wann es weitergeht."],
   ["Rezept gibt es nicht mehr", "Eigene Meldung mit dem Weg zurück zu allen Gerichten."],
 ];

@@ -16,6 +16,7 @@ import {
   type TalkLine,
 } from "@saucy-fork/backend/planning";
 import { useCallback, useRef, useState } from "react";
+import { storageKey, useAccount } from "../account";
 import { newId } from "../id";
 import {
   amend,
@@ -216,9 +217,9 @@ function fitting(written: WrittenDraft[]): WrittenDraft[] {
  * Everything unsaved lives on this phone only, and only for the day. A list
  * counts from its start, a recipe written apart from it from its own.
  */
-function loadPlan(): Plan {
+function loadPlan(key: string): Plan {
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "") as Plan;
+    const stored = JSON.parse(localStorage.getItem(key) ?? "") as Plan;
     // A plan stored by an earlier app has none.
     const written = (stored.written ?? [])
       .map(parseWritten)
@@ -229,7 +230,7 @@ function loadPlan(): Plan {
       return { startedAt: stored.startedAt, spots, written };
     }
     const next = { ...emptyPlan(), written };
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(next));
     return next;
   } catch {
     return emptyPlan();
@@ -237,19 +238,23 @@ function loadPlan(): Plan {
 }
 
 export function usePlan() {
-  const [plan, setPlan] = useState(loadPlan);
+  const key = storageKey(KEY, useAccount().role);
+  const [plan, setPlan] = useState(() => loadPlan(key));
   // Answers arrive long after a render, so they read the latest state here.
   const latest = useRef(plan);
 
-  const write = useCallback((next: Plan) => {
-    latest.current = next;
-    setPlan(next);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      // Private mode or a full disk: only a reload loses the plan.
-    }
-  }, []);
+  const write = useCallback(
+    (next: Plan) => {
+      latest.current = next;
+      setPlan(next);
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Private mode or a full disk: only a reload loses the plan.
+      }
+    },
+    [key],
+  );
 
   const now = useCallback(() => valueOf(latest.current.spots), []);
 

@@ -157,8 +157,113 @@ test.describe("with a German browser", () => {
   });
 });
 
-test("the kitchen app asks a stranger to sign in", async ({ page }) => {
+test("cook a recipe without an account: steps and timers, no voice or AI", async ({
+  page,
+}) => {
+  // Whatever could cost money goes through the HTTP routes or a socket. The
+  // routes are on the backend's port, which is not the one of the apps.
+  const paid: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/api\/[a-z-]+$/.test(pathname)) paid.push(pathname);
+  });
+  page.on("websocket", (socket) => {
+    if (/assemblyai/.test(socket.url())) paid.push(socket.url());
+  });
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Tomato soup" }).click();
+  await page.getByRole("link", { name: "Cook this" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Tomato soup" }),
+  ).toBeVisible();
+  await expect(page.getByText("Sign in to talk with")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Talk" })).toHaveCount(0);
+  await expectNoSidewaysScrolling(page);
+
+  await page.getByRole("button", { name: /^Start timer: Soup/ }).click();
+  await expect(page.getByRole("list", { name: "Timers" })).toContainText(
+    "Soup",
+  );
+
+  await page.getByRole("button", { name: "Step by step" }).click();
+  await page.getByRole("button", { name: "Start step by step" }).click();
+  await expect(page.getByText("Step 1 of 2")).toBeVisible();
+  await expect(page.getByText("Fry the onion in the olive oil.")).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Timers" })).toContainText(
+    "Soup",
+  );
+  await expect(page.getByRole("button", { name: /microphone/i })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("button", { name: "Type instead" })).toHaveCount(
+    0,
+  );
+  await expectNoSidewaysScrolling(page);
+
+  // What is noted at the end stays in this browser, also after a reload.
+  await page.getByRole("button", { name: "Finish" }).click();
+  await page.getByLabel("Note for next time").fill("Less salt");
+  await page.getByRole("button", { name: "Note", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved in this browser only.")).toBeVisible();
+  await page.getByRole("button", { name: "Back to the recipe" }).click();
+  await page.goBack();
+  await page.reload();
+  await expect(page.getByText("Less salt")).toBeVisible();
+  await page.getByRole("button", { name: /^Delete these notes/ }).click();
+  await expect(page.getByText("Less salt")).toHaveCount(0);
+
+  expect(paid).toEqual([]);
+});
+
+test("the kitchen app offers a stranger the recipes and a sign-in", async ({
+  page,
+}) => {
   await page.goto("/kitchen/");
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(dish(page, "Recipes to cook")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tomato soup" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /microphone/i })).toHaveCount(
+    0,
+  );
   await expectNoSidewaysScrolling(page);
+});
+
+test("the owner's unfinished cooking is not shown once signed out", async ({
+  page,
+}) => {
+  // What the owner's kitchen left in this browser.
+  await page.addInitScript(() => {
+    const recipe = {
+      title: "The owner's dish",
+      servings: 2,
+      ingredients: [{ name: "rice", amount: "200 g" }],
+      steps: [{ text: "Cook the rice.", uses: ["rice"] }],
+    };
+    const session = {
+      id: "left-behind",
+      phase: "cooking",
+      step: 0,
+      recipeId: null,
+      original: recipe,
+      recipe,
+      timers: [],
+      notes: ["A private note"],
+      storedAt: Date.now(),
+    };
+    localStorage.setItem("cooking", JSON.stringify(session));
+  });
+  await page.goto("/kitchen/");
+  await expect(dish(page, "Recipes to cook")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Continue cooking/ }),
+  ).toHaveCount(0);
+  await page.goto("/kitchen/?recipe=sample");
+  await expect(
+    page.getByRole("button", { name: "Step by step" }),
+  ).toBeVisible();
+  await expect(page.getByText("The owner's dish")).toHaveCount(0);
 });

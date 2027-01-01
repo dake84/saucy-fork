@@ -6,6 +6,8 @@ import {
   type TalkLine,
 } from "@saucy-fork/backend/planning";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SignInFor } from "../AccountGate";
+import { useAccount, type Role } from "../account";
 import { BackButton } from "../cook/BackButton";
 import { ProblemNote } from "../cook/Dock";
 import { Stopwatch } from "../cook/icons";
@@ -14,6 +16,13 @@ import { RecipeProblemNotice } from "../cook/RecipeProblemNotice";
 import type { Timer } from "../cook/session";
 import { useRecipe } from "../cook/useRecipe";
 import { useWakeLock } from "../cook/useWakeLock";
+import {
+  householdExtra,
+  isHere,
+  keepNotes,
+  removeRecipe,
+  useHere,
+} from "../here";
 import type { Start } from "../route";
 import { siteRecipeUrl } from "../site";
 import { HttpError, post } from "../voice/api";
@@ -76,11 +85,19 @@ export function RecipeView({
   onDeleted: () => void;
   onSignIn: () => void;
 }) {
-  const { recipe, problem, retry, attempt } = useRecipe(recipeId);
+  const { recipe, problem, retry, attempt, published } = useRecipe(recipeId);
+  const { role } = useAccount();
+  const owns = role === "owner";
+  const here = useHere();
+  const local = isHere(recipeId);
+  const kept = here.recipes.find(({ id }) => id === recipeId);
+  const notes = owns ? (dish?.notes ?? []) : (here.notes[recipeId] ?? []);
+  const minutes = local ? kept?.minutes : dish?.minutes;
   const [details, setDetails] = useState<Details | null>(null);
   useWakeLock(recipe !== null);
 
   useEffect(() => {
+    if (!owns) return;
     const controller = new AbortController();
     // Without it the recipe is still complete, so a failure stays quiet.
     const loadDetails = async () => {
@@ -94,7 +111,23 @@ export function RecipeView({
     };
     loadDetails().catch(() => {});
     return () => controller.abort();
-  }, [attempt, recipeId]);
+  }, [attempt, owns, recipeId]);
+
+  // Others see the variants the recipe site shows.
+  const head = published?.head;
+  const family = owns
+    ? details?.variants && {
+        original: details.original ?? null,
+        variants: details.variants,
+      }
+    : published && {
+        original: head ? { recipeId: head._id, title: head.title } : null,
+        variants: published.versions.map(({ _id, title, changes }) => ({
+          recipeId: _id,
+          title,
+          changes,
+        })),
+      };
 
   if (problem) {
     return (
@@ -121,7 +154,7 @@ export function RecipeView({
             {servings !== undefined && (
               <p className="mt-4 text-2xl font-bold">
                 Serves {servings}
-                {dish?.minutes && `, about ${dish.minutes} min`}
+                {minutes && `, about ${minutes} min`}
               </p>
             )}
           </div>
@@ -133,18 +166,26 @@ export function RecipeView({
             sizes="(min-width: 768px) 736px, 100vw"
             className="aspect-[4/3] w-full sm:aspect-video short:aspect-video short:h-[70dvh] short:w-auto short:justify-self-center"
           />
-          {recipe && details?.takesPhoto && details.isPublic && (
+          {owns && recipe && details?.takesPhoto && details.isPublic && (
             <OwnPhoto recipeId={recipeId} onSignIn={onSignIn} />
           )}
-          {dish && dish.notes.length > 0 && (
+          {notes.length > 0 && (
             <Box title="Your notes from last time" className="p-4 font-bold">
               <ul className="grid gap-2">
-                {dish.notes.map((note, index) => (
+                {notes.map((note, index) => (
                   <li key={index} className="wrap-anywhere">
                     {note}
                   </li>
                 ))}
               </ul>
+              {!owns && (
+                <button
+                  className="mt-1 min-h-12 text-lg font-medium text-soft underline decoration-2 underline-offset-3"
+                  onClick={() => keepNotes(recipeId, [])}
+                >
+                  Delete these notes from this browser
+                </button>
+              )}
             </Box>
           )}
           {!recipe && (
@@ -195,9 +236,13 @@ export function RecipeView({
                   ))}
                 </ol>
               </Box>
-              {details?.variants && (
+              {role === "visitor" && <SignInFor what="adapt this recipe" />}
+              {role !== "visitor" && (role === "guest" || family) && (
                 <Adapt
-                  recipeId={recipeId}
+                  body={() => ({
+                    ...(local ? { recipe } : { recipeId }),
+                    ...householdExtra(role),
+                  })}
                   onContinue={
                     adaptation ? () => onOpenDraft(adaptation) : undefined
                   }
@@ -207,17 +252,19 @@ export function RecipeView({
               )}
               <div className="grid grid-cols-2 gap-3 pr-1">
                 <button
-                  className="printed-button min-h-18 bg-white px-2 text-2xl leading-tight"
+                  className={`printed-button min-h-18 bg-white px-2 text-2xl leading-tight ${role === "visitor" ? "col-span-2" : ""}`}
                   onClick={() => onCook("steps")}
                 >
                   Step by step
                 </button>
-                <button
-                  className="printed-button min-h-18 bg-white px-2 text-2xl leading-tight"
-                  onClick={() => onCook("talk")}
-                >
-                  Talk
-                </button>
+                {role !== "visitor" && (
+                  <button
+                    className="printed-button min-h-18 bg-white px-2 text-2xl leading-tight"
+                    onClick={() => onCook("talk")}
+                  >
+                    Talk
+                  </button>
+                )}
                 <button
                   className="printed-button col-span-2 min-h-18 bg-ink px-2 text-2xl leading-tight text-white"
                   onClick={onCooked}
@@ -226,23 +273,27 @@ export function RecipeView({
                 </button>
               </div>
               <p className="-mt-2 text-lg leading-snug text-soft">
-                “Step by step” shows one step at a time, with the microphone
-                off. “Talk” reads them to you and listens. “Cooked it” keeps
-                your notes for next time.
+                {help[role]}
               </p>
-              {details?.variants && (
+              {role === "visitor" && (
+                <SignInFor what="talk with the sous-chef" />
+              )}
+              {family && (
                 <Family
-                  original={details.original ?? null}
-                  variants={details.variants}
+                  original={family.original}
+                  variants={family.variants}
                   onOpen={onOpenDish}
                 />
               )}
               {details && details.talk.length > 0 && (
                 <Talk lines={details.talk} />
               )}
-              {details && (
+              {(details || !owns) && (
                 <div className="grid justify-items-start gap-1 text-lg">
-                  {details.isPublic && (
+                  {local && (
+                    <p className="text-soft">Saved in this browser only.</p>
+                  )}
+                  {(owns ? details?.isPublic : published) && (
                     <a
                       href={siteRecipeUrl(recipeId)}
                       className="flex min-h-12 items-center text-xl font-bold underline decoration-2 underline-offset-3"
@@ -250,7 +301,13 @@ export function RecipeView({
                       View on the recipe site
                     </a>
                   )}
-                  <Delete recipeId={recipeId} onDeleted={onDeleted} />
+                  {(owns || local) && (
+                    <Delete
+                      role={role}
+                      recipeId={recipeId}
+                      onDeleted={onDeleted}
+                    />
+                  )}
                 </div>
               )}
             </>
@@ -267,14 +324,22 @@ export function RecipeView({
   );
 }
 
+const cooked = "“Cooked it” keeps your notes for next time";
+const help: Record<Role, string> = {
+  owner: `“Step by step” shows one step at a time, with the microphone off. “Talk” reads them to you and listens. ${cooked}.`,
+  guest: `“Step by step” shows one step at a time, with the microphone off. “Talk” reads them to you and listens. ${cooked}, in this browser only.`,
+  visitor: `“Step by step” shows one step at a time. ${cooked}, in this browser only.`,
+};
+
 /** Fetches the wishes for this recipe, then opens it for changes. */
 function Adapt({
-  recipeId,
+  body,
   onContinue,
   onAdapt,
   onSignIn,
 }: {
-  recipeId: string;
+  /** Which recipe, as the backend wants it from this account. */
+  body: () => object;
   onContinue: (() => void) | undefined;
   onAdapt: (suggestion: Suggestion) => void;
   onSignIn: () => void;
@@ -295,7 +360,7 @@ function Adapt({
     try {
       const response = await post(
         "/adapt",
-        { recipeId },
+        body(),
         AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]),
       );
       const suggestion = parseSuggestion(await response.json());
@@ -424,9 +489,11 @@ function Talk({ lines }: { lines: TalkLine[] }) {
 }
 
 function Delete({
+  role,
   recipeId,
   onDeleted,
 }: {
+  role: Role;
   recipeId: string;
   onDeleted: () => void;
 }) {
@@ -446,6 +513,15 @@ function Delete({
   }
   const remove = async () => {
     setState("deleting");
+    if (role !== "owner") {
+      try {
+        removeRecipe(recipeId);
+        onDeleted();
+      } catch {
+        setState("failed");
+      }
+      return;
+    }
     try {
       await post("/delete", { recipeId }, AbortSignal.timeout(20_000));
       onDeleted();
@@ -460,7 +536,9 @@ function Delete({
       <p>
         {state === "failed"
           ? "Not deleted. Check the connection and try again."
-          : "Delete it for good? Your notes, what was said and its ratings and comments go too. Other versions stay."}
+          : role === "owner"
+            ? "Delete it for good? Your notes, what was said and its ratings and comments go too. Other versions stay."
+            : "Delete it from this browser? Your notes on it go too."}
       </p>
       <p className="flex gap-6 font-bold">
         <button

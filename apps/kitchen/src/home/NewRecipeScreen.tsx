@@ -8,8 +8,10 @@ import {
   type SuggestRequest,
 } from "@saucy-fork/backend/planning";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useAccount } from "../account";
 import { BackButton } from "../cook/BackButton";
 import { ProblemNote } from "../cook/Dock";
+import { householdExtra } from "../here";
 import { post } from "../voice/api";
 import { Box, Row, Rows, Waiting } from "./parts";
 import { problemOf, TIMEOUT_MS, type Problem } from "./usePlanner";
@@ -33,6 +35,7 @@ export function NewRecipeScreen({
   onBack: () => void;
   onSignIn: () => void;
 }) {
+  const { role } = useAccount();
   const [text, setText] = useState("");
   const [choices, setChoices] = useState<RecipeChoice[]>([]);
   const [busy, setBusy] = useState(false);
@@ -65,7 +68,7 @@ export function NewRecipeScreen({
     try {
       const response = await post(
         "/suggest",
-        body,
+        { ...body, ...householdExtra(role) },
         AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]),
       );
       const answer = (await response.json()) as ImportAnswer | Suggestion[];
@@ -167,7 +170,9 @@ export function NewRecipeScreen({
           </Box>
         )}
         <p className="text-lg leading-snug text-soft">
-          Only the recipe is kept, not your text.
+          {role === "owner"
+            ? "Only the recipe is kept, not your text."
+            : "Only the recipe is kept, in this browser, not your text."}
         </p>
       </div>
     </main>

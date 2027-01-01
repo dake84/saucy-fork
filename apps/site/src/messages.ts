@@ -121,7 +121,7 @@ const en = {
   byCook: "by",
   notCooked: "Not cooked yet as written. The AI wrote this recipe.",
   cookThis: "Cook this",
-  cookNote: "Opens the dish in the kitchen app, which only its owner can use.",
+  cookNote: "Opens the dish in the kitchen app. Cooking it needs no account.",
   copyLink: "Copy link",
   linkCopied: "Link copied",
   copyFailed: "Copy it from the address bar",
@@ -295,7 +295,7 @@ const de: Messages = {
   notCooked: "So noch nie gekocht. Die KI hat dieses Rezept geschrieben.",
   cookThis: "Nachkochen",
   cookNote:
-    "Öffnet das Gericht in der Koch-App, die nur ihr Besitzer nutzen kann.",
+    "Öffnet das Gericht in der Koch-App. Zum Kochen brauchst du kein Konto.",
   copyLink: "Link kopieren",
   linkCopied: "Link kopiert",
   copyFailed: "Kopier ihn aus der Adresszeile",

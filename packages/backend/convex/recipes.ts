@@ -32,7 +32,7 @@ export async function getCookable(
   return allowed ? recipe : null;
 }
 
-/** For the kitchen app, which only the owner can use. */
+/** For the kitchen app. A guest must be given `publicOnly`. */
 export const load = internalQuery({
   // publicOnly: no drafts, as if there were no such recipe.
   args: { recipeId: v.string(), publicOnly: v.optional(v.boolean()) },

@@ -25,7 +25,7 @@ Then copy from `packages/backend/.env.local`:
 and run `npm run dev`.
 
 The backend needs `WORKOS_CLIENT_ID`. Set it to `none` to run the recipe site without accounts. The
-kitchen app always needs a login:
+kitchen app needs a WorkOS client id, even to read recipes without signing in:
 
 ```bash
 npx convex env set WORKOS_CLIENT_ID none   # in packages/backend
@@ -34,7 +34,10 @@ npx convex env set WORKOS_CLIENT_ID none   # in packages/backend
 ### Accounts
 
 The kitchen app, ratings and comments need [WorkOS AuthKit](https://workos.com/docs/authkit). Anyone can
-create an account to rate and comment. Only the owner can use the kitchen app.
+create an account to rate and comment. In the kitchen app, everyone can read and cook recipes. With an
+account, others try voice and AI as a demo within daily limits (`packages/backend/convex/demoLimits.ts`);
+what they save stays in their browser. Only the owner's notes and settings are stored on the server, and only
+the owner saves to the recipe site.
 
 1. In WorkOS, add the redirect URI `<site>/callback`, the sign-out URI `<site>` and the site's origin
    (CORS), each for `http://localhost:3000` and the hosted site. Set the Initiate login URI to the
@@ -47,8 +50,8 @@ create an account to rate and comment. Only the owner can use the kitchen app.
    `https://api.workos.com/user_management/<client id>/.well-known/openid-configuration`.
 3. Set `WORKOS_API_KEY` in Convex, or visitors cannot delete their accounts. Use a key of the same
    WorkOS environment with only the `users:write` scope.
-4. Set `OWNER_WORKOS_USER_ID` (`user_…`) in Convex to your own account. It alone opens the kitchen app,
-   and it may delete any comment. Until it is set, the kitchen app is closed.
+4. Set `OWNER_WORKOS_USER_ID` (`user_…`) in Convex to your own account. It alone has the kitchen, and it may
+   delete any comment. Every other account is a guest of the demo.
    Optional: `PREMIUM_WORKOS_USER_IDS` (comma-separated) names the accounts that get a dish photo from
    Nano Banana when GPT Image fails.
 5. Brand the sign-in page with the images in `apps/site/branding` (light and dark) and the colors in

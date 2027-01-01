@@ -19,8 +19,9 @@
     "postinstall": "node linkExternal.mjs",
     "predev": "node linkExternal.mjs",
     "dev": "convex dev",
-    "typecheck": "tsc -p convex/tsconfig.json && tsc -p browser/tsconfig.json",
+    "typecheck": "tsc -p convex/tsconfig.json && tsc -p browser/tsconfig.json && tsc -p scripts/tsconfig.json",
     "test": "vitest run",
+    "check:cooking-rule": "vitest run --config scripts/vitest.live.config.ts --disableConsoleIntercept",
     "copy:recipes": "node copyRecipes.mjs",
     "upload:site": "static-hosting upload --component siteHosting --dist ../../apps/site/dist --build-command 'npm run build -w @saucy-fork/site'",
     "upload:kitchen": "static-hosting upload --component kitchenHosting --dist ../../apps/kitchen/dist --build-command 'npm run build -w @saucy-fork/kitchen'"

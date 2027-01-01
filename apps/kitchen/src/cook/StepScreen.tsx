@@ -27,7 +27,8 @@ export function StepHeader({
   changes: number;
   typing: boolean;
   onClose: () => void;
-  onType: () => void;
+  /** Missing without AI. */
+  onType?: () => void;
 }) {
   return (
     <header className="on-chilli bg-chilli pt-[max(0.25rem,env(safe-area-inset-top))] pb-3 text-white short:col-span-2 short:pb-2">
@@ -49,14 +50,18 @@ export function StepHeader({
               {changes > 0 && <ChangeCount changes={changes} />}
             </p>
           </div>
-          <button
-            className="grid size-13 place-items-center"
-            aria-label="Type instead"
-            aria-expanded={typing}
-            onClick={onType}
-          >
-            <Keyboard className="size-8" />
-          </button>
+          {onType ? (
+            <button
+              className="grid size-13 place-items-center"
+              aria-label="Type instead"
+              aria-expanded={typing}
+              onClick={onType}
+            >
+              <Keyboard className="size-8" />
+            </button>
+          ) : (
+            <span className="size-13" />
+          )}
         </div>
         <ol aria-hidden="true" className="mt-2 flex gap-1.5 px-2">
           {Array.from({ length: steps }, (_, index) => (
@@ -113,7 +118,8 @@ export function StepScreen({
   backwards: boolean;
   lastAnswer: string;
   timerRunning: boolean;
-  onRead: () => void;
+  /** Missing without voice. */
+  onRead?: () => void;
   onStartTimer: () => void;
   onLastAnswer: () => void;
 }) {
@@ -162,13 +168,15 @@ export function StepScreen({
           <span className="sr-only">Step </span>
           {step + 1}
         </h2>
-        <button
-          className="absolute top-0 right-0 grid size-12 place-items-center"
-          aria-label="Read this step aloud"
-          onClick={onRead}
-        >
-          <Speaker />
-        </button>
+        {onRead && (
+          <button
+            className="absolute top-0 right-0 grid size-12 place-items-center"
+            aria-label="Read this step aloud"
+            onClick={onRead}
+          >
+            <Speaker />
+          </button>
+        )}
         <p
           aria-live="polite"
           className={`${sizeFor(text, pieces, compact)} ${tight ? "low:text-2xl" : ""} leading-[1.2] font-bold wrap-anywhere`}
