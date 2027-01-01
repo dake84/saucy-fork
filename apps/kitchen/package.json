@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@convex-dev/workos": "^0.0.3",
     "@saucy-fork/backend": "*",
     "@workos-inc/authkit-react": "^0.16.3",
     "convex": "^1.52.0",

@@ -2,12 +2,13 @@ import { api } from "@saucy-fork/backend/api";
 import type { Dish } from "@saucy-fork/backend/planning";
 import { useQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useAccount } from "../account";
 import { useViewerSpeech } from "../useViewerSpeech";
 import { isHere } from "../here";
 import { isUnderway } from "../cook/session";
-import { HttpError, post } from "../voice/api";
+import { useOwn } from "../useOwn";
+import { post } from "../voice/api";
 import type { Route } from "../route";
 import { Planner } from "./Planner";
 import { NewRecipeScreen } from "./NewRecipeScreen";
@@ -36,30 +37,17 @@ export function Home({
   const stove = useStove();
   const store = usePlan();
   const household = useHousehold();
-  const [own, setOwn] = useState<Dish[] | null>(null);
-  const [failed, setFailed] = useState<"login" | "connection" | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const response = await post(
-        "/dishes",
-        undefined,
-        AbortSignal.timeout(20_000),
-      );
-      setOwn((await response.json()) as Dish[]);
-      setFailed(null);
-    } catch (cause) {
-      const refused =
-        cause instanceof HttpError && [401, 403].includes(cause.status);
-      setFailed(refused ? "login" : "connection");
-    }
-  }, []);
-  useEffect(() => {
-    if (!owns) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the answer
-    void load();
-  }, [load, owns]);
-  const dishes = owns ? own : published;
+  const own = useOwn<{ dishes: Dish[] }>(
+    api.owner.dishes,
+    owns ? {} : null,
+    async (signal) => {
+      const response = await post("/dishes", undefined, signal);
+      return { dishes: (await response.json()) as Dish[] };
+    },
+  );
+  const dishes = owns ? (own.data?.dishes ?? null) : published;
+  const failed =
+    own.problem && (own.problem === "login" ? "login" : "connection");
   const listed = dishes?.map((dish) => dish.recipeId) ?? [];
   // A variant is opened from its original and not in the list.
   const read = route.at === "read" ? route.recipeId : null;
@@ -134,7 +122,7 @@ export function Home({
         onCooked={() => go({ at: "cook", recipeId, cooked: true })}
         onDeleted={() => {
           store.forget(recipeId);
-          if (owns) void load();
+          if (owns) own.reload();
           go({ at: "home" }, true);
         }}
         onSignIn={onSignIn}
@@ -156,8 +144,7 @@ export function Home({
       onReloadDishes={() => {
         // A failed query of the published recipes stays failed until a reload.
         if (!owns) return location.reload();
-        setFailed(null);
-        void load();
+        own.retry();
       }}
       underway={isUnderway(session) ? session : null}
       timers={stove.timers}
@@ -171,7 +158,7 @@ export function Home({
       onOpenSettings={() => go({ at: "settings" })}
       onNewRecipe={() => go({ at: "write" })}
       onSaved={(recipeId, then) => {
-        if (owns) void load();
+        if (owns) own.reload();
         go(
           then === "cook"
             ? { at: "cook", recipeId, cooked: false }

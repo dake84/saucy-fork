@@ -10,6 +10,7 @@ import { BackButton } from "../cook/BackButton";
 import { NotKept } from "../here";
 import { HttpError } from "../voice/api";
 import { Box } from "./parts";
+import { useFollowing } from "./useFollowing";
 import type { useHousehold } from "./useHousehold";
 
 // Monday first. The number is the one JavaScript uses.
@@ -90,8 +91,12 @@ function Settings({
   onDone: () => void;
 }) {
   const owns = useAccount().role === "owner";
-  const [about, setAbout] = useState(saved.about);
-  const [showName, setShowName] = useState(saved.showName);
+  // Both follow what another device saves, until the cook changes them here.
+  const [about, setAbout] = useFollowing(
+    saved.about,
+    (typed, stored) => typed.trim() === stored,
+  );
+  const [showName, setShowName] = useFollowing(saved.showName);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   /** The sous-chef declines the text. That is no failure to try again. */
