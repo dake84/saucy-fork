@@ -25,6 +25,17 @@ import { kitchenLimiter } from "./kitchenLimits";
 import { reportError } from "./monitoring";
 import { hasPhoto } from "./recipes";
 
+const GPT_IMAGE_ENDPOINT = "https://treg.to/call/reapi.image-gen.gpt-image-2-5";
+const GPT_IMAGE_TASK_ENDPOINT = "https://treg.to/call/reapi.tasks.get";
+const GPT_IMAGE_MODEL = "gpt-image-2.5-flare-official";
+const POLL_MS = 5_000;
+/** For one request, so that a hanging one leaves time to ask again. */
+const REQUEST_TIMEOUT_MS = 30_000;
+/** For the whole picture. Well within the 10 minutes an action may run. */
+const GPT_IMAGE_TIMEOUT_MS = 180_000;
+/** The public copy of a cook's photo is gone after this at the latest. */
+const COPY_MS = 10 * 60_000;
+
 const NANO_BANANA_ENDPOINT =
   "https://treg.to/call/google-ai.image-gen.gemini-3-1-flash-image";
 const NANO_BANANA_MODEL = "gemini-3.1-flash-image";
@@ -65,87 +76,159 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-type PhotoRequest = {
-  title?: string;
-  ingredients: PhotoIngredient[];
-  sourceImageId?: Id<"_storage">;
-  ground?: PhotoGround;
-  recipeId: Id<"recipes">;
-  onlyIfNone?: boolean;
-};
-
-async function makePhoto(
-  ctx: ActionCtx,
-  {
-    title,
-    ingredients,
-    sourceImageId,
-    ground,
-    recipeId,
-    onlyIfNone,
-  }: PhotoRequest,
-) {
-  const tregToken = env.TREG_TOKEN;
-  if (!tregToken) {
-    throw new Error("TREG_TOKEN is not set");
-  }
-
-  if (title && title.trim().length > MAX_TITLE_LENGTH) {
-    throw new Error("Recipe title is too long");
-  }
-  if (ingredients.length === 0 || ingredients.length > MAX_INGREDIENTS) {
-    throw new Error(`Expected between 1 and ${MAX_INGREDIENTS} ingredients`);
-  }
-  for (const item of ingredients) {
-    if (
-      !item.name.trim() ||
-      item.name.trim().length > MAX_INGREDIENT_NAME_LENGTH
-    ) {
-      throw new Error("Invalid ingredient name");
-    }
-    if (
-      item.amount &&
-      item.amount.trim().length > MAX_INGREDIENT_AMOUNT_LENGTH
-    ) {
-      throw new Error("Invalid ingredient amount");
-    }
-  }
-
-  const parts: GeminiPart[] = [];
-  let usedSourcePhoto = false;
-
-  if (sourceImageId) {
-    const blob = await ctx.storage.get(sourceImageId);
-    if (!blob) {
-      throw new Error("Source image not found in storage");
-    }
-    const mimeType = blob.type || "image/jpeg";
-    if (!ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
-      throw new Error(`Unsupported source image type: ${mimeType}`);
-    }
-    if (blob.size > MAX_SOURCE_IMAGE_BYTES) {
-      throw new Error("Source image exceeds the 6 MB limit");
-    }
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    parts.push({
-      inlineData: {
-        mimeType,
-        data: bytesToBase64(bytes),
-      },
-    });
-    usedSourcePhoto = true;
-  }
-
-  const seed = title?.trim() || ingredients.map((i) => i.name.trim()).join(",");
-  const chosenGround = ground ?? pickPhotoGround(seed);
-
-  const prompt = buildDishPhotoPrompt({
-    title,
-    ingredients,
-    ground: chosenGround,
-    hasUserPhoto: usedSourcePhoto,
+/** A request and the reading of its answer, given up on at `deadline`. */
+async function fetchBefore<T>(
+  deadline: number,
+  url: string,
+  init: RequestInit,
+  read: (response: Response) => Promise<T>,
+): Promise<T> {
+  const limit = Math.min(deadline - Date.now(), REQUEST_TIMEOUT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("GPT Image timed out")),
+      Math.max(limit, 0),
+    );
   });
-  parts.unshift({ text: prompt });
+  try {
+    return await Promise.race([fetch(url, init).then(read), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+interface ImageTask {
+  id?: string;
+  status?: string;
+  output?: { image_urls?: string[] };
+}
+
+/** Asks for the task until it is done and returns the address of the picture. */
+async function waitForImage(id: string, token: string, deadline: number) {
+  const url = new URL(GPT_IMAGE_TASK_ENDPOINT);
+  url.searchParams.set("id", id);
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    // The picture is paid for, so a passing problem does not give it up.
+    const answer = await fetchBefore(
+      deadline,
+      url.toString(),
+      { headers: { "X-Treg-Token": token } },
+      async (response) => ({
+        status: response.status,
+        task: response.ok ? ((await response.json()) as ImageTask) : null,
+      }),
+    ).catch(() => null);
+    if (!answer || answer.status === 429 || answer.status >= 500) continue;
+    if (!answer.task) {
+      throw new Error(`GPT Image status failed (${answer.status})`);
+    }
+    if (answer.task.status === "failed") {
+      throw new Error("GPT Image generation failed");
+    }
+    if (answer.task.status === "completed") {
+      const image = answer.task.output?.image_urls?.[0];
+      if (!image) throw new Error("GPT Image returned no image");
+      return image;
+    }
+  }
+  throw new Error("GPT Image timed out");
+}
+
+/**
+ * Makes the picture with GPT Image. It only takes the cook's photo as a public
+ * address, so it gets that of a copy without metadata, deleted afterwards.
+ */
+async function generateWithGptImage(
+  ctx: ActionCtx,
+  token: string,
+  prompt: string,
+  sourceId: Id<"_storage"> | undefined,
+): Promise<Blob> {
+  let copyId: Id<"_storage"> | undefined;
+  try {
+    let imageUrls: string[] | undefined;
+    if (sourceId) {
+      copyId = await ctx.runAction(internal.dishImages.providerCopy, {
+        sourceId,
+      });
+      // Should this action be killed, or the delete below fail.
+      await ctx.scheduler.runAfter(COPY_MS, internal.dishPhoto.dropCopy, {
+        copyId,
+      });
+      const url = await ctx.storage.getUrl(copyId);
+      if (!url) throw new Error("Source image not found in storage");
+      imageUrls = [url];
+    }
+    const deadline = Date.now() + GPT_IMAGE_TIMEOUT_MS;
+
+    const id = await fetchBefore(
+      deadline,
+      GPT_IMAGE_ENDPOINT,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Treg-Token": token,
+        },
+        body: JSON.stringify({
+          model: GPT_IMAGE_MODEL,
+          prompt,
+          size: "1024x1024",
+          quality: "medium",
+          n: 1,
+          ...(imageUrls ? { image_urls: imageUrls } : {}),
+        }),
+      },
+      async (response) => {
+        if (!response.ok) {
+          const detail = (await response.text().catch(() => "")).slice(0, 300);
+          throw new Error(
+            `GPT Image generation failed (${response.status}): ${detail}`,
+          );
+        }
+        const task = (await response.json()) as ImageTask;
+        if (!task.id) throw new Error("GPT Image started no task");
+        return task.id;
+      },
+    );
+
+    const imageUrl = await waitForImage(id, token, deadline);
+    // At once, because the provider's address expires.
+    return await fetchBefore(deadline, imageUrl, {}, async (response) => {
+      if (!response.ok) {
+        throw new Error(`GPT Image download failed (${response.status})`);
+      }
+      const type = response.headers.get("Content-Type") ?? "";
+      return new Blob([await response.arrayBuffer()], {
+        type: ALLOWED_IMAGE_MIME_TYPES.has(type) ? type : "image/png",
+      });
+    });
+  } finally {
+    if (copyId) {
+      // A paid picture is not lost over this, but the copy must not go unnoticed.
+      await ctx.storage.delete(copyId).catch(async (error) => {
+        console.error(error);
+        await reportError(error, "dishPhoto:deleteCopy");
+      });
+    }
+  }
+}
+
+/** The fallback for premium cooks, with the cook's photo sent along. */
+async function generateWithNanoBanana(
+  token: string,
+  prompt: string,
+  source: Blob | null,
+): Promise<Blob> {
+  const parts: GeminiPart[] = [{ text: prompt }];
+  if (source) {
+    const bytes = new Uint8Array(await source.arrayBuffer());
+    parts.push({
+      inlineData: { mimeType: source.type, data: bytesToBase64(bytes) },
+    });
+  }
 
   const url = new URL(NANO_BANANA_ENDPOINT);
   url.searchParams.set("model", NANO_BANANA_MODEL);
@@ -155,7 +238,7 @@ async function makePhoto(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-Treg-Token": tregToken,
+      "X-Treg-Token": token,
     },
     body: JSON.stringify({
       contents: [{ parts }],
@@ -194,9 +277,96 @@ async function makePhoto(
       ? inlineData.mimeType
       : "image/jpeg";
   const imageBytes = base64ToBytes(inlineData.data);
-  const imageId = await ctx.storage.store(
-    new Blob([imageBytes], { type: outputMime }),
-  );
+  return new Blob([imageBytes], { type: outputMime });
+}
+
+type PhotoRequest = {
+  title?: string;
+  ingredients: PhotoIngredient[];
+  sourceImageId?: Id<"_storage">;
+  ground?: PhotoGround;
+  recipeId: Id<"recipes">;
+  onlyIfNone?: boolean;
+  /** Whether GPT Image may be replaced by Nano Banana if it fails. */
+  premium?: boolean;
+};
+
+async function makePhoto(
+  ctx: ActionCtx,
+  {
+    title,
+    ingredients,
+    sourceImageId,
+    ground,
+    recipeId,
+    onlyIfNone,
+    premium,
+  }: PhotoRequest,
+) {
+  const tregToken = env.TREG_TOKEN;
+  if (!tregToken) {
+    throw new Error("TREG_TOKEN is not set");
+  }
+
+  if (title && title.trim().length > MAX_TITLE_LENGTH) {
+    throw new Error("Recipe title is too long");
+  }
+  if (ingredients.length === 0 || ingredients.length > MAX_INGREDIENTS) {
+    throw new Error(`Expected between 1 and ${MAX_INGREDIENTS} ingredients`);
+  }
+  for (const item of ingredients) {
+    if (
+      !item.name.trim() ||
+      item.name.trim().length > MAX_INGREDIENT_NAME_LENGTH
+    ) {
+      throw new Error("Invalid ingredient name");
+    }
+    if (
+      item.amount &&
+      item.amount.trim().length > MAX_INGREDIENT_AMOUNT_LENGTH
+    ) {
+      throw new Error("Invalid ingredient amount");
+    }
+  }
+
+  let source: Blob | null = null;
+
+  if (sourceImageId) {
+    const blob = await ctx.storage.get(sourceImageId);
+    if (!blob) {
+      throw new Error("Source image not found in storage");
+    }
+    const mimeType = blob.type || "image/jpeg";
+    if (!ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
+      throw new Error(`Unsupported source image type: ${mimeType}`);
+    }
+    if (blob.size > MAX_SOURCE_IMAGE_BYTES) {
+      throw new Error("Source image exceeds the 6 MB limit");
+    }
+    source = new Blob([await blob.arrayBuffer()], { type: mimeType });
+  }
+  const usedSourcePhoto = source !== null;
+
+  const seed = title?.trim() || ingredients.map((i) => i.name.trim()).join(",");
+  const chosenGround = ground ?? pickPhotoGround(seed);
+
+  const prompt = buildDishPhotoPrompt({
+    title,
+    ingredients,
+    ground: chosenGround,
+    hasUserPhoto: usedSourcePhoto,
+  });
+  let image: Blob;
+  try {
+    image = await generateWithGptImage(ctx, tregToken, prompt, sourceImageId);
+  } catch (error) {
+    if (!premium) throw error;
+    console.error(error);
+    await reportError(error, "dishPhoto:gptImage");
+    image = await generateWithNanoBanana(tregToken, prompt, source);
+  }
+
+  const imageId = await ctx.storage.store(image);
 
   // The model's picture and the cook's own photo are kept as raw files.
   await ctx.runAction(internal.dishImages.attach, {
@@ -210,13 +380,25 @@ async function makePhoto(
   return { ground: chosenGround, isAi: true, usedSourcePhoto };
 }
 
+export const dropCopy = internalMutation({
+  args: { copyId: v.id("_storage") },
+  returns: v.null(),
+  handler: async (ctx, { copyId }) => {
+    if (await ctx.db.system.get("_storage", copyId)) {
+      await ctx.storage.delete(copyId);
+    }
+    return null;
+  },
+});
+
 /**
- * Generates a cohesive Saucy Fork studio product photo for a recipe using Nano Banana
- * (Gemini 3.1 Flash Image via treg).
+ * Generates a cohesive Saucy Fork studio product photo for a recipe using GPT Image
+ * 2.5 Flare (via treg). If that fails, premium cooks get one from Nano Banana
+ * (Gemini 3.1 Flash Image).
  *
  * Accepts an ingredient list (plus optional title & backdrop ground) and an optional
  * user-uploaded photo of the cooked dish (`sourceImageId`), which the recipe
- * then keeps. When a user photo is provided, Nano Banana preserves the real dish
+ * then keeps. When a user photo is provided, the model preserves the real dish
  * while restyling it into the unified Saucy Fork editorial studio format.
  */
 export const generateProductPhoto = internalAction({
@@ -234,6 +416,8 @@ export const generateProductPhoto = internalAction({
     ground: v.optional(photoGroundValidator),
     /** The recipe that gets the photo. No photo is stored without one. */
     recipeId: v.id("recipes"),
+    /** Whether the signed-in cook is a premium one. Decided by the server. */
+    premium: v.optional(v.boolean()),
   },
   returns: v.object({
     ground: photoGroundValidator,
@@ -247,6 +431,11 @@ export const generateProductPhoto = internalAction({
 const CLAIM_MS = 15 * 60_000;
 /** The most pictures one run of `generateMissing` pays for. */
 const MAX_PER_RUN = 10;
+/**
+ * `generateMissing` starts no picture later than this, so that the last one is
+ * done within the 10 minutes an action may run.
+ */
+const LAST_START_MS = 5 * 60_000;
 
 /**
  * Takes a recipe for one generated photo, and one of the daily photos with it.
@@ -308,6 +497,7 @@ type Outcome = "generated" | "skipped" | "limited" | "failed";
 async function generateFor(
   ctx: ActionCtx,
   recipeId: Id<"recipes">,
+  premium = false,
 ): Promise<Outcome> {
   if (!env.TREG_TOKEN) return "skipped";
   const claimed: Claim = await ctx.runMutation(internal.dishPhoto.claim, {
@@ -317,7 +507,12 @@ async function generateFor(
   if (claimed === "limited") return "limited";
   let failed = false;
   try {
-    await makePhoto(ctx, { ...claimed, recipeId, onlyIfNone: true });
+    await makePhoto(ctx, {
+      ...claimed,
+      recipeId,
+      onlyIfNone: true,
+      premium,
+    });
     return "generated";
   } catch (error) {
     failed = true;
@@ -334,10 +529,14 @@ async function generateFor(
 
 /** Scheduled when a new dish is saved, see `recipes.requestPhoto`. */
 export const generateForRecipe = internalAction({
-  args: { recipeId: v.id("recipes") },
+  args: {
+    recipeId: v.id("recipes"),
+    /** Whether the cook who saved the dish is a premium one. */
+    premium: v.optional(v.boolean()),
+  },
   returns: v.null(),
-  handler: async (ctx, { recipeId }) => {
-    await generateFor(ctx, recipeId);
+  handler: async (ctx, { recipeId, premium }) => {
+    await generateFor(ctx, recipeId, premium);
     return null;
   },
 });
@@ -377,8 +576,9 @@ export const withoutPhoto = internalQuery({
 
 /**
  * Generates a photo for the dishes saved without one, at most 10 per run, and
- * within the daily limit. Costs money. Safe to run again: what failed before
- * comes last. By hand:
+ * within the daily limit. A run that takes long makes fewer. Nobody is signed
+ * in, so there is no Nano Banana fallback. Costs money. Safe to run again:
+ * what failed before comes last. By hand:
  * `npx convex run dishPhoto:generateMissing '{"dryRun":true}'` only counts,
  * `npx convex run dishPhoto:generateMissing` generates.
  */
@@ -391,6 +591,7 @@ export const generateMissing = internalAction({
     failed: v.number(),
   }),
   handler: async (ctx, { dryRun, limit = MAX_PER_RUN }) => {
+    const startedAt = Date.now();
     const missing: Missing[] = [];
     let cursor: string | null = null;
     for (;;) {
@@ -409,6 +610,7 @@ export const generateMissing = internalAction({
     missing.sort((a, b) => a.failedAt - b.failedAt);
     for (const { recipeId } of dryRun ? [] : missing) {
       if (generated + failed >= most) break;
+      if (Date.now() - startedAt > LAST_START_MS) break;
       const outcome = await generateFor(ctx, recipeId);
       if (outcome === "limited") break;
       if (outcome === "generated") generated++;

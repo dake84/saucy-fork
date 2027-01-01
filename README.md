@@ -49,6 +49,8 @@ create an account to rate and comment. Only the owner can use the kitchen app.
    WorkOS environment with only the `users:write` scope.
 4. Set `OWNER_WORKOS_USER_ID` (`user_…`) in Convex to your own account. It alone opens the kitchen app,
    and it may delete any comment. Until it is set, the kitchen app is closed.
+   Optional: `PREMIUM_WORKOS_USER_IDS` (comma-separated) names the accounts that get a dish photo from
+   Nano Banana when GPT Image fails.
 5. Brand the sign-in page with the images in `apps/site/branding` (light and dark) and the colors in
    `apps/site/DESIGN.md`.
 

@@ -11,15 +11,15 @@
 - **Partner stack:** convex, workos, treg, assemblyai, revyl, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
 - **Auth:** WorkOS
-- **AI models:** claude-haiku-5-5, gemini-3-1-flash-image (via treg), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
+- **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-01T09:48:07Z
+- **Last updated:** 2027-01-01T10:07:55Z
 
 ## Partner evidence
 
 - **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (or Cloudflare R2 when its variables are set), a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page; a copy script that moves published recipes between deployments through the Convex CLI, a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `packages/backend/convex/recipeCopy.ts`, `packages/backend/copyRecipes.mjs`, `.github/workflows/deploy-convex.yml`)
 - **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
-- **Treg:** Nano Banana product photos for dishes through treg.to, generated in the background when a new dish is saved and by hand for older ones; nothing is generated without `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/recipes.ts`, `packages/backend/convex/http.ts`)
+- **Treg:** GPT Image 2.5 Flare product photos for dishes through treg.to (Nano Banana as fallback for premium cooks), generated in the background when a new dish is saved and by hand for older ones; nothing is generated without `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/recipes.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
 - **Revyl:** build tooling, a proof-of-change run for pull requests labelled `revyl` or commented with `@revyl proof`, and the PR preview build (`.revyl/config.yaml`)
 - **Sentry:** error reports from both apps and the backend, off until a DSN is set; the backend posts its events directly (`packages/backend/browser/monitoring.ts`, `packages/backend/convex/monitoring.ts`, `packages/backend/convex/errorReports.ts`, `packages/backend/package.json`)
@@ -211,3 +211,14 @@ per run. Nothing is generated without `TREG_TOKEN`. Tests are in the repository
 (`apps/kitchen/src/home/DishPhoto.tsx`, `apps/kitchen/src/home/usePhotos.ts`,
 `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/recipes.ts`,
 `packages/backend/convex/site.ts`, `packages/backend/convex/schema.ts`).
+
+### 2027-01-01 - 8d87207
+Dish photos are now generated with GPT Image 2.5 Flare through treg, with the same prompt,
+style and backdrop colors. The provider reads a cook's photo only from a public address, so
+the server makes a temporary copy without metadata and deletes it afterwards, also when
+generation fails. Only cooks listed in the `PREMIUM_WORKOS_USER_IDS` variable fall back to
+Nano Banana when GPT Image fails or times out, decided from the signed-in identity. Tests are
+in the repository, and no run is shown (`packages/backend/convex/dishPhoto.ts`,
+`packages/backend/convex/dishPhoto.test.ts`, `packages/backend/convex/dishImages.ts`,
+`packages/backend/convex/accounts.ts`, `packages/backend/convex/recipes.ts`,
+`packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`).

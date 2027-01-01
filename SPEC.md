@@ -40,7 +40,13 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
 
 - **Link-Import** mit Firecrawl: Link schicken → Rezeptentwurf.
 - **Gerichtfotos:** eigenes Foto nach dem Kochen; ohne eigenes Foto erzeugt die App ein Bild über treg.
-  - Modell: Nano Banana (`google-ai.image-gen.gemini-3-1-flash-image`).
+  - Modell: GPT Image 2.5 Flare (`reapi.image-gen.gpt-image-2-5`, `gpt-image-2.5-flare-official`, 1024×1024,
+    Qualität medium). Ein eigenes Foto geht als kurzlebige öffentliche Kopie ohne Metadaten (kein
+    Standort, keine Gerätedaten) an den Anbieter; sie wird nach der Erzeugung gelöscht, auch bei Fehler oder
+    Zeitüberschreitung, und spätestens nach 10 Minuten.
+  - Rückfall nur für Premium-Nutzer (WorkOS-User-IDs in `PREMIUM_WORKOS_USER_IDS`): Scheitert GPT Image
+    (Fehler oder Zeitüberschreitung), erzeugt Nano Banana (`google-ai.image-gen.gemini-3-1-flash-image`) das
+    Bild mit demselben Prompt und Vorlagenfoto. Für alle anderen gibt es dann kein neues Bild.
   - Fester Stil im Prompt passend zum Saucy-Fork-Look: Hintergrund in Chilirot, Eidottergelb, Weiß oder Schwarz.
   - Wann erzeugt wird: Wird ein neues Gericht gespeichert, entsteht sein Foto im Hintergrund; Speichern und
     Kochen warten nie darauf, auch nicht bei einem Fehler. Pro Gericht höchstens ein erzeugtes Foto, innerhalb

@@ -27,7 +27,7 @@ describe("dishPhotoPrompt", () => {
     expect(prompt).not.toContain("Reference photo preservation");
   });
 
-  it("instructs Nano Banana to preserve the user's real dish when a photo is provided", () => {
+  it("instructs the model to preserve the user's real dish when a photo is provided", () => {
     const prompt = buildDishPhotoPrompt({
       title: "Sichuan-Style Döner",
       ingredients: [{ name: "Rindfleisch" }, { name: "Räuchertofu" }],

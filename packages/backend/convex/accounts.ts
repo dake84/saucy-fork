@@ -33,6 +33,12 @@ export const isOwner = (userId: string) =>
 export const isTestCook = (userId: string) =>
   !!env.TEST_COOK_WORKOS_USER_ID && env.TEST_COOK_WORKOS_USER_ID === userId;
 
+/** Whose dish photos fall back to Nano Banana, see dishPhoto.ts. */
+export const isPremium = (userId: string) =>
+  (env.PREMIUM_WORKOS_USER_IDS ?? "")
+    .split(",")
+    .some((id) => id.trim() !== "" && id.trim() === userId);
+
 export const findProfile = (ctx: QueryCtx, userId: string) =>
   ctx.db
     .query("profiles")

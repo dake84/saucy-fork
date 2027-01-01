@@ -3,7 +3,9 @@
  * the push to Convex.
  */
 import type { TestConvex } from "convex-test";
+import { setTimeout as realDelay } from "node:timers/promises";
 import sharp from "sharp";
+import { vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type schema from "./schema";
@@ -131,3 +133,53 @@ export const NO_NOTE = {
   description: undefined,
   other: [],
 };
+
+/** GPT Image as treg answers when all goes well. */
+export const gptImageAnswers =
+  (picture: Uint8Array<ArrayBuffer>) =>
+  async (input: string | URL | Request) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (url.includes("reapi.image-gen")) {
+      return Response.json({ id: "task1", status: "queued" });
+    }
+    if (url.includes("reapi.tasks.get")) {
+      const output = { image_urls: ["https://images.test/result.jpg"] };
+      return Response.json({ id: "task1", status: "completed", output });
+    }
+    return new Response(picture, {
+      headers: { "Content-Type": "image/jpeg" },
+    });
+  };
+
+/**
+ * Lets the fake clock run until `work` is done, `step` milliseconds at a time.
+ * A smaller step leaves more real time before a request counts as hanging.
+ */
+export async function runClock<T>(
+  work: () => T | Promise<T>,
+  step = 1000,
+): Promise<T> {
+  let done = false;
+  const result = Promise.resolve(work()).finally(() => (done = true));
+  result.catch(() => {});
+  while (!done) {
+    await vi.advanceTimersByTimeAsync(step);
+    // Real time for what is not faked, like the work on the pictures. The
+    // fake clock must not run far ahead of it.
+    await realDelay(5);
+  }
+  return await result;
+}
+
+/**
+ * Runs `work` with a fake clock, so that the waiting between two questions for
+ * a picture takes no time.
+ */
+export async function fastForward<T>(work: () => T | Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  try {
+    return await runClock(work);
+  } finally {
+    vi.useRealTimers();
+  }
+}

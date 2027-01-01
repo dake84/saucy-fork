@@ -92,7 +92,7 @@ function formatIngredients(ingredients: PhotoIngredient[]): string {
 }
 
 /**
- * Builds the unified Saucy Fork editorial food photography prompt for Nano Banana.
+ * Builds the unified Saucy Fork editorial food photography prompt for the image model.
  *
  * - Without a user photo: generates an appetizing finished dish from title + ingredients.
  * - With a user photo: preserves the user's real cooked dish from the attached reference

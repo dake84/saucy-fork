@@ -10,8 +10,11 @@ const app = defineApp({
   env: {
     ANTHROPIC_API_KEY: v.optional(v.string()),
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
-    // treg team token for Nano Banana product photo generation.
+    // treg team token for dish photo generation.
     TREG_TOKEN: v.optional(v.string()),
+    // WorkOS users (`user_…`, comma-separated) who get a dish photo from Nano
+    // Banana when GPT Image fails. Without, nobody does.
+    PREMIUM_WORKOS_USER_IDS: v.optional(v.string()),
     // Accounts for both apps. With "none", the site has no visitor accounts
     // and nobody can use the kitchen app.
     // Required, because Convex refuses an auth config with an unset variable.

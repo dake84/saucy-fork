@@ -59,6 +59,28 @@ export async function hasAiNote(file: Uint8Array, note: AiNote) {
   return xmp?.toString() === xmpOf(note);
 }
 
+function openRaw(raw: Uint8Array) {
+  return sharp(raw, { limitInputPixels: MAX_PIXELS });
+}
+
+async function formatOf(image: ReturnType<typeof openRaw>) {
+  const { format } = await image.metadata();
+  if (!format || !RAW_FORMATS.has(format)) {
+    throw new Error(`Unsupported image format: ${format ?? "unknown"}`);
+  }
+  return format;
+}
+
+/** The same picture in the same format, turned upright, without metadata. */
+export async function withoutMetadata(
+  raw: Uint8Array,
+): Promise<{ data: Uint8Array<ArrayBuffer>; type: string }> {
+  const image = openRaw(raw);
+  const format = await formatOf(image);
+  const data = await image.autoOrient().toBuffer();
+  return { data: new Uint8Array(data), type: `image/${format}` };
+}
+
 /**
  * WebP in several widths, narrowest first, never wider than the raw photo. The
  * photo is turned as its EXIF says, then all its metadata is left out. With a
@@ -68,11 +90,8 @@ export async function makeVariants(
   raw: Uint8Array,
   note?: AiNote,
 ): Promise<{ width: number; data: Uint8Array<ArrayBuffer> }[]> {
-  const image = sharp(raw, { limitInputPixels: MAX_PIXELS });
-  const { format } = await image.metadata();
-  if (!format || !RAW_FORMATS.has(format)) {
-    throw new Error(`Unsupported image format: ${format ?? "unknown"}`);
-  }
+  const image = openRaw(raw);
+  await formatOf(image);
   const variants: { width: number; data: Uint8Array<ArrayBuffer> }[] = [];
   for (const wanted of VARIANT_WIDTHS) {
     const resized = image
