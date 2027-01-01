@@ -35,7 +35,14 @@ const inner = "mx-auto w-full max-w-[76rem] px-gutter md:px-8 lg:px-12";
 /** What the cookbook already knows, shown while the recipe loads. */
 type Heading = Pick<
   Recipe,
-  "_id" | "title" | "servings" | "tags" | "language" | "image" | "rating"
+  | "_id"
+  | "title"
+  | "servings"
+  | "tags"
+  | "tagLabels"
+  | "language"
+  | "image"
+  | "rating"
 > & { firstIngredients: string[] };
 
 function CopyLinkButton() {
@@ -154,15 +161,19 @@ function RecipeHeader({
                 {count(forks, "fork")}
               </a>
             )}
-            {heading.tags.map((tag) => (
-              <Link
-                key={tag}
-                to={tagPath(tag)}
-                className="text-link inline-flex min-h-11 items-center"
-              >
-                {tag}
-              </Link>
-            ))}
+            {heading.tags.map((tag, index) => {
+              const label = heading.tagLabels?.[index] ?? tag;
+              return (
+                <Link
+                  key={tag}
+                  to={tagPath(tag)}
+                  className="text-link inline-flex min-h-11 items-center"
+                  lang={label === tag ? undefined : "de"}
+                >
+                  {label}
+                </Link>
+              );
+            })}
           </div>
           {recipe && !recipe.cooked && (
             <p className="mt-3 w-fit rounded-lg bg-yolk px-2.5 py-1 text-lg leading-snug font-bold text-ink">

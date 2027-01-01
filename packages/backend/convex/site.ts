@@ -7,6 +7,7 @@ import { changesValidator, describeChanges } from "./lineage";
 import { publicUrl } from "./photoStore";
 import { OWNER } from "./recipes";
 import { recipeFields } from "./schema";
+import { primaryLanguage } from "./translation";
 
 /** The newest versions the cookbook looks at. */
 const MAX_RECIPES = 500;
@@ -109,6 +110,32 @@ function changesBetween(
     : describeChanges(localize(head), localize(version));
 }
 
+export const findTagName = (ctx: QueryCtx, tag: string) =>
+  ctx.db
+    .query("tagNames")
+    .withIndex("by_tag", (q) => q.eq("tag", tag))
+    .first();
+
+/** What the tags are called in German, where that is known. */
+async function germanTags(ctx: QueryCtx, tags: Iterable<string>) {
+  const names = new Map<string, string>();
+  for (const tag of new Set(tags)) {
+    const found = await findTagName(ctx, tag);
+    if (found) names.set(tag, found.de);
+  }
+  return names;
+}
+
+/** What the tags are shown as, in their order. The tags themselves are English. */
+const labelsOf = (
+  tags: string[],
+  german: Map<string, string>,
+  lang?: string,
+) =>
+  lang && primaryLanguage(lang) === "de"
+    ? tags.map((tag) => german.get(tag) ?? tag)
+    : tags;
+
 /** All titles and ingredient names across base text and translations. */
 function searchableWords(recipe: Doc<"recipes">): string[] {
   const words = [recipe.title, ...recipe.ingredients.map(({ name }) => name)];
@@ -195,6 +222,8 @@ export const cookbook = query({
       servings: v.number(),
       steps: v.number(),
       tags: v.array(v.string()),
+      /** The tags in the requested language, for display only. */
+      tagLabels: v.optional(v.array(v.string())),
       language: v.optional(v.string()),
       languages: v.array(v.string()),
       image: v.union(imageValidator, v.null()),
@@ -231,6 +260,10 @@ export const cookbook = query({
       }
     }
 
+    const german = await germanTags(
+      ctx,
+      recipes.flatMap(({ tags }) => tags),
+    );
     return await Promise.all(
       [...families.values()].map(async (family) => {
         const head = headOf(family);
@@ -242,6 +275,7 @@ export const cookbook = query({
           servings: head.servings,
           steps: localized.steps.length,
           tags: head.tags,
+          tagLabels: labelsOf(head.tags, german, lang),
           ...(localized.language !== undefined
             ? { language: localized.language }
             : {}),
@@ -253,7 +287,12 @@ export const cookbook = query({
           firstIngredients: localized.ingredients
             .slice(0, 5)
             .map((i) => i.name),
-          words: [...new Set(family.flatMap(searchableWords))],
+          words: [
+            ...new Set([
+              ...family.flatMap(searchableWords),
+              ...head.tags.flatMap((tag) => german.get(tag) ?? []),
+            ]),
+          ],
         };
       }),
     );
@@ -283,6 +322,8 @@ export const recipe = query({
       _id: v.id("recipes"),
       ...recipeFields,
       tags: v.array(v.string()),
+      /** The tags in the requested language, for display only. */
+      tagLabels: v.optional(v.array(v.string())),
       language: v.optional(v.string()),
       languages: v.array(v.string()),
       image: v.union(imageValidator, v.null()),
@@ -337,6 +378,7 @@ export const recipe = query({
       ingredients: localizedFound.ingredients,
       steps: localizedFound.steps,
       tags: found.tags,
+      tagLabels: labelsOf(found.tags, await germanTags(ctx, found.tags), lang),
       ...(localizedFound.language !== undefined
         ? { language: localizedFound.language }
         : {}),

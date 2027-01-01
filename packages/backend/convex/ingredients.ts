@@ -1,5 +1,5 @@
 import { v, type Infer } from "convex/values";
-import { parseRecipe } from "./cooking";
+import { parseRecipe, sameRecipe } from "./cooking";
 import type { Id } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -13,6 +13,7 @@ import {
   recipeFields,
   recipeTranslationValidator,
 } from "./schema";
+import { realignVersions, requestTranslation, untranslated } from "./translate";
 
 type IngredientCategory = Infer<typeof ingredientCategoryValidator>;
 type IngredientRole = Infer<typeof ingredientRoleValidator>;
@@ -221,7 +222,12 @@ export const importRecipes = internalMutation({
 
       let recipeId: Id<"recipes">;
       if (existing) {
+        const rewritten = !sameRecipe(existing, {
+          ...recipe,
+          ingredients: storedIngredients,
+        });
         await ctx.db.patch("recipes", existing._id, {
+          ...(rewritten && untranslated),
           servings: recipe.servings,
           ingredients: storedIngredients,
           steps: recipe.steps,
@@ -231,10 +237,27 @@ export const importRecipes = internalMutation({
             ? { language: recipe.language }
             : {}),
           ...(recipe.translations !== undefined
-            ? { translations: recipe.translations }
+            ? {
+                translations: recipe.translations,
+                // Not what `translate.ts` wrote, so it may redo them.
+                translationRevision: undefined,
+              }
             : {}),
         });
         recipeId = existing._id;
+        const reworded = Object.entries(recipe.translations ?? {}).some(
+          ([code, text]) => {
+            const before = existing.translations?.[code];
+            const { servings } = recipe;
+            return (
+              !before ||
+              !sameRecipe({ ...before, servings }, { ...text, servings })
+            );
+          },
+        );
+        if (reworded && !existing.parentId) {
+          await realignVersions(ctx, recipeId);
+        }
         recipesUpdated++;
       } else {
         recipeId = await ctx.db.insert("recipes", {
@@ -256,6 +279,7 @@ export const importRecipes = internalMutation({
       }
 
       await syncRecipeIngredients(ctx, recipeId, links);
+      await requestTranslation(ctx, recipeId);
     }
 
     return {

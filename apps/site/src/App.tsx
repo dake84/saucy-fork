@@ -5,7 +5,7 @@ import { useAccount } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { AccountPage } from "./AccountPage";
 import { CookbookPage } from "./CookbookPage";
-import { arrange, topTags, type Dish } from "./dishes";
+import { arrange, tagLabels, topTags, type Dish } from "./dishes";
 import { Back, Close, Down, Globe, Pan, Search } from "./icons";
 import { kitchenUrl } from "./kitchen";
 import {
@@ -136,6 +136,7 @@ function Tags({
   onPaper?: boolean;
 }) {
   const top = topTags(dishes, 5);
+  const labels = tagLabels(dishes);
   // A tag from a recipe page may not be among the most used ones.
   const shown = tag && !top.includes(tag) ? [tag, ...top.slice(0, 4)] : top;
   // "All" is there before the dishes are, so the bar keeps its height.
@@ -157,7 +158,9 @@ function Tags({
           }`}
           onClick={() => filterCookbook(search, name)}
         >
-          {name || "All"}
+          <span lang={(labels.get(name) ?? name) === name ? undefined : "de"}>
+            {name ? (labels.get(name) ?? name) : "All"}
+          </span>
         </button>
       ))}
     </div>

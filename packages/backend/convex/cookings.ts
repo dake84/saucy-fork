@@ -2,10 +2,11 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
-import { sameRecipe } from "./cooking";
+import { sameRecipe, type CookRecipe } from "./cooking";
 import { deleteImages, getCookable, OWNER, requestPhoto } from "./recipes";
 import { sampleRecipe } from "./sampleRecipe";
 import { recipeFields } from "./schema";
+import { requestTranslation, untranslated } from "./translate";
 
 // Recipes are public from the start. Notes and talks never are.
 const published = {
@@ -29,7 +30,27 @@ async function getSample(ctx: MutationCtx): Promise<Doc<"recipes"> | null> {
   if (stored) return stored;
   const id = await ctx.db.insert("recipes", { ...sampleRecipe, ...published });
   await requestPhoto(ctx, id);
+  await requestTranslation(ctx, id);
   return await ctx.db.get("recipes", id);
+}
+
+/** Stores a new text of a recipe. Its translations are of the old one. */
+async function rewrite(
+  ctx: MutationCtx,
+  recipeId: Id<"recipes">,
+  recipe: CookRecipe,
+  fields: { visibility?: "public" } = {},
+) {
+  const stored = await ctx.db.get("recipes", recipeId);
+  const changed = !stored || !sameRecipe(stored, recipe);
+  await ctx.db.patch("recipes", recipeId, {
+    ...recipe,
+    ...fields,
+    ...(changed && untranslated),
+  });
+  if (changed || stored.visibility !== "public") {
+    await requestTranslation(ctx, recipeId);
+  }
 }
 
 /**
@@ -74,10 +95,7 @@ export const record = internalMutation({
       }
     } else if (versionId) {
       recipeId = versionId;
-      await ctx.db.patch("recipes", versionId, {
-        ...recipe,
-        visibility: "public",
-      });
+      await rewrite(ctx, versionId, recipe, { visibility: "public" });
     } else {
       recipeId = versionId = await ctx.db.insert("recipes", {
         ...recipe,
@@ -86,6 +104,7 @@ export const record = internalMutation({
         // was deleted meanwhile, the result is kept as a recipe of its own.
         parentId: cooked ? (cooked.parentId ?? cooked._id) : undefined,
       });
+      await requestTranslation(ctx, versionId);
       // Without its original it is a new dish, not a variant.
       if (!cooked) await requestPhoto(ctx, versionId);
     }
@@ -107,10 +126,11 @@ export const record = internalMutation({
     }
 
     let draftId = await stored("recipes", recorded?.draftId);
-    if (draft && draftId) await ctx.db.patch("recipes", draftId, draft);
+    if (draft && draftId) await rewrite(ctx, draftId, draft);
     else if (draft) {
       draftId = await ctx.db.insert("recipes", { ...draft, ...published });
       await requestPhoto(ctx, draftId);
+      await requestTranslation(ctx, draftId);
     } else if (draftId) {
       const dropped = await ctx.db.get("recipes", draftId);
       if (dropped) await deleteImages(ctx, dropped);

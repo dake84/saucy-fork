@@ -13,6 +13,9 @@ export const kitchenLimiter = new RateLimiter(components.rateLimiter, {
   // Each one allows up to an hour of listening.
   streaming: { kind: "token bucket", rate: 100, period: DAY, capacity: 40 },
   productPhoto: { kind: "token bucket", rate: 40, period: DAY, capacity: 10 },
+  // One per recipe that `translate.ts` asks Claude about. Of its own, so that
+  // translations leave the chat alone. The capacity covers a few backfill runs.
+  translation: { kind: "token bucket", rate: 200, period: DAY, capacity: 60 },
 });
 
 export type PaidService = "chat" | "tts" | "streaming" | "productPhoto";

@@ -69,6 +69,25 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
   - Ausgeliefert werden WebP-Fassungen in mehreren Breiten (bis 480, 800 und 1200 px) ohne EXIF-Daten (Ort, Gerät),
     auf dem Server erzeugt. Wird ein Bild ersetzt oder gelöscht, verschwinden alle seine Dateien.
   - Token `TREG_TOKEN` nur in Convex. In der Demo wird nichts erzeugt.
+- **Rezepte auf Deutsch und Englisch:** Jedes veröffentlichte Rezept liegt in beiden Sprachen vor (Titel,
+  Zutaten mit Mengen, Schritte, Timer).
+  - Nach dem Speichern erkennt Claude im Hintergrund die Sprache und ergänzt, was fehlt; bei einer dritten
+    Sprache beide. Speichern wartet nicht darauf, bis dahin zeigt die Seite das Original. Der Text des Kochs
+    bleibt unverändert. Gesendet werden nur Rezept und Tags, nie Notizen, Gespräche oder Haushalt.
+  - Der Code speichert nur, was passt: gleiche Zahl und Reihenfolge von Zutaten, Schritten und Timern, `uses`
+    auf den übersetzten Zutatennamen, gleiche Zahlen, Gramm, Milliliter und °C, Löffelmaße übertragen
+    (EL/tbsp, TL/tsp).
+  - Varianten übernehmen Unverändertes aus der Übersetzung des Originals. Nur aus einer Übersetzung, die die Prüfung besteht;
+    bekommt das Original neue Wörter, ziehen seine Varianten nach.
+  - Ändert sich der Text, fällt die alte Übersetzung weg; eine zu einem inzwischen geänderten Text wird verworfen.
+  - Schlägt es fehl, bleibt das Rezept veröffentlicht; höchstens 3 Versuche.
+  - Tageslimit (`translation` in `kitchenLimits.ts`): 200 Rezepte am Tag, höchstens 60 am Stück. Was darüber
+    liegt, bleibt ohne Übersetzung, bis `translate:backfill` läuft.
+  - Tags bleiben englisch und filtern so; für die Anzeige haben sie auch einen deutschen Namen.
+  - Nachholen: `translate:backfill` (10 Rezepte je Lauf, höchstens 20, mehrfach ausführbar); mit
+    `{"retranslate":true}` auch vorhandene Übersetzungen neu, jede einmal. Die alte bleibt, bis die neue
+    geprüft ist. Ein Mensch startet sie.
+  - Die Koch-App zeigt Rezepte weiter in der Sprache, in der sie geschrieben sind.
 - **Bewertungen und Kommentare** auf der Rezeptseite, nur mit Konto (WorkOS). Lesen geht ohne Konto.
 - Der Besitzer kann Kommentare löschen; dazu Spamschutz und Längenbegrenzung.
 - **Konto:** Anzeigename (zuerst ein erzeugter Küchenname wie „Smoky Paprika“), Rezeptsprache, Konto löschen.
@@ -119,16 +138,17 @@ nicht helfen kann.
 
 ## Datenmodell
 
-| Tabelle       | Felder                                                                                                                                                                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recipes`     | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, parentId?, imageId? (Rohbild), imageVariants?, imageSourceId?, imageIsAi?, ratings? (count, sum) |
-| `cookings`    | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                                                          |
-| `notes`       | owner, recipeId, text                                                                                                                                                                                                                                |
-| `transcripts` | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                                                                     |
-| `talks`       | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                                                                 |
-| `households`  | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                                                                      |
-| `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                                                                      |
-| `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                                                            |
+| Tabelle       | Felder                                                                                                                                                                                                                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipes`     | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, language?, translations?, translationRevision?, translationFailedAt?, parentId?, imageId? (Rohbild), imageVariants?, imageSourceId?, imageIsAi?, ratings? (count, sum) |
+| `cookings`    | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                                                                                                                                |
+| `notes`       | owner, recipeId, text                                                                                                                                                                                                                                                                                                      |
+| `transcripts` | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                                                                                                                                           |
+| `talks`       | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                                                                                                                                       |
+| `households`  | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                                                                                                                                            |
+| `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                                                                                                                                            |
+| `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                                                                                                                                  |
+| `tagNames`    | tag, de: wie ein Tag auf Deutsch heißt                                                                                                                                                                                                                                                                                     |
 
 Öffentlich sind nur Rezepte. `cookings`, `notes`, `talks`, `households` und `transcripts` sind immer privat. Die Demo speichert keine Transkripte.
 

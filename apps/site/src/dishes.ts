@@ -47,6 +47,19 @@ export function findDishes(dishes: Dish[], search: string, tag: string) {
   });
 }
 
+/** What each tag is shown as. An older backend sends no labels. */
+export function tagLabels(
+  dishes: Pick<Dish, "tags" | "tagLabels">[],
+): Map<string, string> {
+  const labels = new Map<string, string>();
+  for (const dish of dishes) {
+    dish.tags.forEach((tag, index) => {
+      if (!labels.has(tag)) labels.set(tag, dish.tagLabels?.[index] ?? tag);
+    });
+  }
+  return labels;
+}
+
 /** The most used tags first. */
 export function topTags(dishes: Dish[], limit: number): string[] {
   const uses = new Map<string, number>();

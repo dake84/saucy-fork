@@ -37,6 +37,8 @@ import type * as sampleRecipe from "../sampleRecipe.js";
 import type * as site from "../site.js";
 import type * as talks from "../talks.js";
 import type * as transcripts from "../transcripts.js";
+import type * as translate from "../translate.js";
+import type * as translation from "../translation.js";
 
 import type {
   ApiFromModules,
@@ -74,6 +76,8 @@ declare const fullApi: ApiFromModules<{
   site: typeof site;
   talks: typeof talks;
   transcripts: typeof transcripts;
+  translate: typeof translate;
+  translation: typeof translation;
 }>;
 
 /**
