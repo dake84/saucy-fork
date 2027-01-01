@@ -10,6 +10,8 @@ export const DEMO_LIMITS = {
   speech: { account: 3000, everyone: 30_000 },
   /** Requests to Claude. Photos and suggestions count like every other. */
   claude: { account: 20, everyone: 300 },
+  /** Pages read behind a link. */
+  link: { account: 3, everyone: 30 },
 };
 
 /** One listening session of a guest. AssemblyAI takes no shorter limit. */

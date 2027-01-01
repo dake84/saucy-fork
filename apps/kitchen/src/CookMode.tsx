@@ -217,11 +217,14 @@ export default function CookMode({
 
   /** A guest's cooking stays in this browser. */
   function keepHere() {
-    const { id, recipeId, original, recipe, notes, draft } = latest.current;
+    const { id, recipeId, original, recipe, notes, draft, sourceUrl } =
+      latest.current;
     const version = localId(id);
     const changed = !sameRecipe(recipe, original);
     try {
-      if (changed) keepRecipe(recipe, null, recipeId, version);
+      if (changed) {
+        keepRecipe(recipe, null, recipeId, version, sourceUrl);
+      }
       // The changes were taken back after the version had been saved.
       else removeRecipe(version);
       if (notes.length > 0) keepNotes(changed ? version : recipeId, notes);

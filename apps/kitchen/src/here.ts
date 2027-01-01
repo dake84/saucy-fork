@@ -10,6 +10,7 @@ import {
 import {
   ABOUT_LENGTH,
   nothingRead,
+  parseLink,
   parseReading,
   type Reading,
 } from "@saucy-fork/backend/planning";
@@ -23,6 +24,8 @@ export type Saved = {
   minutes: number | null;
   /** The recipe this is a version of. */
   parentId: string | null;
+  /** The page that inspired it. */
+  sourceUrl?: string;
 };
 export type Settings = { about: string; reading: Reading };
 export type Here = {
@@ -40,10 +43,12 @@ export const isHere = (recipeId: string) => recipeId.startsWith("local_");
 export const noteKey = (recipeId: string | null) => recipeId ?? "sample";
 
 function parseSaved(value: unknown): Saved | null {
-  const { id, recipe, minutes, parentId } = (value ?? {}) as Saved;
+  const { id, recipe, minutes, parentId, sourceUrl } = (value ?? {}) as Saved;
   const parsed = parseRecipe(recipe);
   if (!parsed || typeof id !== "string" || !isHere(id)) return null;
+  const source = parseLink(sourceUrl);
   return {
+    ...(source && { sourceUrl: source }),
     id,
     recipe: parsed,
     minutes: typeof minutes === "number" ? minutes : null,
@@ -115,15 +120,23 @@ export const localId = (seed = newId()) => `local_${seed.replace(/\W/g, "")}`;
 
 /**
  * Saving the same id again replaces the recipe. Nothing is dropped to make
- * room for another one.
+ * room for another one. A version takes over the source of its recipe.
  */
 export function keepRecipe(
   recipe: CookRecipe,
   minutes: number | null,
   parentId: string | null,
   id = localId(),
+  sourceUrl = readHere().recipes.find((other) => other.id === parentId)
+    ?.sourceUrl,
 ): string {
-  const saved = { id, recipe, minutes, parentId };
+  const saved = {
+    id,
+    recipe,
+    minutes,
+    parentId,
+    ...(sourceUrl && { sourceUrl }),
+  };
   const others = readHere().recipes.filter((other) => other.id !== id);
   if (others.length >= MAX_RECIPES) {
     throw new NotKept(

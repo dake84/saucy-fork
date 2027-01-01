@@ -30,6 +30,8 @@ export type Suggestion = {
   recipe: CookRecipe;
   /** What the cook could ask for next. */
   ideas: string[];
+  /** The page that inspired it, see `parseLink`. Shown with the recipe. */
+  sourceUrl?: string;
 };
 
 export type TalkLine = { role: "user" | "assistant"; text: string };
@@ -128,12 +130,16 @@ export type Source = {
   pick: string | null;
 };
 export type RecipeChoice = { title: string; note: string };
+/** A recipe page to take as inspiration. */
+export type LinkRequest = { url: string; diet: Diet };
+
 /** Several recipes to choose from, or the one. Neither if there is none. */
 export type ImportAnswer = {
   choices: RecipeChoice[];
   suggestion: Suggestion | null;
 };
 
+const LINK_LENGTH = 2000;
 export const MAX_ITEMS = 40;
 export const ITEM_LENGTH = 80;
 /** What the field on the start page takes at once. */
@@ -278,6 +284,47 @@ export function parseDirectionsRequest(
   return { ...wanted, text: text as string | null, shown, others };
 }
 
+/** Added by others to a shared link. It would publish who shared it. */
+const TRACKING =
+  /^(utm_.*|fbclid|gclid|msclkid|igshid|igsh|si|mc_cid|mc_eid)$/i;
+/** A link to a picture, which is never loaded. */
+const PICTURE = /\.(avif|bmp|gif|heic|jpe?g|png|svg|tiff?|webp)$/i;
+
+/**
+ * The address of a public web page, without anchor and tracking, or null. No
+ * other scheme, no sign-in, no bare host or IP address and no picture.
+ */
+export function parseLink(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > LINK_LENGTH) return null;
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (url.username || url.password) return null;
+  // A public name ends in letters, which no IP address does.
+  if (!/\.([a-z]{2,}|xn--[a-z0-9-]+)\.?$/i.test(url.hostname)) return null;
+  if (/\.(local|localhost|internal)\.?$/i.test(url.hostname)) return null;
+  if (PICTURE.test(url.pathname)) return null;
+  url.hash = "";
+  for (const name of [...url.searchParams.keys()]) {
+    if (TRACKING.test(name)) url.searchParams.delete(name);
+  }
+  return url.href.length <= LINK_LENGTH ? url.href : null;
+}
+
+/** What a link is called on screen. */
+export const siteName = (link: string) =>
+  new URL(link).hostname.replace(/^www\./, "");
+
+export function parseLinkRequest(value: unknown): LinkRequest | null {
+  const { diet } = fields(value);
+  const url = parseLink(fields(value).url);
+  return isDiet(diet) && url ? { url, diet } : null;
+}
+
 export function parseSuggestRequest(value: unknown): SuggestRequest | null {
   const { direction, source } = fields(value);
   const wanted = parseWanted(value);
@@ -319,7 +366,9 @@ export function parseSuggestion(value: unknown): Suggestion | null {
   if ((minutes as number) < 1 || (minutes as number) > 24 * 60) return null;
   const parsed = parseRecipe(recipe);
   if (!parsed) return null;
+  const sourceUrl = parseLink(fields(value).sourceUrl);
   return {
+    ...(sourceUrl && { sourceUrl }),
     minutes: minutes as number,
     recipe: parsed,
     ideas: shortTexts(ideas, MAX_IDEAS, IDEA_LENGTH),

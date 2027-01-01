@@ -19,6 +19,7 @@ import { Path } from "./Path";
 import type { Draft } from "./plan";
 import { printSteps, timerText } from "./printedSteps";
 import { Box, StepNumber } from "./parts";
+import { SourceLink } from "./SourceLink";
 import { othersOf, pathOf } from "./tree";
 import type { Planner } from "./usePlanner";
 
@@ -225,6 +226,7 @@ export function SuggestionScreen({
                 </ol>
               </Box>
             </div>
+            <SourceLink url={latest.sourceUrl} />
           </div>
         </Scrollable>
       </div>

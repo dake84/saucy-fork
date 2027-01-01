@@ -62,6 +62,7 @@ const contentFields = {
   ),
   tags: v.array(v.string()),
   minutes: v.optional(v.number()),
+  sourceUrl: v.optional(v.string()),
   language: v.optional(v.string()),
   translations: v.optional(
     v.record(
@@ -149,6 +150,7 @@ async function contentOf(
     steps: stepsOf(recipe.steps),
     tags: recipe.tags,
     minutes: recipe.minutes,
+    sourceUrl: recipe.sourceUrl,
     language: recipe.language,
     translations:
       recipe.translations &&
@@ -366,6 +368,7 @@ export const save = internalMutation({
       steps: recipe.steps,
       tags: recipe.tags,
       minutes: recipe.minutes,
+      sourceUrl: recipe.sourceUrl,
       ...(!found.keepsTranslations && {
         ...untranslated,
         language: recipe.language,

@@ -17,6 +17,9 @@ export const kitchenLimiter = new RateLimiter(components.rateLimiter, {
   // One per recipe that `translate.ts` asks Claude about. Of its own, so that
   // translations leave the chat alone. The capacity covers a few backfill runs.
   translation: { kind: "token bucket", rate: 200, period: DAY, capacity: 60 },
+  // One per page that Firecrawl reads. A fixed window, so a day has no more.
+  link: { kind: "fixed window", rate: 40, period: DAY },
 });
 
-export type PaidService = "chat" | "tts" | "streaming" | "productPhoto";
+export type PaidService =
+  "chat" | "tts" | "streaming" | "productPhoto" | "link";

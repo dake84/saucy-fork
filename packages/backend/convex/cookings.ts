@@ -107,6 +107,9 @@ export const record = internalMutation({
         // All versions hang on the original. Without it, for example because it
         // was deleted meanwhile, the result is kept as a recipe of its own.
         parentId: cooked ? (cooked.parentId ?? cooked._id) : undefined,
+        ...(cooked?.sourceUrl !== undefined && {
+          sourceUrl: cooked.sourceUrl,
+        }),
       });
       await requestTranslation(ctx, versionId);
       // Without its original it is a new dish, not a variant.

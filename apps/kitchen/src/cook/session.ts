@@ -23,6 +23,8 @@ export type Session = {
   step: number;
   /** Null for the sample recipe. */
   recipeId: string | null;
+  /** The page that inspired the recipe, for a version saved in this browser. */
+  sourceUrl?: string;
   original: CookRecipe;
   /** The copy that is cooked. The original stays as it is. */
   recipe: CookRecipe;
@@ -54,7 +56,9 @@ export const startSession = (
   recipeId: string | null,
   original: CookRecipe,
   timers: Timer[] = [],
+  sourceUrl?: string,
 ): Session => ({
+  sourceUrl,
   id: newId(),
   phase: "ingredients",
   step: 0,
@@ -97,7 +101,8 @@ export function loadSession(role: Role): Session {
         Math.max(stored.storedAt, ...stored.timers.map((t) => t.endsAt)) <
         MAX_AGE;
     if (!usable) return sample;
-    const fresh = startSession(recipeId, original, stored.timers);
+    const { timers, sourceUrl } = stored;
+    const fresh = startSession(recipeId, original, timers, sourceUrl);
     // Something may still be on the stove after the closing talk.
     if (stored.phase === "saved") return fresh;
     const proposal = parseChange(stored.proposal, recipe);
@@ -176,8 +181,8 @@ export function useSession(initial: Session) {
   /** Starts the same recipe anew. */
   const reset = useCallback(
     () =>
-      update(({ recipeId, original, timers }) =>
-        startSession(recipeId, original, timers),
+      update(({ recipeId, original, timers, sourceUrl }) =>
+        startSession(recipeId, original, timers, sourceUrl),
       ),
     [update],
   );

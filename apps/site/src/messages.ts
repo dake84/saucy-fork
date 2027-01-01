@@ -121,6 +121,7 @@ const en = {
   forkedFrom: "Forked from",
   otherVersionOf: "Another version of",
   byCook: "by",
+  inspiredBy: "Inspired by",
   notCooked: "Not cooked yet as written. The AI wrote this recipe.",
   cookThis: "Cook this",
   cookNote: "Opens the dish in the kitchen app. Cooking it needs no account.",
@@ -296,6 +297,7 @@ const de: Messages = {
   forkedFrom: "Abgewandelt von",
   otherVersionOf: "Andere Version von",
   byCook: "von",
+  inspiredBy: "Inspiriert von",
   notCooked: "So noch nie gekocht. Die KI hat dieses Rezept geschrieben.",
   cookThis: "Nachkochen",
   cookNote:

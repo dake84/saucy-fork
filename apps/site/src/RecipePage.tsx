@@ -1,4 +1,5 @@
 import { api } from "@saucy-fork/backend/api";
+import { parseLink, siteName } from "@saucy-fork/backend/planning";
 import { useQuery } from "convex/react";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Changes } from "./Changes";
@@ -95,6 +96,8 @@ function RecipeHeader({
   const t = useText();
   const language = useLanguage();
   const { title } = heading;
+  // Missing from a backend that imports no links.
+  const source = parseLink(recipe?.sourceUrl);
   const forks = recipe?.versions.length ?? 0;
   return (
     <header className="on-chilli bg-chilli text-white">
@@ -181,6 +184,18 @@ function RecipeHeader({
               );
             })}
           </div>
+          {source && (
+            <p className="mt-2 text-lg leading-snug">
+              <a
+                href={source}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="text-link words inline-flex min-h-11 items-center wrap-anywhere"
+              >
+                {t.inspiredBy} {siteName(source)}
+              </a>
+            </p>
+          )}
           {recipe && !recipe.cooked && (
             <p className="mt-3 w-fit rounded-lg bg-yolk px-2.5 py-1 text-lg leading-snug font-bold text-ink">
               {t.notCooked}

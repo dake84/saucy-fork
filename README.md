@@ -96,7 +96,7 @@ be replaced or deleted.
 ## Copy recipes to another deployment
 
 Copies the published recipes of one deployment into another, for example from staging into
-production: ingredients, translations, tags, times, versions and the shown photo with its AI mark.
+production: ingredients, translations, tags, times, source links, versions and the shown photo with its AI mark.
 Drafts, notes, talks, cookings, household, accounts, ratings, comments, raw photos and the cook's own
 source photos stay where they are.
 

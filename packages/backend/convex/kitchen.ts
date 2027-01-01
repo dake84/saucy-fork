@@ -145,6 +145,7 @@ async function publishOnce(
     tags,
     language,
     parentId,
+    sourceUrl,
   }: {
     recipe: CookRecipe;
     minutes: number;
@@ -152,6 +153,7 @@ async function publishOnce(
     tags: string[];
     language?: string;
     parentId?: Id<"recipes">;
+    sourceUrl?: string;
   },
 ): Promise<Id<"recipes">> {
   const namesakes = await ctx.db
@@ -181,6 +183,7 @@ async function publishOnce(
     ...(language !== undefined && { language }),
     visibility: "public",
     ...(parentId && { parentId }),
+    ...(sourceUrl !== undefined && { sourceUrl }),
   });
   if (talk.length > 0) {
     await ctx.db.insert("talks", { owner: OWNER, recipeId, lines: talk });
@@ -200,6 +203,7 @@ export const saveRecipe = internalMutation({
     recipe: v.object(recipeFields),
     minutes: v.number(),
     talk: v.array(v.object(talkFields)),
+    sourceUrl: v.optional(v.string()),
   },
   returns: v.id("recipes"),
   handler: async (ctx, args) => await publishOnce(ctx, { ...args, tags: [] }),
@@ -233,6 +237,7 @@ export const saveVariant = internalMutation({
       ...adapted,
       tags: source.tags,
       language: source.language,
+      sourceUrl: source.sourceUrl,
       parentId: source.parentId ?? source._id,
     });
   },
@@ -295,6 +300,7 @@ export const details = internalQuery({
     v.object({
       isPublic: v.boolean(),
       talk: v.array(v.object(talkFields)),
+      sourceUrl: v.optional(v.string()),
       original: v.union(
         v.object({ recipeId: v.id("recipes"), title: v.string() }),
         v.null(),
@@ -318,6 +324,7 @@ export const details = internalQuery({
       .take(10);
     return {
       isPublic: recipe.visibility === "public",
+      ...(recipe.sourceUrl !== undefined && { sourceUrl: recipe.sourceUrl }),
       talk: talks
         .filter(({ owner }) => owner === OWNER)
         .flatMap(({ lines }) => lines),

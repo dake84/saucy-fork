@@ -32,15 +32,19 @@ import {
   parseProductPhotoInput,
 } from "./dishPhotoPrompt";
 import { kitchenLimiter, type PaidService } from "./kitchenLimits";
+import { readPage } from "./link";
 import { Refusal, REFUSAL_SENTENCE, type Caller } from "./model";
 import { reportError } from "./monitoring";
 import {
   adaptIdeas,
+  Copied,
   findDirections,
   importRecipe,
+  isRecipePage,
   readHousehold,
   readPhoto,
   refine,
+  rewritePage,
   suggest,
 } from "./plan";
 import {
@@ -48,6 +52,7 @@ import {
   parseDirectionsRequest,
   nothingRead,
   parseHousehold,
+  parseLinkRequest,
   parsePhoto,
   parseReading,
   parseRefineRequest,
@@ -56,6 +61,7 @@ import {
   parseTalk,
   ABOUT_LENGTH,
   type Household,
+  type ImportAnswer,
 } from "./planning";
 import type { writeKindValidator } from "./schema";
 
@@ -161,6 +167,7 @@ const used: Record<DemoKind, string> = {
   voice: "voice time is used up",
   speech: "spoken answers are used up",
   claude: "AI requests are used up",
+  link: "link imports are used up",
 };
 
 /** "in 5 h 12 min", rounded up. */
@@ -415,6 +422,24 @@ function parseFinishRequest(body: unknown): FinishRequest | null {
   return { sessionId, recipeId, recipe, notes, draft };
 }
 
+/** One request that was counted before, so that `ask` does not count it again. */
+async function countedClaude(
+  ctx: ActionCtx,
+  cook: Cook,
+  apiKey: string,
+): Promise<Caller> {
+  const claude = claudeFor(ctx, cook, apiKey);
+  await claude.beforeCall?.();
+  let counted = true;
+  return {
+    apiKey,
+    beforeCall: async () => {
+      if (!counted) await claude.beforeCall?.();
+      counted = false;
+    },
+  };
+}
+
 /** Streams Claude's answer as one JSON event per line. */
 const chat = httpAction(async (ctx, request) => {
   const cook = await admit(ctx, "chat");
@@ -425,20 +450,12 @@ const chat = httpAction(async (ctx, request) => {
   if (!chatRequest) return fail(400, "Invalid request");
 
   // The first call is counted here, so a used up limit is a plain 429.
-  const claude = claudeFor(ctx, cook, apiKey);
+  let counting: Caller;
   try {
-    await claude.beforeCall?.();
+    counting = await countedClaude(ctx, cook, apiKey);
   } catch (error) {
     return failedCall(error, request);
   }
-  let counted = true;
-  const counting: Caller = {
-    apiKey,
-    beforeCall: async () => {
-      if (!counted) await claude.beforeCall?.();
-      counted = false;
-    },
-  };
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -538,12 +555,13 @@ const save = httpAction(async (ctx, request) => {
   const suggestion = parseSuggestion(body);
   const talk = parseTalk(body?.talk);
   if (!suggestion || !talk) return fail(400, "Invalid request");
-  const { recipe, minutes } = suggestion;
+  const { recipe, minutes, sourceUrl } = suggestion;
   await recordWrite(ctx, "recipe");
   const recipeId = await ctx.runMutation(internal.kitchen.saveRecipe, {
     recipe,
     minutes,
     talk,
+    sourceUrl,
   });
   return Response.json({ recipeId }, { headers: cors });
 });
@@ -748,6 +766,60 @@ const planning = <T>(
     }
   });
 
+/** Tells the app whether links can be read here, which needs both keys. */
+const links = httpAction(async (ctx) => {
+  const cook = await signedIn(ctx);
+  if (cook instanceof Response) return cook;
+  const available = !!env.FIRECRAWL_API_KEY && !!env.ANTHROPIC_API_KEY;
+  return Response.json({ available }, { headers: cors });
+});
+
+/**
+ * Makes a recipe of the cook's own from the page behind a link. Nothing is
+ * stored: the answer is a suggestion like any other, with its source.
+ */
+const importLink = httpAction(async (ctx, request) => {
+  const cook = await admit(ctx, "chat");
+  if (cook instanceof Response) return cook;
+  const apiKey = env.ANTHROPIC_API_KEY;
+  const firecrawlKey = env.FIRECRAWL_API_KEY;
+  if (!apiKey || !firecrawlKey) return fail(503, "Links are not set up here.");
+  const body: unknown = await request.json().catch(() => null);
+  const input = parseLinkRequest(body);
+  if (!input) return fail(422, "This link cannot be imported.");
+  if (cook.owner) {
+    const limited = await ownerLimit(ctx, "link");
+    if (limited) return limited;
+  }
+  const nothing: ImportAnswer = { choices: [], suggestion: null };
+  try {
+    // Counted before the page is read, which is paid for.
+    if (!cook.owner) await spend(ctx, cook.userId, "link", 1);
+    const claude = await countedClaude(ctx, cook, apiKey);
+    const page = await readPage(firecrawlKey, input.url);
+    if (!page) return fail(422, "This page could not be read.");
+    if (!(await isRecipePage(claude, page))) {
+      return Response.json(nothing, { headers: cors });
+    }
+    const suggestion = await rewritePage(
+      claude,
+      page,
+      input,
+      await householdOf(ctx, cook, body),
+    );
+    const answer: ImportAnswer = {
+      choices: [],
+      suggestion: { ...suggestion, sourceUrl: input.url },
+    };
+    return Response.json(answer, { headers: cors });
+  } catch (error) {
+    if (error instanceof Copied) {
+      return fail(422, "No recipe in new words came out of this page.");
+    }
+    return failedCall(error, request);
+  }
+});
+
 const MAX_BASE64_LENGTH = Math.ceil((MAX_SOURCE_IMAGE_BYTES * 4) / 3) + 16;
 
 function parseSourceImage(
@@ -918,6 +990,8 @@ for (const [path, handler] of [
   ["/delete", remove],
   ["/household", household],
   ["/household/save", saveHousehold],
+  ["/links", links],
+  ["/import-link", importLink],
   // The photo is only read. It is not stored.
   ["/look", planning(parsePhoto, readPhoto)],
   [

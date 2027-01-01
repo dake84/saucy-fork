@@ -25,12 +25,15 @@ const limiter = new RateLimiter(components.rateLimiter, {
   "demo:speech:everyone": daily(DEMO_LIMITS.speech.everyone),
   "demo:claude:account": daily(DEMO_LIMITS.claude.account),
   "demo:claude:everyone": daily(DEMO_LIMITS.claude.everyone),
+  "demo:link:account": daily(DEMO_LIMITS.link.account),
+  "demo:link:everyone": daily(DEMO_LIMITS.link.everyone),
 });
 
 const kindValidator = v.union(
   v.literal("voice"),
   v.literal("speech"),
   v.literal("claude"),
+  v.literal("link"),
 );
 
 /** What is left today: the less of the account's own and everyone's. */
