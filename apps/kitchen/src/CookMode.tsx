@@ -33,6 +33,9 @@ import { StepHeader, StepScreen } from "./cook/StepScreen";
 import { useConversation } from "./cook/useConversation";
 import { useTimers } from "./cook/useTimers";
 import { useWakeLock } from "./cook/useWakeLock";
+import { DishPhoto } from "./home/DishPhoto";
+import { OwnPhoto } from "./home/OwnPhoto";
+import { usePhotos } from "./home/usePhotos";
 import type { Start } from "./route";
 import { HttpError, post } from "./voice/api";
 import { matchCommand } from "./voice/commands";
@@ -87,6 +90,9 @@ export default function CookMode({
   const [saving, setSaving] = useState<"no" | "yes" | "failed" | "refused">(
     "no",
   );
+
+  /** The version the saved cooking belongs to. */
+  const [savedId, setSavedId] = useState<string>();
 
   const conversation = useConversation({
     state: () => {
@@ -208,7 +214,7 @@ export default function CookMode({
       // Sent again if something was added meanwhile. The last one counts.
       do {
         sent = latest.current;
-        await post(
+        const response = await post(
           "/finish",
           {
             sessionId: sent.id,
@@ -219,6 +225,11 @@ export default function CookMode({
           },
           AbortSignal.timeout(20_000),
         );
+        // Missing from a backend that takes no photos of dishes.
+        const answer = (await response.json().catch(() => null)) as {
+          recipeId?: string | null;
+        } | null;
+        setSavedId(answer?.recipeId ?? undefined);
       } while (isClosing() && !sameResult(sent, latest.current));
       setSaving("no");
       // The cook may have gone back to a step and saves again later.
@@ -465,7 +476,11 @@ export default function CookMode({
               />
             )}
             {phase === "saved" && (
-              <SavedScreen changed={changed} notes={notes} draft={draft} />
+              <SavedScreen changed={changed} notes={notes} draft={draft}>
+                {savedId && (
+                  <SavedPhoto recipeId={savedId} onSignIn={onSignIn} />
+                )}
+              </SavedScreen>
             )}
           </div>
         </Scrollable>
@@ -544,6 +559,28 @@ export default function CookMode({
           </div>
         </Scrollable>
       </footer>
+    </div>
+  );
+}
+
+/** The dish that was just cooked, with the offer to photograph it. */
+function SavedPhoto({
+  recipeId,
+  onSignIn,
+}: {
+  recipeId: string;
+  onSignIn: () => void;
+}) {
+  const photo = usePhotos([recipeId])[recipeId];
+  return (
+    <div className="mt-8 grid gap-6">
+      <DishPhoto
+        photo={photo}
+        alt="The finished dish"
+        sizes="(min-width: 768px) 720px, 100vw"
+        className="aspect-[4/3] w-full sm:aspect-video"
+      />
+      <OwnPhoto recipeId={recipeId} onSignIn={onSignIn} />
     </div>
   );
 }

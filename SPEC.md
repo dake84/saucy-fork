@@ -40,6 +40,13 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
 
 - **Link-Import** mit Firecrawl: Link schicken → Rezeptentwurf.
 - **Gerichtfotos:** eigenes Foto nach dem Kochen; ohne eigenes Foto erzeugt die App ein Bild über treg.
+  - Eigenes Foto: Der Koch fotografiert sein Gericht oder wählt ein Bild aus, in der Rezeptansicht oder nach
+    dem Speichern eines Kochvorgangs, also auch ohne Cook Mode; angeboten wird das nur bei veröffentlichten Rezepten. Es gehört genau zu der gekochten Fassung (auch
+    einer Variante), ersetzt deren Foto und ist mit dem Rezept öffentlich; das steht vor dem Hochladen dabei.
+    Die KI überarbeitet es nicht, es trägt kein „AI image“. Nur der Besitzer kann hochladen
+    (`POST /api/dish-photo`), höchstens 12 MB, nur JPEG, PNG oder WebP, beides auf dem Server geprüft. Größere
+    Bilder und andere Formate rechnet die App vorher in JPEG um. Schlägt das Hochladen fehl, bleibt das alte Foto.
+    Nicht in Version 1: mehrere Fotos je Gericht, Bildbearbeitung, Fotos von Besuchern.
   - Modell: GPT Image 2.5 Flare (`reapi.image-gen.gpt-image-2-5`, `gpt-image-2.5-flare-official`, 1024×1024,
     Qualität medium). Ein eigenes Foto geht als kurzlebige öffentliche Kopie ohne Metadaten (kein
     Standort, keine Gerätedaten) an den Anbieter; sie wird nach der Erzeugung gelöscht, auch bei Fehler oder
@@ -63,9 +70,9 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
   - Maschinenlesbarer Vermerk: Jede WebP-Fassung eines erzeugten Fotos trägt in XMP
     `Iptc4xmpExt:DigitalSourceType` (`trainedAlgorithmicMedia`; aus einem eigenen Foto
     `compositeWithTrainedAlgorithmicMedia`), Credit „Saucy Fork“ und eine kurze Beschreibung, sonst keine
-    Metadaten. Eigene Fotos bekommen keinen Vermerk; Rohbild und Ausgangsfoto bleiben unverändert.
+    Metadaten. Unbearbeitet gezeigte eigene Fotos bekommen keinen Vermerk; Rohbild und Ausgangsfoto bleiben unverändert.
   - Rohbilder werden gespeichert (das erzeugte Bild, weil die Ergebnis-URL des Anbieters abläuft, und das
-    eigene Foto, aus dem es entstand), aber nie ausgeliefert: Keine öffentliche Query gibt URL oder ID zurück.
+    eigene Foto, aus dem es entstand, oder das unbearbeitet gezeigte eigene Foto), aber nie ausgeliefert: Keine öffentliche Query gibt URL oder ID zurück.
   - Ausgeliefert werden WebP-Fassungen in mehreren Breiten (bis 480, 800 und 1200 px) ohne EXIF-Daten (Ort, Gerät),
     auf dem Server erzeugt. Wird ein Bild ersetzt oder gelöscht, verschwinden alle seine Dateien.
   - Token `TREG_TOKEN` nur in Convex. In der Demo wird nichts erzeugt.

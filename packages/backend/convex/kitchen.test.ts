@@ -206,6 +206,7 @@ describe("saving", () => {
 
     const details = await post(t, "/details", { recipeId });
     expect(await details.json()).toEqual({
+      takesPhoto: true,
       isPublic: true,
       talk,
       original: null,

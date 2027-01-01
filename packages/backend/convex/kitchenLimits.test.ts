@@ -51,6 +51,7 @@ const paths = [
   "/refine",
   "/transcript",
   "/product-photo",
+  "/dish-photo",
 ];
 
 describe("the kitchen routes", () => {

@@ -66,7 +66,11 @@ export const record = internalMutation({
     notes: v.array(v.string()),
     draft: v.union(v.object(recipeFields), v.null()),
   },
-  returns: v.null(),
+  /**
+   * The version that was cooked, so that the app can give it a photo. Null if
+   * it is not published, as no page would show one.
+   */
+  returns: v.union(v.id("recipes"), v.null()),
   handler: async (ctx, args) => {
     const { sessionId, recipe, notes, draft } = args;
     const recorded = await ctx.db
@@ -143,6 +147,7 @@ export const record = internalMutation({
     else {
       await ctx.db.insert("cookings", { owner: OWNER, sessionId, ...cooking });
     }
-    return null;
+    const kept = await ctx.db.get("recipes", recipeId);
+    return kept?.visibility === "public" ? recipeId : null;
   },
 });
