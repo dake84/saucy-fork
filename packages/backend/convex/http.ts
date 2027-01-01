@@ -21,7 +21,6 @@ import {
   type ChatRequest,
   type ChatTurn,
   type CookEvent,
-  type CookRecipe,
   type FinishRequest,
   type TranscriptLine,
   type TranscriptRequest,
@@ -49,6 +48,7 @@ import {
 } from "./plan";
 import {
   MAX_DISH_PHOTO_BYTES,
+  englishOf,
   parseDirectionsRequest,
   nothingRead,
   parseHousehold,
@@ -63,6 +63,7 @@ import {
   type Household,
   type ImportAnswer,
 } from "./planning";
+import { isSpeech, LINES, voiceSettings } from "./speech";
 import type { writeKindValidator } from "./schema";
 
 const cors = {
@@ -94,8 +95,16 @@ const report = (error: unknown, request: Request) =>
 class LimitReached extends Error {}
 
 /** The answer when a call to Claude brought nothing. */
-async function failedCall(error: unknown, request: Request): Promise<Response> {
-  if (error instanceof Refusal) return fail(422, REFUSAL_SENTENCE);
+async function failedCall(
+  error: unknown,
+  request: Request,
+  /** Says in which language a refusal is to be worded. */
+  body?: unknown,
+): Promise<Response> {
+  if (error instanceof Refusal) {
+    const { language } = englishOf(body);
+    return fail(422, language ? LINES[language].refusal : REFUSAL_SENTENCE);
+  }
   if (error instanceof LimitReached) return fail(429, error.message);
   console.error(error);
   await report(error, request);
@@ -301,7 +310,8 @@ const MAX_SPOKEN = 2000;
 
 /**
  * Speaks one piece of text for a guest, as raw 16 bit PCM at 24 kHz. The text
- * passes through here, so its length is counted before it is paid for.
+ * passes through here, so its length is counted before it is paid for. Without
+ * a language it is spoken as German.
  */
 const speak = httpAction(async (ctx, request) => {
   const cook = await signedIn(ctx);
@@ -311,9 +321,16 @@ const speak = httpAction(async (ctx, request) => {
   if (!key) return fail(503, "ASSEMBLYAI_API_KEY is not set");
   const body = (await request.json().catch(() => null)) as {
     text?: unknown;
+    language?: unknown;
   } | null;
   const text = body?.text;
-  if (typeof text !== "string" || !text.trim() || text.length > MAX_SPOKEN) {
+  const language = body?.language === undefined ? "german" : body.language;
+  if (
+    typeof text !== "string" ||
+    !text.trim() ||
+    text.length > MAX_SPOKEN ||
+    !isSpeech(language)
+  ) {
     return fail(400, "Invalid request");
   }
   try {
@@ -326,9 +343,7 @@ const speak = httpAction(async (ctx, request) => {
     headers: { Authorization: key, "Content-Type": "application/json" },
     body: JSON.stringify({
       text,
-      voice_id: "aai-ilja",
-      model_id: "assemblyai-tts-1-1",
-      language: "german",
+      ...voiceSettings(language),
       sample_rate: 24000,
       encoding: "pcm_s16le",
     }),
@@ -378,6 +393,7 @@ function parseChatRequest(body: unknown): ChatRequest | null {
     changed,
     proposal,
     timers: timers as ChatRequest["timers"],
+    ...englishOf(b),
   };
 }
 
@@ -600,7 +616,8 @@ const householdOf = async (
 
 /**
  * A recipe as a suggestion to change, with wishes to tap. The owner names one of
- * theirs. A guest names a published one, or sends one that their browser keeps.
+ * theirs. A guest names a published one, or sends one that their browser keeps,
+ * or both: the translation they read and the recipe it belongs to.
  */
 const adapt = httpAction(async (ctx, request) => {
   const cook = await admit(ctx, "chat");
@@ -612,16 +629,18 @@ const adapt = httpAction(async (ctx, request) => {
     recipe?: unknown;
   } | null;
   const sent = cook.owner ? null : parseRecipe(body?.recipe);
-  let found: { recipe: CookRecipe; minutes: number | null } | null;
-  if (sent) found = { recipe: sent, minutes: null };
-  else {
-    const recipeId = body?.recipeId;
-    if (!isRecipeId(recipeId)) return fail(400, "Invalid request");
-    found = await ctx.runQuery(internal.kitchen.toAdapt, {
-      recipeId,
-      publicOnly: !cook.owner,
-    });
-  }
+  const recipeId = body?.recipeId;
+  if (!sent && !isRecipeId(recipeId)) return fail(400, "Invalid request");
+  const stored = isRecipeId(recipeId)
+    ? await ctx.runQuery(internal.kitchen.toAdapt, {
+        recipeId,
+        publicOnly: !cook.owner,
+      })
+    : null;
+  // A guest who reads a translation sends it along. The time stays the stored one.
+  const found = sent
+    ? { recipe: sent, minutes: stored?.minutes ?? null }
+    : stored;
   if (!found) return fail(404, "There is no such recipe");
   try {
     const { minutes, ideas } = await adaptIdeas(
@@ -634,7 +653,7 @@ const adapt = httpAction(async (ctx, request) => {
       { headers: cors },
     );
   } catch (error) {
-    return failedCall(error, request);
+    return failedCall(error, request, body);
   }
 });
 
@@ -762,7 +781,7 @@ const planning = <T>(
         headers: cors,
       });
     } catch (error) {
-      return failedCall(error, request);
+      return failedCall(error, request, body);
     }
   });
 
@@ -816,7 +835,7 @@ const importLink = httpAction(async (ctx, request) => {
     if (error instanceof Copied) {
       return fail(422, "No recipe in new words came out of this page.");
     }
-    return failedCall(error, request);
+    return failedCall(error, request, body);
   }
 });
 

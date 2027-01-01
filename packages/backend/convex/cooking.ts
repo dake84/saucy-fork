@@ -1,4 +1,5 @@
 /** The recipe while it is being cooked. Shared by cook mode and the backend. */
+import type { Speech } from "./speech";
 
 export type Ingredient = { name: string; amount: string };
 export type StepTimer = { label: string; minutes: number };
@@ -41,6 +42,8 @@ export type ChatRequest = {
   changed: boolean;
   proposal: Change | null;
   timers: { label: string; secondsLeft: number }[];
+  /** What is spoken by default. German without it. */
+  language?: Speech;
 };
 
 export type FinishRequest = {

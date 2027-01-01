@@ -4,6 +4,13 @@ import {
   type CookEvent,
   type CookRecipe,
 } from "@saucy-fork/backend/cooking";
+import {
+  amountsAloud,
+  languageCode,
+  languageExtra,
+  LINES,
+  type Speech,
+} from "@saucy-fork/backend/speech";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SignInFor } from "./AccountGate";
 import { useAccount, type Role } from "./account";
@@ -41,33 +48,12 @@ import { OwnPhoto } from "./home/OwnPhoto";
 import { usePhotos } from "./home/usePhotos";
 import { keepNotes, keepRecipe, localId, NotKept, removeRecipe } from "./here";
 import type { Start } from "./route";
+import { useRecipeSpeech } from "./useViewerSpeech";
 import { useVoiceLeft } from "./voice/allowance";
 import { HttpError, post } from "./voice/api";
 import { matchCommand } from "./voice/commands";
 
-// What the app says without asking Claude. The voice is a German one.
-const lines = {
-  changed: "Geändert.",
-  unchanged: "Bleibt, wie es ist.",
-  closing: "Fertig, guten Appetit. Was machst du beim nächsten Mal anders?",
-  timer: (label: string) => `Der Timer ${label} ist fertig.`,
-};
-
 const MAX_NOTES = 20;
-
-// The voice reads "EL" letter by letter.
-const units: Record<string, string> = {
-  EL: "Esslöffel",
-  TL: "Teelöffel",
-  g: "Gramm",
-};
-
-const amountsAloud = ({ ingredients, steps }: CookRecipe, step: number) =>
-  ingredients
-    .filter(({ name }) => steps[step].uses.includes(name))
-    .map(({ name, amount }) => `${amount} ${name}`)
-    .join(", ")
-    .replace(/(?<![\p{L}\d])(EL|TL|g)(?!\p{L})/gu, (unit) => units[unit]);
 
 const isRinging = (timer: Timer) => timer.endsAt <= Date.now();
 
@@ -89,6 +75,8 @@ export default function CookMode({
   const { phase, step, original, recipe, proposal } = session;
   const { timers, notes, draft } = session;
   const changed = isChanged(session);
+  const speech = useRecipeSpeech(session.language);
+  const lines = LINES[speech];
   const [typing, setTyping] = useState(false);
   const [backwards, setBackwards] = useState(false);
   const [pressing, setPressing] = useState(false);
@@ -112,6 +100,7 @@ export default function CookMode({
         recipe: now.recipe,
         changed: isChanged(now),
         proposal: now.proposal,
+        ...languageExtra(speech),
         timers: now.timers.map(({ label, endsAt }) => ({
           label,
           secondsLeft: Math.round((endsAt - Date.now()) / 1000),
@@ -119,16 +108,23 @@ export default function CookMode({
       };
     },
     voice: role === "visitor" ? "none" : role,
+    speech,
     // Only the owner's talk is kept as text.
     sessionId: () => (role === "owner" ? latest.current.id : null),
     topic: () => {
       const { title, ingredients, steps } = latest.current.recipe;
+      const german = speech === "german";
       return {
-        prompt: `Jemand kocht am Herd „${title}“ und spricht mit der Koch-App: über Schritte, Mengen, Zutaten, Timer und Änderungen am Rezept.`,
+        speech,
+        prompt: german
+          ? `Jemand kocht am Herd „${title}“ und spricht mit der Koch-App: über Schritte, Mengen, Zutaten, Timer und Änderungen am Rezept.`
+          : `Someone is cooking “${title}” and talks to the cooking app about steps, amounts, ingredients, timers and changes to the recipe.`,
         keyterms: [
           ...ingredients.map(({ name }) => name),
           ...steps.flatMap(({ timer }) => (timer ? [timer.label] : [])),
-          ...["weiter", "zurück", "nochmal", "Timer"],
+          ...(german
+            ? ["weiter", "zurück", "nochmal", "Timer"]
+            : ["next", "back", "repeat", "timer"]),
         ],
       };
     },
@@ -154,7 +150,7 @@ export default function CookMode({
   function repeatStep() {
     const { recipe, step } = latest.current;
     readStep();
-    const amounts = amountsAloud(recipe, step);
+    const amounts = amountsAloud(recipe, step, speech);
     if (amounts) say(`${amounts}.`);
   }
 
@@ -217,18 +213,30 @@ export default function CookMode({
 
   /** A guest's cooking stays in this browser. */
   function keepHere() {
-    const { id, recipeId, original, recipe, notes, draft, sourceUrl } =
-      latest.current;
+    const {
+      id,
+      recipeId,
+      original,
+      recipe,
+      notes,
+      draft,
+      sourceUrl,
+      language,
+    } = latest.current;
     const version = localId(id);
     const changed = !sameRecipe(recipe, original);
     try {
       if (changed) {
-        keepRecipe(recipe, null, recipeId, version, sourceUrl);
+        keepRecipe(recipe, null, recipeId, version, sourceUrl, language);
       }
       // The changes were taken back after the version had been saved.
       else removeRecipe(version);
       if (notes.length > 0) keepNotes(changed ? version : recipeId, notes);
-      if (draft) keepRecipe(draft, null, null, `${version}_idea`);
+      // Claude writes an idea in the language it speaks.
+      if (draft) {
+        const id = `${version}_idea`;
+        keepRecipe(draft, null, null, id, undefined, languageCode(speech));
+      }
     } catch (cause) {
       if (!(cause instanceof NotKept)) throw cause;
       setNotKept(cause.message);
@@ -343,9 +351,9 @@ export default function CookMode({
   const announces = role === "owner" || listening;
   const announce = useCallback(
     (label: string) => {
-      if (announces) say(lines.timer(label));
+      if (announces) say(LINES[speech].timer(label));
     },
-    [announces, say],
+    [announces, say, speech],
   );
   const now = useTimers(
     timers,
@@ -402,7 +410,7 @@ export default function CookMode({
       const answer = (accept: boolean) => {
         // A tap meant for Next must not accept a change that just came up.
         if (Date.now() - proposedAt < 800) return;
-        answerProposal(accept, accept ? "Ja" : "Nein", listening);
+        answerProposal(accept, accept ? lines.yes : lines.no, listening);
       };
       return {
         left: { label: "No", run: () => answer(false) },
@@ -608,6 +616,7 @@ export default function CookMode({
             {phase === "ingredients" && (
               <StartButtons
                 role={role}
+                speech={speech}
                 start={ai ? start : "steps"}
                 step={begun ? step : null}
                 onBegin={begin}
@@ -663,13 +672,14 @@ function SavedPhoto({
 }
 
 /** What happens to the words, which differs for the owner's kitchen. */
-function about(role: Role, start: Start | undefined) {
+function about(role: Role, start: Start | undefined, speech: Speech) {
   const kept =
     role === "owner"
       ? "kept as text for 30 days, and with a version you change. Only you see it."
       : "sent to the AI to answer you, and not kept.";
   if (start === "talk") {
-    return `Turns on sound and microphone. Say “weiter”, “zurück” or just ask. What is said is ${kept}`;
+    const words = speech === "german" ? "“weiter”, “zurück”" : "“next”, “back”";
+    return `Turns on sound and microphone. Say ${words} or just ask. What is said is ${kept}`;
   }
   if (start === "steps") {
     return `The microphone stays off, you tap through the steps. What you ask is ${kept}`;
@@ -680,12 +690,14 @@ function about(role: Role, start: Start | undefined) {
 /** The one start chosen at the dish, or both where nothing was chosen yet. */
 function StartButtons({
   role,
+  speech,
   start,
   step,
   onBegin,
   onReset,
 }: {
   role: Role;
+  speech: Speech;
   start: Start | undefined;
   /** Where cooking goes on, or null if it has not begun. */
   step: number | null;
@@ -734,7 +746,7 @@ function StartButtons({
             Start over
           </button>
         ) : role === "visitor" ? null : (
-          about(role, start)
+          about(role, start, speech)
         )}
       </p>
       {role === "visitor" && (

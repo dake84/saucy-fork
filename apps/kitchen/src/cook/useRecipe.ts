@@ -5,6 +5,7 @@ import { useQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount } from "../account";
+import { useViewerSpeech } from "../useViewerSpeech";
 import { isHere, useHere } from "../here";
 import { HttpError, post } from "../voice/api";
 
@@ -14,24 +15,32 @@ type Published = NonNullable<FunctionReturnType<typeof api.site.recipe>>;
 /**
  * Loads the recipe of an id, null for the sample. The owner gets their own
  * ones, drafts too. Everyone else gets what is published, which `published`
- * holds with its variants, and what their browser keeps.
+ * holds with its variants, and what their browser keeps. Who reads English
+ * gets the translation where there is one.
  */
 export function useRecipe(recipeId: string | null) {
   const { role } = useAccount();
   const here = useHere();
   const local = recipeId !== null && isHere(recipeId);
   const owns = role === "owner";
-  const kept = local
-    ? here.recipes.find(({ id }) => id === recipeId)?.recipe
+  const saved = local
+    ? here.recipes.find(({ id }) => id === recipeId)
     : undefined;
+  const kept = saved?.recipe;
+  const english = useViewerSpeech() === "english";
 
   const asked = !owns && !local ? recipeId : null;
   const queries = useMemo(
     (): Parameters<typeof useQueries>[0] =>
       asked === null
         ? {}
-        : { found: { query: api.site.recipe, args: { recipeId: asked } } },
-    [asked],
+        : {
+            found: {
+              query: api.site.recipe,
+              args: { recipeId: asked, ...(english && { lang: "en" }) },
+            },
+          },
+    [asked, english],
   );
   const found = useQueries(queries).found as
     Published | Error | null | undefined;
@@ -94,6 +103,8 @@ export function useRecipe(recipeId: string | null) {
             ? ("connection" as const)
             : problem,
   };
+  /** Of the recipe as shown, where it is known. */
+  const language = local ? saved?.language : published?.language;
   // `attempt` lets what is loaded next to the recipe be tried again with it.
-  return { ...result, published, retry, attempt };
+  return { ...result, language, published, retry, attempt };
 }

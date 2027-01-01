@@ -8,6 +8,7 @@ import type { Doc } from "./_generated/dataModel";
 import { DEMO_LIMITS } from "./demoLimits";
 import { COOKING_ONLY, REFUSAL_SENTENCE } from "./model";
 import { api } from "./_generated/api";
+import { LINES } from "./speech";
 import schema from "./schema";
 
 // What Claude answers, one entry per request, and what it was asked.
@@ -452,6 +453,128 @@ describe("the voice of the demo", () => {
     expect(paid).not.toHaveBeenCalled();
     // The owner has the speech socket.
     expect((await owner(t, "/speak", { text })).status).toBe(403);
+  });
+});
+
+describe("the language a guest hears", () => {
+  const spoken = () => JSON.parse(paid.mock.calls.at(-1)![1]!.body as string);
+
+  it("speaks German as before without a language", async () => {
+    const t = setup();
+    for (const extra of [{}, { language: "german" }]) {
+      const response = await guest(t, "/speak", { text: "Hallo.", ...extra });
+      expect(response.status).toBe(200);
+      expect(spoken()).toEqual({
+        text: "Hallo.",
+        voice_id: "aai-ilja",
+        model_id: "assemblyai-tts-1-1",
+        language: "german",
+        sample_rate: 24000,
+        encoding: "pcm_s16le",
+      });
+    }
+  });
+
+  it("speaks English with an English voice", async () => {
+    const body = { text: "Hello.", language: "english" };
+    expect((await guest(setup(), "/speak", body)).status).toBe(200);
+    expect(spoken()).toMatchObject({
+      voice_id: "aai-kyla",
+      language: "english",
+    });
+  });
+
+  it("refuses any other language and pays nothing", async () => {
+    const t = setup();
+    for (const language of ["french", "English", "en", "", null, 1, {}]) {
+      const response = await guest(t, "/speak", { text: "Salut.", language });
+      expect(response.status).toBe(400);
+    }
+    expect(paid).not.toHaveBeenCalled();
+  });
+
+  const chat = {
+    history: [{ role: "user", text: "Hi" }],
+    phase: "cooking",
+    step: 0,
+    notes: [],
+    recipe: content,
+    changed: false,
+    proposal: null,
+    timers: [],
+  };
+
+  it("tells Claude which language to fall back to", async () => {
+    const t = setup();
+    for (const [extra, expected] of [
+      [{}, "German by default"],
+      [{ language: "english" }, "English by default"],
+    ] as const) {
+      answer("Hi");
+      await (await guest(t, "/chat", { ...chat, ...extra })).text();
+      expect(claude.requests.at(-1)!.system).toContain(expected);
+    }
+    claude.answers.push({ stop_reason: "refusal", content: [] });
+    const refused = await guest(t, "/chat", { ...chat, language: "english" });
+    expect(await refused.text()).toContain("I cannot help with that");
+  });
+
+  it("declines in the language of the request", async () => {
+    const t = setup();
+    const recipeId = await add(t);
+    for (const [extra, expected] of [
+      [{}, REFUSAL_SENTENCE],
+      [{ language: "english" }, LINES.english.refusal],
+    ] as const) {
+      claude.answers.push({ stop_reason: "refusal", content: [] });
+      const response = await guest(t, "/adapt", { recipeId, ...extra });
+      expect(response.status).toBe(422);
+      expect(await response.text()).toBe(expected);
+    }
+  });
+
+  it("keeps the stored time of a recipe sent as its translation", async () => {
+    const t = setup();
+    const recipeId = await add(t, { minutes: 35 });
+    const draftId = await add(t, { minutes: 35, visibility: "draft" });
+    for (const [id, minutes] of [
+      [recipeId, 35],
+      [draftId, 12],
+    ] as const) {
+      answer({ minutes: 12, ideas: [] });
+      const response = await guest(t, "/adapt", {
+        recipeId: id,
+        recipe: { ...content, title: "Translated" },
+      });
+      expect(await response.json()).toMatchObject({
+        minutes,
+        recipe: { title: "Translated" },
+      });
+    }
+  });
+
+  it("has recipes written in English where nothing tells", async () => {
+    const t = setup();
+    const wanted = {
+      items: ["leek"],
+      buy: [],
+      said: "",
+      diet: "meat",
+      meals: "one",
+      portions: 2,
+      useUp: false,
+      today: "2027-01-01",
+      direction: { title: "Soup", note: "" },
+    };
+    const dish = { minutes: 20, recipe: content, ideas: [] };
+    for (const [extra, expected] of [
+      [{}, "If they give no hint, write German."],
+      [{ language: "english" }, "If they give no hint, write English."],
+    ] as const) {
+      answer({ offTopic: false, dishes: [dish] });
+      await guest(t, "/suggest", { ...wanted, ...extra });
+      expect(claude.requests.at(-1)!.system).toContain(expected);
+    }
   });
 });
 

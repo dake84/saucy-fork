@@ -14,6 +14,7 @@ import {
   type SuggestRequest,
   type Suggestion,
 } from "@saucy-fork/backend/planning";
+import { languageExtra, LINES, speechOf } from "@saucy-fork/backend/speech";
 import {
   useCallback,
   useEffect,
@@ -22,6 +23,7 @@ import {
   useState,
 } from "react";
 import { useAccount } from "../account";
+import { useViewerSpeech } from "../useViewerSpeech";
 import { householdExtra, keepRecipe, localId, NotKept } from "../here";
 import { HttpError, post } from "../voice/api";
 import { isFiller, matchCommand } from "../voice/commands";
@@ -55,24 +57,6 @@ export const TIMEOUT_MS = 120_000;
 /** Several taps on the switches are one question. */
 const SETTLE_MS = 900;
 const MAX_PHOTOS = 4;
-
-// The voice is a German one, like in cook mode.
-const lines = {
-  /** `mine` for the owner, whose dishes the matches are. */
-  directions: (own: string[], fresh: string[], mine: boolean) =>
-    [
-      own.length > 0 &&
-        `${mine ? "Von dir passt" : "Dazu passt"}: ${own.join(", ")}.`,
-      fresh.length > 0 &&
-        `${own.length > 0 ? "Oder neu" : "Meine Ideen"}: ${fresh.join(", ")}.`,
-      "Worauf hast du Lust?",
-    ]
-      .filter(Boolean)
-      .join(" "),
-  suggestion: ({ recipe, minutes }: Suggestion) =>
-    `Mein Vorschlag: ${recipe.title}, etwa ${minutes} Minuten.`,
-  suggestions: (count: number) => `Hier sind ${count} Gerichte zum Vorkochen.`,
-};
 
 /** What the cook reads when a request to the sous-chef brought nothing. */
 export function problemOf(
@@ -113,6 +97,14 @@ export function usePlanner({
 }) {
   const { now, add, step, writtenNow, setWritten } = store;
   const { role } = useAccount();
+  const viewer = useViewerSpeech();
+  /** A draft adapted from a German recipe goes on in German. */
+  const speechFor = (id: string | null) => {
+    const drafts = [...now().drafts, ...writtenNow()];
+    const draft = drafts.find((other) => other.id === id);
+    return speechOf(draft?.language, viewer);
+  };
+  const speech = speechFor(open);
   /** What stands in the field of the start page. */
   const [text, setText] = useState("");
   const [task, setTask] = useState<{ name: Task; you: string } | null>(null);
@@ -134,6 +126,7 @@ export function usePlanner({
   const heard = useRef<(text: string) => boolean>(() => true);
   const conversation = useConversation({
     voice: role === "visitor" ? "none" : role,
+    speech,
     sessionId: () => null,
     // Never called: every sentence is a command to the start page.
     state: () => {
@@ -142,8 +135,11 @@ export function usePlanner({
     onEvent: () => {},
     onCommand: (text) => heard.current(text),
     topic: () => ({
+      speech,
       prompt:
-        "Jemand steht vor dem Kühlschrank, zählt Zutaten mit Mengen auf und sagt der Koch-App, was für ein Gericht es werden soll.",
+        speech === "german"
+          ? "Jemand steht vor dem Kühlschrank, zählt Zutaten mit Mengen auf und sagt der Koch-App, was für ein Gericht es werden soll."
+          : "Someone stands at the fridge, names ingredients with their amounts and tells the cooking app what kind of dish it should be.",
       keyterms: [
         ...now().items,
         ...[...now().drafts, ...writtenNow()].flatMap((draft) =>
@@ -252,11 +248,20 @@ export function usePlanner({
   );
 
   const ask = useCallback(
-    async <T>(path: string, body: object, signal: AbortSignal) => {
-      const sent = { ...body, ...householdExtra(role) };
+    async <T>(
+      path: string,
+      body: object,
+      signal: AbortSignal,
+      speech = viewer,
+    ) => {
+      const sent = {
+        ...body,
+        ...languageExtra(speech),
+        ...householdExtra(role),
+      };
       return (await (await post(path, sent, signal)).json()) as T;
     },
-    [role],
+    [role, viewer],
   );
 
   /** Everything settled about the meal, as the backend wants it. */
@@ -300,8 +305,11 @@ export function usePlanner({
         if (!aloud) return;
         say(
           suggestions.length === 1
-            ? lines.suggestion(suggestions[0])
-            : lines.suggestions(suggestions.length),
+            ? LINES[viewer].suggestion(
+                suggestions[0].recipe.title,
+                suggestions[0].minutes,
+              )
+            : LINES[viewer].suggestions(suggestions.length),
         );
       },
       () => write(direction, aloud),
@@ -361,7 +369,7 @@ export function usePlanner({
         if (decided) write(found.directions[0], aloud);
         else if (aloud) {
           say(
-            lines.directions(
+            LINES[viewer].directions(
               found.matches.flatMap((match) => titleOf(match.recipeId)),
               found.directions.map(({ title }) => title),
               role === "owner",
@@ -483,7 +491,7 @@ export function usePlanner({
     void run(
       "refine",
       words,
-      (signal) => ask<RefineAnswer>("/refine", body, signal),
+      (signal) => ask<RefineAnswer>("/refine", body, signal, speechFor(id)),
       ({ answer, suggestion: result }) => {
         unsent.current = "";
         change(id, ({ versions, talk }) => ({
@@ -545,9 +553,15 @@ export function usePlanner({
         if (role !== "owner") {
           const { recipe, minutes, sourceUrl } = version.result;
           const id = localId();
-          return {
-            recipeId: keepRecipe(recipe, minutes, of ?? null, id, sourceUrl),
-          };
+          const recipeId = keepRecipe(
+            recipe,
+            minutes,
+            of ?? null,
+            id,
+            sourceUrl,
+            draft.language,
+          );
+          return { recipeId };
         }
         return await ask<{ recipeId: string }>(
           of ? "/save-variant" : "/save",

@@ -48,6 +48,8 @@ export type Draft = {
   talk: TalkLine[];
   /** The id of the recipe this one adapts, to be saved as a variant. */
   of?: string;
+  /** The language of the recipe it adapts, where that is known. */
+  language?: string;
 };
 
 /** One written apart from a list: when, and for which diet. */
@@ -143,7 +145,9 @@ function parseDraft(value: Draft): Draft | null {
   const talk = parseTalk(value.talk);
   if (typeof id !== "string" || typeof direction !== "string") return null;
   const of = typeof value.of === "string" ? value.of : undefined;
-  return versions && talk && { id, direction, versions, talk, of };
+  const language =
+    typeof value.language === "string" ? value.language : undefined;
+  return versions && talk && { id, direction, versions, talk, of, language };
 }
 
 const isCount = (value: unknown) => typeof value === "number" && value > 0;
@@ -345,10 +349,10 @@ export function usePlan() {
 
   /** Opens a saved recipe for changes. Returns the id of the new draft. */
   const adapt = useCallback(
-    (of: string, result: Suggestion) => {
+    (of: string, result: Suggestion, language?: string) => {
       const id = newId();
       const versions = plant({ wish: "", result, recipeId: null });
-      const draft = { id, of, direction: "", versions, talk: [] };
+      const draft = { id, of, direction: "", versions, talk: [], language };
       add(({ drafts }) => ({
         drafts: [...drafts, draft].slice(-MAX_DRAFTS),
       }));

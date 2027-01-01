@@ -22,7 +22,7 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
    - Zutatenfotos speichert die App nicht. Liste, Gesagtes und Vorschläge speichert sie höchstens 12 Stunden, nur auf dem Gerät; zum Antworten gehen sie an die KI.
    - Jedes Gericht öffnet als normales Rezept auf einer Seite, mit Mengen, Schritten, Timern und Notizen. Das reicht zum Kochen; der Kochmodus ist ein Zusatz. Dort lässt sich ein Rezept auch löschen.
 3. **Rezept speichern und forken.** Ein Fork ist eine Kopie mit Verweis auf das Original.
-4. **Kochmodus mit Gespräch** (freihändig, Deutsch). Am Gericht startet „Step by step“ (Mikrofon aus) oder „Talk“ (Mikrofon an); „Cook this“ auf der Rezeptseite öffnet das Gericht (`/kitchen/?read=<id>`). Im Gespräch zum Beispiel:
+4. **Kochmodus mit Gespräch** (freihändig, Deutsch oder Englisch, siehe „Sprache der Koch-App“). Am Gericht startet „Step by step“ (Mikrofon aus) oder „Talk“ (Mikrofon an); „Cook this“ auf der Rezeptseite öffnet das Gericht (`/kitchen/?read=<id>`). Im Gespräch zum Beispiel:
    - „Nenn mir den nächsten Schritt“
    - „Wie war das nochmal mit den Nudeln?“
    - „Wie könnten wir das jetzt verfeinern?“
@@ -105,7 +105,7 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Wochenplan,
   - Nachholen: `translate:backfill` (10 Rezepte je Lauf, höchstens 20, mehrfach ausführbar); mit
     `{"retranslate":true}` auch vorhandene Übersetzungen neu, jede einmal. Die alte bleibt, bis die neue
     geprüft ist. Ein Mensch startet sie.
-  - Die Koch-App zeigt Rezepte weiter in der Sprache, in der sie geschrieben sind.
+  - Welche Sprache die Koch-App zeigt, steht unter „Sprache der Koch-App“.
 - **Bewertungen und Kommentare** auf der Rezeptseite, nur mit Konto (WorkOS). Lesen geht ohne Konto.
 - Der Besitzer kann Kommentare löschen; dazu Spamschutz und Längenbegrenzung.
 - **Konto:** Anzeigename (zuerst ein erzeugter Küchenname wie „Smoky Paprika“), Sprache (Deutsch oder Englisch),
@@ -114,8 +114,19 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Wochenplan,
 - Auf der Rezeptseite dürfen Besucherkonten nur bewerten und kommentieren. Sprache und KI gibt es für sie nur in der Koch-App, als Demo.
 - Eine Bewertung gilt der einzelnen Version, nicht der Rezeptfamilie. Nur so lassen sich die Forks eines Gerichts nach Bewertung ordnen.
 
-Die Oberfläche der Koch-App ist Englisch. Gesprochen und getippt wird in beliebiger Sprache, zuerst getestet auf
-Deutsch.
+### Sprache der Koch-App
+
+Die Oberfläche der Koch-App ist Englisch. Gesprochen und getippt wird in beliebiger Sprache.
+
+- **Besitzer und deutsche Browser:** Rezepte in der Sprache, in der sie geschrieben sind; Stimme, Erkennungsvorzug,
+  feste Ansagen, Einheiten und die Standardsprache von Claude sind Deutsch.
+- **Alle anderen** (angemeldet oder nicht): veröffentlichte Rezepte auf Englisch, wenn es eine Übersetzung gibt,
+  sonst im Original. Stimme, Erkennungsvorzug (`en`), Ansagen, Einheiten und Claudes Standardsprache folgen dem
+  gezeigten Rezept: Deutsch nur bei einem deutschen Original ohne Übersetzung, sonst Englisch. Im Planer gilt
+  dasselbe; ohne gezeigtes Rezept ist es Englisch.
+- Das Beispielrezept ist deutsch und wird deutsch gesprochen.
+- Die Sprach-Route `/speak` nimmt `language` an, nur `german` oder `english`, ohne Angabe `german`.
+- Weitere Sprachen gibt es nicht.
 
 Die Rezeptseite gibt es ganz auf Deutsch (per du) und Englisch. Eine Sprachwahl gilt für Oberfläche und Rezepte
 und ist immer sichtbar. Beim ersten Besuch entscheidet die Sprache des Browsers (Deutsch bei Deutsch, sonst
@@ -148,7 +159,7 @@ geschrieben wurden.
 | Hosting               | Convex (`static-hosting`): Seite unter `/`, Koch-App unter `/kitchen/`  |
 | Login                 | WorkOS AuthKit                                                          |
 | Sprache → Text        | AssemblyAI Streaming (`assemblyai-stt-3-7-realtime-agent`)              |
-| Text → Sprache        | AssemblyAI TTS (`assemblyai-tts-1-1`, Stimme `aai-ilja`)                |
+| Text → Sprache        | AssemblyAI TTS (`assemblyai-tts-1-1`; `aai-ilja`, englisch `aai-kyla`)  |
 | LLM und Bilderkennung | Claude `claude-haiku-5-5` über `@anthropic-ai/sdk`                      |
 | Link-Import           | Firecrawl                                                               |
 | Fehler                | Sentry                                                                  |

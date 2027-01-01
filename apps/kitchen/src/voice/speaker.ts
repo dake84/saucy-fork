@@ -1,3 +1,8 @@
+import {
+  languageExtra,
+  voiceSettings,
+  type Speech,
+} from "@saucy-fork/backend/speech";
 import { assemblyToken, post } from "./api";
 
 const RATE = 24000;
@@ -10,6 +15,9 @@ const FORGET_AFTER = 5;
 export class Speaker {
   private audio = new AudioContext({ sampleRate: RATE });
   private socket?: Promise<WebSocket>;
+  /** The language of `socket`, and which one it is of all that were opened. */
+  private socketSpeech?: Speech;
+  private opened = 0;
   private playing = new Set<AudioBufferSourceNode>();
   private playhead = 0;
   private cancelling = false;
@@ -21,6 +29,7 @@ export class Speaker {
 
   private onError: (cause: unknown) => void;
   private onSpeaking: (milliseconds: number) => void;
+  private speech: () => Speech;
 
   /** The sentences of late, to recognize an echo of them. */
   spoken = "";
@@ -31,12 +40,15 @@ export class Speaker {
     onError: (cause: unknown) => void,
     /** Told how much speech is left whenever that changes. */
     onSpeaking: (milliseconds: number) => void,
+    /** Asked for each sentence, as another recipe may be on screen by then. */
+    speech: () => Speech,
     /** A guest gets no token, the server speaks each sentence for them. */
     overHttp = false,
   ) {
     this.overHttp = overHttp;
     this.onError = onError;
     this.onSpeaking = onSpeaking;
+    this.speech = speech;
   }
 
   get speaking() {
@@ -104,7 +116,11 @@ export class Speaker {
   private sayOverHttp(sentence: string) {
     const generation = this.generation;
     const { signal } = this.requests;
-    const audio = post("/speak", { text: sentence.slice(0, 2000) }, signal)
+    const body = {
+      text: sentence.slice(0, 2000),
+      ...languageExtra(this.speech()),
+    };
+    const audio = post("/speak", body, signal)
       .then((response) => response.arrayBuffer())
       .then(
         (buffer) => ({ buffer }),
@@ -145,20 +161,32 @@ export class Speaker {
     void this.audio.close();
   }
 
-  // The server closes idle sessions, so connect again whenever needed.
+  // The server closes idle sessions, so connect again whenever needed. A
+  // session speaks one language, so another one needs a new session.
   private connect(): Promise<WebSocket> {
-    this.socket ??= this.open().catch((error: unknown) => {
+    const speech = this.speech();
+    if (this.socket && this.socketSpeech !== speech) {
+      void this.socket.then(
+        (socket) => socket.close(),
+        () => {},
+      );
       this.socket = undefined;
-      throw error;
-    });
+      this.cancelling = false;
+    }
+    if (!this.socket) {
+      this.socketSpeech = speech;
+      const id = ++this.opened;
+      this.socket = this.open(speech, id).catch((error: unknown) => {
+        if (id === this.opened) this.socket = undefined;
+        throw error;
+      });
+    }
     return this.socket;
   }
 
-  private async open(): Promise<WebSocket> {
+  private async open(speech: Speech, id: number): Promise<WebSocket> {
     const query = new URLSearchParams({
-      voice_id: "aai-ilja",
-      model_id: "assemblyai-tts-1-1",
-      language: "german",
+      ...voiceSettings(speech),
       sample_rate: String(RATE),
       encoding: "pcm_s16le",
       token: (await assemblyToken("tts")).token,
@@ -166,6 +194,8 @@ export class Speaker {
     const socket = new WebSocket(`wss://tts.us.assemblyai.com/v1/ws?${query}`);
     return new Promise((resolve, reject) => {
       socket.onmessage = (event) => {
+        // Of a session that another one has replaced.
+        if (id !== this.opened) return;
         const message = JSON.parse(event.data as string) as {
           type: string;
           audio?: string;
@@ -183,8 +213,10 @@ export class Speaker {
         }
       };
       socket.onclose = () => {
-        this.socket = undefined;
-        this.cancelling = false;
+        if (id === this.opened) {
+          this.socket = undefined;
+          this.cancelling = false;
+        }
         reject(new Error("Speech output closed"));
       };
     });

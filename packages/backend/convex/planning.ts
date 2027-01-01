@@ -1,4 +1,5 @@
 import { isTexts, parseRecipe, type CookRecipe } from "./cooking";
+import type { Speech } from "./speech";
 
 /** Finding a dish before cooking. Shared by the start page and the backend. */
 
@@ -36,7 +37,8 @@ export type Suggestion = {
 
 export type TalkLine = { role: "user" | "assistant"; text: string };
 
-export type Photo = { mimeType: string; data: string };
+/** `language` is what to write where nothing tells. German without it. */
+export type Photo = { mimeType: string; data: string; language?: Speech };
 
 /** What Claude read in the cook's own words, for the switches of the app. */
 export type Reading = {
@@ -72,6 +74,8 @@ type Wanted = {
   useUp: boolean;
   /** The cook's date, YYYY-MM-DD. */
   today: string;
+  /** What to write where the words give no hint. German without it. */
+  language?: Speech;
 };
 
 /** A dish in one line, before anyone writes the recipe. */
@@ -131,7 +135,7 @@ export type Source = {
 };
 export type RecipeChoice = { title: string; note: string };
 /** A recipe page to take as inspiration. */
-export type LinkRequest = { url: string; diet: Diet };
+export type LinkRequest = { url: string; diet: Diet; language?: Speech };
 
 /** Several recipes to choose from, or the one. Neither if there is none. */
 export type ImportAnswer = {
@@ -180,6 +184,10 @@ const signatures = new Map([
 
 const fields = (value: unknown) => (value ?? {}) as Record<string, unknown>;
 
+/** Only English changes anything, so nothing else is taken over. */
+export const englishOf = (value: unknown): { language?: "english" } =>
+  fields(value).language === "english" ? { language: "english" } : {};
+
 const isDiet = (value: unknown): value is Diet =>
   value === "meat" || value === "vegetarian";
 
@@ -210,7 +218,7 @@ export function parsePhoto(value: unknown): Photo | null {
   if (!data.startsWith(signature)) return null;
   if (data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data))
     return null;
-  return { mimeType, data };
+  return { mimeType, data, ...englishOf(value) };
 }
 
 const isCount = (value: unknown, min: number, max: number): value is number =>
@@ -269,7 +277,10 @@ function parseWanted(value: unknown): Wanted | null {
   if (!isCount(portions, 1, MAX_PORTIONS)) return null;
   if (typeof useUp !== "boolean" || typeof today !== "string") return null;
   if (!/^\d{4}-\d\d-\d\d$/.test(today) || !Date.parse(today)) return null;
-  return { items, buy, said, diet, meals, portions, useUp, today };
+  return {
+    ...{ items, buy, said, diet, meals, portions, useUp, today },
+    ...englishOf(value),
+  };
 }
 
 export function parseDirectionsRequest(
@@ -322,7 +333,7 @@ export const siteName = (link: string) =>
 export function parseLinkRequest(value: unknown): LinkRequest | null {
   const { diet } = fields(value);
   const url = parseLink(fields(value).url);
-  return isDiet(diet) && url ? { url, diet } : null;
+  return isDiet(diet) && url ? { url, diet, ...englishOf(value) } : null;
 }
 
 export function parseSuggestRequest(value: unknown): SuggestRequest | null {

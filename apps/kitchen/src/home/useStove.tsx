@@ -23,9 +23,11 @@ export function useStove() {
 
   useEffect(() => {
     if (!active) return;
+    // It only chimes, so the language never matters.
     const bell = new Speaker(
       () => {},
       () => {},
+      () => "german",
     );
     speaker.current = bell;
     const unlock = () => bell.unlock();
