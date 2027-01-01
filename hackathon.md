@@ -9,16 +9,16 @@
 - **Convex deployment:** not deployed
 - **Components:** @convex-dev/r2, @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, workos, treg, assemblyai, revyl, sentry
-- **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, crons, scheduled functions, file storage, rate limiting
+- **Convex features:** schema, tables, indexes, queries, mutations, actions, Node.js actions, HTTP actions, internal functions, crons, scheduled functions, file storage, rate limiting
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-01T18:22:14Z
+- **Last updated:** 2027-01-01T18:51:34Z
 
 ## Partner evidence
 
-- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (or Cloudflare R2 when its variables are set), an HTTP route where the cook uploads their own dish photo, a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page; a background translation action that Claude runs after a recipe is saved, and a copy script that moves published recipes between deployments through the Convex CLI, a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/translate.ts`, `packages/backend/convex/translation.ts`, `packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `packages/backend/convex/recipeCopy.ts`, `packages/backend/copyRecipes.mjs`, `.github/workflows/deploy-convex.yml`)
-- **WorkOS:** visitor accounts on the recipe site and the owner's kitchen login, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
+- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (or Cloudflare R2 when its variables are set), an HTTP route where the cook uploads their own dish photo, a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page, daily limits for guests of the kitchen demo; a background translation action that Claude runs after a recipe is saved, and a copy script that moves published recipes between deployments through the Convex CLI, a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/translate.ts`, `packages/backend/convex/translation.ts`, `packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `packages/backend/convex/recipeCopy.ts`, `packages/backend/copyRecipes.mjs`, `.github/workflows/deploy-convex.yml`)
+- **WorkOS:** visitor accounts on the recipe site, the owner's kitchen login, and guest sign-in to the kitchen demo, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** GPT Image 2.5 Flare product photos for dishes through treg.to (Nano Banana as fallback for premium cooks), generated in the background when a new dish is saved and by hand for older ones; nothing is generated without `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/recipes.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
 - **Revyl:** build tooling, a proof-of-change run for pull requests labelled `revyl` or commented with `@revyl proof`, and the PR preview build (`.revyl/config.yaml`)
@@ -273,3 +273,16 @@ only the resized copies. The app hides the offer when the backend lacks the rout
 in the repository, and no run is shown (`packages/backend/convex/http.ts`,
 `packages/backend/convex/cookings.ts`, `packages/backend/convex/dishPhotoUpload.test.ts`,
 `apps/kitchen/src/home/OwnPhoto.tsx`, `apps/kitchen/src/home/photo.ts`).
+
+### 2027-01-01 - 36b264e
+The kitchen app opens as a public demo. Recipes, steps and timers work without an
+account, and any signed-in account can try voice and AI within daily limits: 20 Claude
+requests, 3 minutes of listening and 3,000 characters spoken per account, and 300
+requests, 30 minutes and 30,000 characters for all guests together. The server counts
+these before anything paid starts. Every Claude call now carries a cooking-only rule in
+its system prompt, and a live check script for that rule is run by hand
+(`packages/backend/convex/demo.ts`, `packages/backend/convex/demoLimits.ts`,
+`packages/backend/convex/model.ts`, `packages/backend/convex/http.ts`,
+`apps/kitchen/src/AccountGate.tsx`, `packages/backend/scripts/cookingRule.live.ts`).
+Convex features: internal functions, rate limiting. Tests are in the repository
+(`packages/backend/convex/demo.test.ts`), and no run is shown.
