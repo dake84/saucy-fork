@@ -397,7 +397,7 @@ The picture comes as WebP in several widths (`srcset`); each place states in `si
 
 ### Boxes with Tabs
 
-- **Ingredients:** name at the left, amount in 800 at the right, divided by 2px ink lines. The tab says for how many servings. The kitchen puts amounts below the names in two columns instead.
+- **Ingredients:** name at the left, amount in 800 at the right, divided by 2px ink lines; an amount too long to stand beside the name goes below it. The tab says for how many servings. The kitchen puts amounts below the names in two columns instead.
 - **Steps:** a 40px ink number box, the text, then the amounts it needs in soft ink. Divided by rule-colored lines.
 - **Needed ingredient:** yolk behind the words, flat. In the kitchen a tilted yolk label means a change; here it is only something to read.
 - **Timer badge:** stopwatch icon, duration (from an hour on as "1 h 30 min" or "24 h") and label on halftone yolk with a 2px outline. It is information, not a control.

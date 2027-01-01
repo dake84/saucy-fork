@@ -144,7 +144,9 @@ function Tags({
     <div
       role="group"
       aria-label="Filter by tag"
-      className={`flex gap-2 overflow-x-auto py-1 [scrollbar-width:none] ${onPaper ? "-mx-gutter px-gutter" : "flex-wrap"}`}
+      // A row that scrolls clips what reaches out of it: the padding holds the
+      // focus ring (3px wide, 3px off the tag).
+      className={`flex gap-2 ${onPaper ? "-mx-gutter -my-0.5 scroll-px-gutter overflow-x-auto px-gutter py-1.5 [scrollbar-width:none]" : "flex-wrap py-1"}`}
     >
       {["", ...shown].map((name) => (
         <button
@@ -157,6 +159,16 @@ function Tags({
               : `${onPaper ? "bg-white" : "bg-ground"} text-soft hover:bg-rule hover:text-ink`
           }`}
           onClick={() => filterCookbook(search, name)}
+          // Focus alone leaves a tag that is half outside the row where it is.
+          // Not for a press: the tag would move away under the finger.
+          onFocus={({ currentTarget }) => {
+            if (currentTarget.matches(":focus-visible")) {
+              currentTarget.scrollIntoView({
+                block: "nearest",
+                inline: "nearest",
+              });
+            }
+          }}
         >
           <span lang={(labels.get(name) ?? name) === name ? undefined : "de"}>
             {name ? (labels.get(name) ?? name) : "All"}
