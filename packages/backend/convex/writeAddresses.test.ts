@@ -217,6 +217,7 @@ describe("addresses of writes", () => {
     const t = setup();
     const recipeId = await add(t);
     const anna = as(t, "user_anna");
+    const owner = as(t, "user_owner");
     await anna.mutation(api.accounts.join, {});
     await anna.mutation(api.reviews.rate, { recipeId, stars: 4 });
     await anna.mutation(api.reviews.addComment, { recipeId, text: "Gut" });
@@ -233,6 +234,11 @@ describe("addresses of writes", () => {
       "site:cookbook": () => anna.query(api.site.cookbook, {}),
       "site:recipe": () => anna.query(api.site.recipe, { recipeId }),
       "site:photo": () => anna.query(api.site.photo, { recipeId }),
+      // As the owner, or they would have nothing to say.
+      "owner:dishes": () => owner.query(api.owner.dishes, {}),
+      "owner:recipe": () => owner.query(api.owner.recipe, { recipeId }),
+      "owner:details": () => owner.query(api.owner.details, { recipeId }),
+      "owner:household": () => owner.query(api.owner.household, {}),
     };
     // A new public query has to be added above.
     const found: string[] = [];

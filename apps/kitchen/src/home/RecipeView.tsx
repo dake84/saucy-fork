@@ -1,3 +1,4 @@
+import { api } from "@saucy-fork/backend/api";
 import type { IngredientChange } from "@saucy-fork/backend/lineage";
 import {
   parseSuggestion,
@@ -27,6 +28,7 @@ import {
 } from "../here";
 import type { Start } from "../route";
 import { siteRecipeUrl } from "../site";
+import { useOwn } from "../useOwn";
 import { HttpError, post } from "../voice/api";
 import { DishPhoto } from "./DishPhoto";
 import { OwnPhoto } from "./OwnPhoto";
@@ -89,8 +91,7 @@ export function RecipeView({
   onDeleted: () => void;
   onSignIn: () => void;
 }) {
-  const { recipe, problem, retry, attempt, published, language } =
-    useRecipe(recipeId);
+  const { recipe, problem, retry, published, language } = useRecipe(recipeId);
   const viewer = useViewerSpeech();
   const english = viewer === "english";
   const { role } = useAccount();
@@ -100,25 +101,17 @@ export function RecipeView({
   const kept = here.recipes.find(({ id }) => id === recipeId);
   const notes = owns ? (dish?.notes ?? []) : (here.notes[recipeId] ?? []);
   const minutes = local ? kept?.minutes : dish?.minutes;
-  const [details, setDetails] = useState<Details | null>(null);
+  // Without it the recipe is still complete, so a failure stays quiet.
+  const ownDetails = useOwn<{ details: Details | null }>(
+    api.owner.details,
+    owns ? { recipeId } : null,
+    async (signal) => {
+      const response = await post("/details", { recipeId }, signal);
+      return { details: (await response.json()) as Details | null };
+    },
+  );
+  const details = ownDetails.data?.details ?? null;
   useWakeLock(recipe !== null);
-
-  useEffect(() => {
-    if (!owns) return;
-    const controller = new AbortController();
-    // Without it the recipe is still complete, so a failure stays quiet.
-    const loadDetails = async () => {
-      const response = await post(
-        "/details",
-        { recipeId },
-        AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
-      );
-      const loaded = (await response.json()) as Details | null;
-      if (!controller.signal.aborted) setDetails(loaded);
-    };
-    loadDetails().catch(() => {});
-    return () => controller.abort();
-  }, [attempt, owns, recipeId]);
 
   const sourceUrl = local
     ? kept?.sourceUrl
@@ -146,7 +139,10 @@ export function RecipeView({
     return (
       <RecipeProblemNotice
         problem={problem}
-        onRetry={retry}
+        onRetry={() => {
+          retry();
+          ownDetails.retry();
+        }}
         onSignIn={onSignIn}
         onHome={onBack}
       />

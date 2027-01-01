@@ -29,6 +29,7 @@ import type * as kitchenNames from "../kitchenNames.js";
 import type * as lineage from "../lineage.js";
 import type * as link from "../link.js";
 import type * as monitoring from "../monitoring.js";
+import type * as owner from "../owner.js";
 import type * as photoStore from "../photoStore.js";
 import type * as plan from "../plan.js";
 import type * as planning from "../planning.js";
@@ -73,6 +74,7 @@ declare const fullApi: ApiFromModules<{
   lineage: typeof lineage;
   link: typeof link;
   monitoring: typeof monitoring;
+  owner: typeof owner;
   photoStore: typeof photoStore;
   plan: typeof plan;
   planning: typeof planning;

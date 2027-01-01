@@ -14,13 +14,28 @@ import { recipeFields, talkFields } from "./schema";
 import { ratingOf } from "./site";
 import { requestTranslation } from "./translate";
 
-// Reached through the routes in http.ts. A guest gets only what `publicOnly` lets
-// through; everything else is for the owner.
+// Reached through the routes in http.ts and the queries in owner.ts. A guest
+// gets only what `publicOnly` lets through; everything else is for the owner.
 
 const MAX_RECIPES = 300;
 const MAX_COOKINGS = 500;
 const MAX_DISHES = 150;
 const MAX_VARIANTS = 100;
+
+export const dishValidator = v.object({
+  recipeId: v.id("recipes"),
+  title: v.string(),
+  servings: v.number(),
+  minutes: v.union(v.number(), v.null()),
+  ingredients: v.array(v.string()),
+  cookedAt: v.union(v.number(), v.null()),
+  notes: v.array(v.string()),
+  timesCooked: v.number(),
+  rating: v.union(
+    v.object({ average: v.number(), count: v.number() }),
+    v.null(),
+  ),
+});
 
 /**
  * The cook's own dishes, last cooked first. A dish and its versions share one
@@ -29,90 +44,75 @@ const MAX_VARIANTS = 100;
 export const dishes = internalQuery({
   // publicOnly: what anyone may see, without drafts, notes or cooking history.
   args: { publicOnly: v.optional(v.boolean()) },
-  returns: v.array(
-    v.object({
-      recipeId: v.id("recipes"),
-      title: v.string(),
-      servings: v.number(),
-      minutes: v.union(v.number(), v.null()),
-      ingredients: v.array(v.string()),
-      cookedAt: v.union(v.number(), v.null()),
-      notes: v.array(v.string()),
-      timesCooked: v.number(),
-      rating: v.union(
-        v.object({ average: v.number(), count: v.number() }),
-        v.null(),
-      ),
-    }),
-  ),
-  handler: async (ctx, { publicOnly }) => {
-    const own = await ctx.db
-      .query("recipes")
-      .withIndex("by_owner_and_title", (q) => q.eq("owner", OWNER))
-      .take(MAX_RECIPES);
-    const recipes = publicOnly
-      ? own.filter((recipe) => recipe.visibility === "public")
-      : own;
-    const cookings = publicOnly
-      ? []
-      : await ctx.db
-          .query("cookings")
-          .withIndex("by_owner", (q) => q.eq("owner", OWNER))
-          .order("desc")
-          .take(MAX_COOKINGS);
-
-    const byId = new Map(recipes.map((recipe) => [recipe._id, recipe]));
-    const familyOf = (recipe: Doc<"recipes">) => recipe.parentId ?? recipe._id;
-    const families = new Map<
-      Id<"recipes">,
-      { recipe: Doc<"recipes">; cookedAt: number | null }
-    >();
-    const timesCooked = new Map<Id<"recipes">, number>();
-    for (const { recipeId, _creationTime } of cookings) {
-      const recipe = byId.get(recipeId);
-      if (!recipe) continue;
-      const family = familyOf(recipe);
-      timesCooked.set(family, (timesCooked.get(family) ?? 0) + 1);
-      if (families.has(family)) continue;
-      families.set(familyOf(recipe), { recipe, cookedAt: _creationTime });
-    }
-    const uncooked = recipes
-      .filter((recipe) => !families.has(familyOf(recipe)))
-      .sort((a, b) => b._creationTime - a._creationTime);
-    for (const recipe of uncooked) {
-      const family = familyOf(recipe);
-      if (families.has(family)) continue;
-      families.set(family, {
-        // Without its original, a guest gets the version that the recipe
-        // site, and so their list, stands for the dish: the first one.
-        recipe:
-          byId.get(family) ??
-          (publicOnly
-            ? [...uncooked]
-                .reverse()
-                .find((other) => familyOf(other) === family)!
-            : recipe),
-        cookedAt: null,
-      });
-    }
-
-    return await Promise.all(
-      [...families.values()]
-        .slice(0, MAX_DISHES)
-        .map(async ({ recipe, cookedAt }) => ({
-          recipeId: recipe._id,
-          title: recipe.title,
-          servings: recipe.servings,
-          minutes: recipe.minutes ?? null,
-          ingredients: recipe.ingredients.map(({ name }) => name),
-          cookedAt,
-          notes: cookedAt === null ? [] : await lastNotes(ctx, recipe._id),
-          timesCooked: timesCooked.get(familyOf(recipe)) ?? 0,
-          rating: ratingOf(recipe),
-        })),
-    );
-  },
+  returns: v.array(dishValidator),
+  handler: (ctx, { publicOnly }) => listDishes(ctx, publicOnly),
 });
+
+export async function listDishes(ctx: QueryCtx, publicOnly?: boolean) {
+  const own = await ctx.db
+    .query("recipes")
+    .withIndex("by_owner_and_title", (q) => q.eq("owner", OWNER))
+    .take(MAX_RECIPES);
+  const recipes = publicOnly
+    ? own.filter((recipe) => recipe.visibility === "public")
+    : own;
+  const cookings = publicOnly
+    ? []
+    : await ctx.db
+        .query("cookings")
+        .withIndex("by_owner", (q) => q.eq("owner", OWNER))
+        .order("desc")
+        .take(MAX_COOKINGS);
+
+  const byId = new Map(recipes.map((recipe) => [recipe._id, recipe]));
+  const familyOf = (recipe: Doc<"recipes">) => recipe.parentId ?? recipe._id;
+  const families = new Map<
+    Id<"recipes">,
+    { recipe: Doc<"recipes">; cookedAt: number | null }
+  >();
+  const timesCooked = new Map<Id<"recipes">, number>();
+  for (const { recipeId, _creationTime } of cookings) {
+    const recipe = byId.get(recipeId);
+    if (!recipe) continue;
+    const family = familyOf(recipe);
+    timesCooked.set(family, (timesCooked.get(family) ?? 0) + 1);
+    if (families.has(family)) continue;
+    families.set(familyOf(recipe), { recipe, cookedAt: _creationTime });
+  }
+  const uncooked = recipes
+    .filter((recipe) => !families.has(familyOf(recipe)))
+    .sort((a, b) => b._creationTime - a._creationTime);
+  for (const recipe of uncooked) {
+    const family = familyOf(recipe);
+    if (families.has(family)) continue;
+    families.set(family, {
+      // Without its original, a guest gets the version that the recipe
+      // site, and so their list, stands for the dish: the first one.
+      recipe:
+        byId.get(family) ??
+        (publicOnly
+          ? [...uncooked].reverse().find((other) => familyOf(other) === family)!
+          : recipe),
+      cookedAt: null,
+    });
+  }
+
+  return await Promise.all(
+    [...families.values()]
+      .slice(0, MAX_DISHES)
+      .map(async ({ recipe, cookedAt }) => ({
+        recipeId: recipe._id,
+        title: recipe.title,
+        servings: recipe.servings,
+        minutes: recipe.minutes ?? null,
+        ingredients: recipe.ingredients.map(({ name }) => name),
+        cookedAt,
+        notes: cookedAt === null ? [] : await lastNotes(ctx, recipe._id),
+        timesCooked: timesCooked.get(familyOf(recipe)) ?? 0,
+        rating: ratingOf(recipe),
+      })),
+  );
+}
 
 /** The notes of one evening are stored together, so they share a moment. */
 async function lastNotes(
@@ -293,44 +293,45 @@ async function familyOf(ctx: QueryCtx, recipe: Doc<"recipes">) {
   };
 }
 
-/** What only the cook sees next to a recipe. Null for a recipe of others. */
-export const details = internalQuery({
-  args: { recipeId: v.string() },
-  returns: v.union(
-    v.object({
-      isPublic: v.boolean(),
-      talk: v.array(v.object(talkFields)),
-      sourceUrl: v.optional(v.string()),
-      original: v.union(
-        v.object({ recipeId: v.id("recipes"), title: v.string() }),
-        v.null(),
-      ),
-      variants: v.array(
-        v.object({
-          recipeId: v.id("recipes"),
-          title: v.string(),
-          changes: changesValidator,
-        }),
-      ),
-    }),
+export const detailsFields = {
+  isPublic: v.boolean(),
+  talk: v.array(v.object(talkFields)),
+  sourceUrl: v.optional(v.string()),
+  original: v.union(
+    v.object({ recipeId: v.id("recipes"), title: v.string() }),
     v.null(),
   ),
-  handler: async (ctx, { recipeId }) => {
-    const recipe = await getOwn(ctx, recipeId);
-    if (!recipe) return null;
-    const talks = await ctx.db
-      .query("talks")
-      .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
-      .take(10);
-    return {
-      isPublic: recipe.visibility === "public",
-      ...(recipe.sourceUrl !== undefined && { sourceUrl: recipe.sourceUrl }),
-      talk: talks
-        .filter(({ owner }) => owner === OWNER)
-        .flatMap(({ lines }) => lines),
-      ...(await familyOf(ctx, recipe)),
-    };
-  },
+  variants: v.array(
+    v.object({
+      recipeId: v.id("recipes"),
+      title: v.string(),
+      changes: changesValidator,
+    }),
+  ),
+};
+
+/** What only the cook sees next to a recipe. Null for a recipe of others. */
+export async function readDetails(ctx: QueryCtx, recipeId: string) {
+  const recipe = await getOwn(ctx, recipeId);
+  if (!recipe) return null;
+  const talks = await ctx.db
+    .query("talks")
+    .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
+    .take(10);
+  return {
+    isPublic: recipe.visibility === "public",
+    ...(recipe.sourceUrl !== undefined && { sourceUrl: recipe.sourceUrl }),
+    talk: talks
+      .filter(({ owner }) => owner === OWNER)
+      .flatMap(({ lines }) => lines),
+    ...(await familyOf(ctx, recipe)),
+  };
+}
+
+export const details = internalQuery({
+  args: { recipeId: v.string() },
+  returns: v.union(v.object(detailsFields), v.null()),
+  handler: (ctx, { recipeId }) => readDetails(ctx, recipeId),
 });
 
 async function getOwn(ctx: QueryCtx, recipeId: string) {

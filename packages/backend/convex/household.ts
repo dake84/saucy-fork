@@ -31,15 +31,17 @@ export const cookName = internalQuery({
   handler: (ctx) => findCookName(ctx),
 });
 
+export async function readSettings(ctx: QueryCtx) {
+  const found = await findHousehold(ctx);
+  if (!found) return null;
+  const { about, reading, showName } = found;
+  return { about, reading, showName };
+}
+
 export const get = internalQuery({
   args: {},
   returns: v.union(v.object(householdFields), v.null()),
-  handler: async (ctx) => {
-    const found = await findHousehold(ctx);
-    if (!found) return null;
-    const { about, reading, showName } = found;
-    return { about, reading, showName };
-  },
+  handler: (ctx) => readSettings(ctx),
 });
 
 export const save = internalMutation({

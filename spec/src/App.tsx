@@ -345,6 +345,11 @@ const Status = () => (
               Varianten
             </li>
             <li>Einstellungen als freier Text, den die KI auswertet</li>
+            <li>
+              Eigene Gerichte, Rezeptansicht und Einstellungen aktualisieren
+              sich ohne Neuladen, wenn ein anderes Gerät speichert; noch nicht
+              mit echter Anmeldung und zwei Geräten geprüft
+            </li>
             <li>Sofort öffentlich, Löschen unauffällig am Ende des Rezepts</li>
             <li>
               Gerichtfotos erzeugt GPT Image 2.5 Flare, für Premium-Nutzer bei

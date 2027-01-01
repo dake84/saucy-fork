@@ -32,17 +32,24 @@ export async function getCookable(
   return allowed ? recipe : null;
 }
 
+export async function loadCookable(
+  ctx: QueryCtx,
+  recipeId: string,
+  publicOnly?: boolean,
+) {
+  const found = await getCookable(ctx, recipeId);
+  if (publicOnly && found?.visibility !== "public") return null;
+  return parseRecipe(found);
+}
+
 /** For the kitchen app. A guest must be given `publicOnly`. */
 export const load = internalQuery({
   // publicOnly: no drafts, as if there were no such recipe.
   args: { recipeId: v.string(), publicOnly: v.optional(v.boolean()) },
   returns: v.union(v.object(recipeFields), v.null()),
   // Drops everything that is not needed for cooking.
-  handler: async (ctx, { recipeId, publicOnly }) => {
-    const found = await getCookable(ctx, recipeId);
-    if (publicOnly && found?.visibility !== "public") return null;
-    return parseRecipe(found);
-  },
+  handler: (ctx, { recipeId, publicOnly }) =>
+    loadCookable(ctx, recipeId, publicOnly),
 });
 
 /** The id of an own recipe, or null. */
