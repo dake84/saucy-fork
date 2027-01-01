@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { DEMO_LIMITS } from "./demoLimits";
 import { MAX_ANSWER_BYTES } from "./link";
+import { askForText, sharedPostLink } from "./planning";
 import schema from "./schema";
 
 // What Claude answers, one entry per request, and what it was asked.
@@ -396,5 +397,165 @@ describe("what comes back is bounded", () => {
     }
     expect((await importAs(t, "user_owner")).status).toBe(429);
     expect(sent).toHaveBeenCalledTimes(40);
+  });
+});
+
+describe("a post of TikTok or Instagram", () => {
+  const video = "https://www.tiktok.com/@cook.one/video/7301234567890123456";
+  const reel = "https://www.instagram.com/reel/C0deXyz-1_/";
+  const short = "https://vm.tiktok.com/ZMabc123/";
+  const transcript = `Best lentils ever #food
+
+## Transcript
+Take two hundred grams of red lentils and one onion. Fry the onion, add the
+lentils and water, and simmer for twenty minutes.`;
+
+  const redirect = (location: string) =>
+    new Response(null, { status: 301, headers: { Location: location } });
+  /** Short links answer with `to`, everything else is Firecrawl. */
+  const shortLinksTo = (to: (url: string) => Response) =>
+    sent.mockImplementation(async (url) =>
+      url.startsWith("https://api.firecrawl.dev/") ? firecrawl() : to(url),
+    );
+  const called = () => sent.mock.calls.map(([url]) => url);
+  const readUrl = () =>
+    JSON.parse(sent.mock.calls.at(-1)![1]!.body as string).url;
+  afterEach(() => {
+    sent.mockImplementation(async () => firecrawl());
+  });
+
+  const prepareRecipe = () =>
+    claude.answers.push({ recipe: true }, rewritten(ownStep));
+
+  it("makes a recipe of what is said in a TikTok video", async () => {
+    const t = setup();
+    firecrawl = page({ markdown: transcript });
+    prepareRecipe();
+    const response = await importAs(t, "user_owner", `${video}?_r=1&_t=x`);
+    const { suggestion } = await response.json();
+    expect(suggestion.recipe.steps[0].text).toBe(ownStep);
+    expect(suggestion.sourceUrl).toBe(video);
+    expect(readUrl()).toBe(video);
+    expect(JSON.stringify(claude.requests[0].messages)).toContain(
+      "simmer for twenty minutes",
+    );
+    expect(claude.requests[0].system).toContain("its ingredients");
+    expect(claude.requests[0].system).toContain("the preparation");
+  });
+
+  it("makes none of a caption of one sentence", async () => {
+    const t = setup();
+    firecrawl = page({ markdown: "cook.one\n\nThe best lasagne ever!" });
+    claude.answers.push({ recipe: false });
+    const response = await importAs(t, "user_owner", reel);
+    expect(await response.json()).toEqual({ choices: [], suggestion: null });
+    // Only the check: nothing was written.
+    expect(claude.requests).toHaveLength(1);
+    expect(await recipes(t)).toEqual([]);
+  });
+
+  it.each([
+    short,
+    "https://vt.tiktok.com/ZSabc123",
+    "https://www.tiktok.com/t/ZTabc123/",
+  ])("treats %s like the long link", async (given) => {
+    const t = setup();
+    firecrawl = page({ markdown: transcript });
+    shortLinksTo(() => redirect(`${video}?_r=1&u_code=who`));
+    prepareRecipe();
+    const response = await importAs(t, "user_owner", given);
+    const { suggestion } = await response.json();
+    expect(suggestion.sourceUrl).toBe(video);
+    expect(readUrl()).toBe(video);
+    expect(called()).toHaveLength(2);
+    expect(called()[0]).toMatch(/^https:\/\/(v[mt]|www)\.tiktok\.com\//);
+    expect(sent.mock.calls[0][1]!.redirect).toBe("manual");
+  });
+
+  it("follows the share link of Instagram", async () => {
+    const t = setup();
+    shortLinksTo(() => redirect(`${reel}?igsh=who`));
+    prepareRecipe();
+    const response = await importAs(
+      t,
+      "user_owner",
+      "https://www.instagram.com/share/reel/BAabc123/",
+    );
+    expect((await response.json()).suggestion.sourceUrl).toBe(reel);
+  });
+
+  it.each([
+    "https://evil.example.com/steal",
+    "http://127.0.0.1/admin",
+    "https://www.tiktok.com/login",
+    "file:///etc/passwd",
+  ])("does not call %s that a short link points to", async (target) => {
+    const t = setup();
+    shortLinksTo(() => redirect(target));
+    const response = await importAs(t, "user_owner", short);
+    expect(response.status).toBe(422);
+    expect(called()).toEqual([short]);
+    expect(claude.requests).toEqual([]);
+  });
+
+  it("gives up on a short link that leads nowhere", async () => {
+    const t = setup();
+    shortLinksTo(() => redirect(short));
+    expect((await importAs(t, "user_owner", short)).status).toBe(422);
+    expect(called()).toHaveLength(3);
+    shortLinksTo(() => {
+      throw new Error("offline");
+    });
+    expect((await importAs(t, "user_owner", short)).status).toBe(422);
+  });
+
+  it("asks for the text of a post without a recipe", () => {
+    const notice = expect.stringContaining("Paste the text");
+    expect(askForText(`${reel}?igsh=abc`, reel, 0)).toEqual({
+      text: "",
+      notice,
+    });
+    expect(askForText(short, short, 0)).toEqual({ text: "", notice });
+    // Not for another page, and not while there is something to choose.
+    expect(askForText(link, link, 0)).toBeNull();
+    expect(askForText(reel, reel, 2)).toBeNull();
+  });
+
+  it("keeps what the cook wrote besides the link", () => {
+    const words = "200 g lentils, 1 onion. Fry, add water, simmer 20 min.";
+    for (const written of [short, "vm.tiktok.com/ZMabc123/", `${reel}?x=1`]) {
+      const url = sharedPostLink(written)!;
+      expect(askForText(`${words} ${written}`, url, 0)?.text).toBe(words);
+    }
+  });
+
+  it.each([reel, short])(
+    "offers to paste the text when %s cannot be read",
+    async (given) => {
+      const t = setup();
+      firecrawl = () => new Response("sign in", { status: 403 });
+      shortLinksTo(() => new Response("no redirect"));
+      const response = await importAs(t, "user_owner", given);
+      expect(response.status).toBe(422);
+      expect(await response.text()).toContain("Paste the text");
+    },
+  );
+
+  it("knows a shared link among a few words, and only then", () => {
+    expect(sharedPostLink(`Look: ${reel}?igsh=abc`)).toBe(reel);
+    expect(sharedPostLink("vm.tiktok.com/ZMabc123/")).toBe(short);
+    expect(sharedPostLink(`Check out this video! #TikTok ${short} `)).toBe(
+      short,
+    );
+    const lite = "This post is shared via TikTok Lite:";
+    expect(
+      sharedPostLink(`${short} ${lite} https://www.tiktok.com/tiktoklite`),
+    ).toBe(short);
+    expect(
+      sharedPostLink(`${"200 g lentils. ".repeat(20)}${video}`),
+    ).toBeNull();
+    expect(sharedPostLink(`${video} or ${reel}`)).toBeNull();
+    expect(sharedPostLink("Soup https://recipes.example.com/x")).toBeNull();
+    expect(sharedPostLink("https://vm.tiktok.com.evil.com/ZMabc/")).toBeNull();
   });
 });

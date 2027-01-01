@@ -48,7 +48,7 @@ variants, and remembers what to change next time. In a plain AI chat that is los
   shows or changes the owner's private data. It keeps no transcripts and makes no dish photos.
 - The recipe site is public.
 - When an account saves something or uses voice or AI, its IP address is kept for 30 days (and until the account is deleted) to look into abuse. No screen shows it. The app says so where it asks to sign in.
-- A link to a recipe page becomes a recipe written anew, without the page's photos, and keeps the link as its source (Firecrawl).
+- A link to a recipe page, or to a TikTok or Instagram post whose caption or transcript holds ingredients and preparation, becomes a recipe written anew, without its photos, and keeps the link as its source (Firecrawl). A post without them makes none: the app asks for the text.
 - A new dish gets a generated photo in the background once it is saved; saving and cooking never wait for it. The start page shows it next to the dish, the recipe page large, marked "AI image". A variant without its own photo shows its original's. Suggestions and directions have none: every picture costs money. A dish without a photo just has none, no placeholder.
 - Recipes are public as soon as they are saved, also before anyone cooked them. Changed ones appear with the original.
 - The cook describes their kitchen in one free text. The AI gets it with every question about a dish and shows what it understood; a recipe never mentions it. Wishes to tap are written by the AI for that recipe, from this text and the ingredients. No fixed ones.
