@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-01T16:15:30Z
+- **Last updated:** 2027-01-01T17:10:09Z
 
 ## Partner evidence
 
@@ -244,3 +244,11 @@ run is shown (`packages/backend/convex/translate.ts`, `packages/backend/convex/t
 `packages/backend/convex/translate.test.ts`, `packages/backend/convex/recipeCopy.ts`,
 `packages/backend/convex/site.ts`, `packages/backend/convex/schema.ts`,
 `apps/site/src/RecipePage.tsx`, `apps/site/src/CookbookPage.tsx`).
+
+### 2027-01-01 - be7ffa3
+The recipe site's tag row leaves room for the focus ring, so a focused tag is no longer
+cut off at the edge. A tag focused by keyboard scrolls into view, but a press does not
+move it. Ingredient amounts wrap below a long name instead of squeezing it, number ranges
+such as "2–3" stay on one line, and a number stays with its unit
+(`apps/site/src/App.tsx`, `apps/site/src/RecipePage.tsx`, `apps/site/src/text.ts`,
+`apps/site/DESIGN.md`). No test run is shown for this commit.
