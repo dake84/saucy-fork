@@ -4,6 +4,11 @@
  * pages get the variants made from it here. With R2 set up, all files of a photo
  * end up there, and Convex storage only takes in the uploads.
  */
+import {
+  CopyObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -16,7 +21,7 @@ import {
   withoutMetadata,
   type AiNote,
 } from "./imageVariants";
-import { r2Buckets, type R2Image } from "./photoStore";
+import { keysOf, r2Buckets, type Bucket, type R2Image } from "./photoStore";
 import { reportError } from "./monitoring";
 
 type Variant = { id: Id<"_storage">; width: number };
@@ -57,31 +62,67 @@ const newR2Image = (hasSource: boolean, widths: number[]): R2Image => ({
  */
 const CACHE_CONTROL = "public, max-age=31536000, s-maxage=86400";
 
+type Buckets = NonNullable<ReturnType<typeof r2Buckets>>;
+
+/**
+ * The only metadata of our own on an object, so that the Cloudflare dashboard
+ * leads from a file to its recipe. Nothing else about the recipe goes on it.
+ */
+const metadataOf = (recipeId: Id<"recipes">) => ({ "recipe-id": recipeId });
+
+/** As `R2.store`, which cannot set metadata of our own. */
+async function putObject(
+  ctx: ActionCtx,
+  r2: Buckets[Bucket],
+  recipeId: Id<"recipes">,
+  key: string,
+  file: Blob,
+  headers: { type: string; cacheControl?: string },
+) {
+  await r2.client.send(
+    new PutObjectCommand({
+      Bucket: r2.config.bucket,
+      Key: key,
+      Body: new Uint8Array(await file.arrayBuffer()),
+      ContentType: headers.type,
+      CacheControl: headers.cacheControl,
+      Metadata: metadataOf(recipeId),
+    }),
+  );
+  // So that the component knows the object.
+  await r2.syncMetadata(ctx, key);
+}
+
 async function uploadToR2(
   ctx: ActionCtx,
-  buckets: NonNullable<ReturnType<typeof r2Buckets>>,
+  buckets: Buckets,
+  recipeId: Id<"recipes">,
   image: R2Image,
   raw: Blob,
   source: Blob | null,
   variants: Blob[],
 ) {
-  await buckets.private.store(ctx, raw, { key: image.raw, type: raw.type });
+  await putObject(ctx, buckets.private, recipeId, image.raw, raw, {
+    type: raw.type,
+  });
   if (source && image.source) {
-    const key = image.source;
-    await buckets.private.store(ctx, source, { key, type: source.type });
+    const type = source.type;
+    await putObject(ctx, buckets.private, recipeId, image.source, source, {
+      type,
+    });
   }
-  await uploadVariants(ctx, buckets, image.variants, variants);
+  await uploadVariants(ctx, buckets, recipeId, image.variants, variants);
 }
 
 async function uploadVariants(
   ctx: ActionCtx,
-  buckets: NonNullable<ReturnType<typeof r2Buckets>>,
+  buckets: Buckets,
+  recipeId: Id<"recipes">,
   keys: R2Image["variants"],
   variants: Blob[],
 ) {
   for (const [i, { key }] of keys.entries()) {
-    await buckets.public.store(ctx, variants[i], {
-      key,
+    await putObject(ctx, buckets.public, recipeId, key, variants[i], {
       type: "image/webp",
       cacheControl: CACHE_CONTROL,
     });
@@ -182,7 +223,7 @@ export const attach = internalAction({
           made.map(({ width }) => width),
         );
         const blobs = made.map(({ blob }) => blob);
-        await uploadToR2(ctx, buckets, r2Image, raw, source, blobs);
+        await uploadToR2(ctx, buckets, recipeId, r2Image, raw, source, blobs);
         photo = { r2Image };
       } else {
         variants = await storeVariants(ctx, raw, note);
@@ -319,7 +360,7 @@ export const migrateToR2 = internalAction({
             made.map(({ width }) => width),
           );
           const blobs = made.map(({ blob }) => blob);
-          await uploadToR2(ctx, buckets, r2Image, raw, source, blobs);
+          await uploadToR2(ctx, buckets, recipeId, r2Image, raw, source, blobs);
           const done: boolean = await ctx.runMutation(
             internal.recipes.moveImage,
             { recipeId, imageId, r2Image },
@@ -359,7 +400,7 @@ type AiPhotos = {
 };
 
 async function download(
-  buckets: NonNullable<ReturnType<typeof r2Buckets>>,
+  buckets: Buckets,
   bucket: "public" | "private",
   key: string,
 ): Promise<Blob> {
@@ -424,7 +465,7 @@ async function noteInR2(
   ).variants;
   try {
     const blobs = made.map(({ blob }) => blob);
-    await uploadVariants(ctx, buckets, to, blobs);
+    await uploadVariants(ctx, buckets, recipeId, to, blobs);
     return await ctx.runMutation(internal.recipes.swapVariants, {
       recipeId,
       from: { r2: from },
@@ -485,6 +526,86 @@ export const addAiNotes = internalAction({
         }
       }
       if (page.isDone) return { remade, failed };
+      cursor = page.cursor;
+    }
+  },
+});
+
+/** What `recipes.r2Photos` returns. */
+type R2Photos = {
+  found: { recipeId: Id<"recipes">; r2Image: R2Image }[];
+  cursor: string;
+  isDone: boolean;
+};
+
+/**
+ * Gives an object its recipe id by copying it onto itself, which keeps the
+ * bytes. A copy with new metadata drops the headers it is not given, so they
+ * are read first and passed on. Returns false if the object has the id already.
+ */
+async function tagObject(
+  ctx: ActionCtx,
+  r2: Buckets[Bucket],
+  recipeId: Id<"recipes">,
+  key: string,
+) {
+  const Bucket = r2.config.bucket;
+  const head = await r2.client.send(
+    new HeadObjectCommand({ Bucket, Key: key }),
+  );
+  const metadata = metadataOf(recipeId);
+  const has = Object.entries(head.Metadata ?? {});
+  if (has.length === 1 && head.Metadata?.["recipe-id"] === recipeId) {
+    return false;
+  }
+  await r2.client.send(
+    new CopyObjectCommand({
+      Bucket,
+      Key: key,
+      CopySource: `${Bucket}/${encodeURIComponent(key)}`,
+      MetadataDirective: "REPLACE",
+      Metadata: metadata,
+      ContentType: head.ContentType,
+      CacheControl: head.CacheControl,
+      ContentDisposition: head.ContentDisposition,
+      ContentEncoding: head.ContentEncoding,
+      ContentLanguage: head.ContentLanguage,
+    }),
+  );
+  await r2.syncMetadata(ctx, key);
+  return true;
+}
+
+/**
+ * Puts the recipe id on the R2 objects uploaded before they got one. Safe to
+ * run again: it leaves alone what has it. Run it by hand once after deploying:
+ * `npx convex run dishImages:addRecipeIds`
+ */
+export const addRecipeIds = internalAction({
+  args: {},
+  returns: v.object({ tagged: v.number(), failed: v.number() }),
+  handler: async (ctx) => {
+    const buckets = r2Buckets();
+    if (!buckets) throw new Error("R2 is not set up");
+    let tagged = 0;
+    let failed = 0;
+    let cursor: string | null = null;
+    for (;;) {
+      const page: R2Photos = await ctx.runQuery(internal.recipes.r2Photos, {
+        cursor,
+      });
+      for (const { recipeId, r2Image } of page.found) {
+        for (const { bucket, key } of keysOf(r2Image)) {
+          try {
+            if (await tagObject(ctx, buckets[bucket], recipeId, key)) tagged++;
+          } catch (error) {
+            console.error(`A photo file of recipe ${recipeId} failed`, error);
+            await reportError(error, "dishImages:addRecipeIds");
+            failed++;
+          }
+        }
+      }
+      if (page.isDone) return { tagged, failed };
       cursor = page.cursor;
     }
   },

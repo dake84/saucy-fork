@@ -312,6 +312,30 @@ export const moveImage = internalMutation({
   },
 });
 
+/** A page of the recipes whose photo is in R2, for `dishImages.addRecipeIds`. */
+export const r2Photos = internalQuery({
+  args: { cursor: v.union(v.string(), v.null()) },
+  returns: v.object({
+    found: v.array(
+      v.object({ recipeId: v.id("recipes"), r2Image: r2ImageValidator }),
+    ),
+    cursor: v.string(),
+    isDone: v.boolean(),
+  }),
+  handler: async (ctx, { cursor }) => {
+    const { page, continueCursor, isDone } = await ctx.db
+      .query("recipes")
+      .paginate({ cursor, numItems: 100 });
+    return {
+      found: page.flatMap(({ _id, r2Image }) =>
+        r2Image ? [{ recipeId: _id, r2Image }] : [],
+      ),
+      cursor: continueCursor,
+      isDone,
+    };
+  },
+});
+
 /** A page of the recipes with a generated photo, for `dishImages.addAiNotes`. */
 export const aiPhotos = internalQuery({
   args: { cursor: v.union(v.string(), v.null()) },

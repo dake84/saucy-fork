@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-01T10:07:55Z
+- **Last updated:** 2027-01-01T10:47:04Z
 
 ## Partner evidence
 
@@ -222,3 +222,14 @@ in the repository, and no run is shown (`packages/backend/convex/dishPhoto.ts`,
 `packages/backend/convex/dishPhoto.test.ts`, `packages/backend/convex/dishImages.ts`,
 `packages/backend/convex/accounts.ts`, `packages/backend/convex/recipes.ts`,
 `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`).
+
+### 2027-01-01 - c67eee8
+Every Cloudflare R2 file of a dish photo, public and private, now carries the recipe id as
+its only own metadata (`recipe-id`), so the R2 dashboard leads from a file to its recipe.
+Photos uploaded before this get the id from `dishImages:addRecipeIds`, which is run by hand
+once per deployment and is safe to run again; it copies each object onto itself and keeps
+its bytes. The AWS S3 client moved from dev to runtime dependencies, because the backend
+sends these commands when it runs. Tests are in the repository, and no run is shown
+(`packages/backend/convex/dishImages.ts`, `packages/backend/convex/recipes.ts`,
+`packages/backend/convex/photoStore.test.ts`, `packages/backend/package.json`, `README.md`,
+`spec/src/App.tsx`).
