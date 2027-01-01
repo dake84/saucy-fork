@@ -5,6 +5,7 @@ import actionRetrier from "@convex-dev/action-retrier/test";
 import r2 from "@convex-dev/r2/test";
 import rateLimiter from "@convex-dev/rate-limiter/test";
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -49,8 +50,13 @@ vi.mock("@convex-dev/static-hosting/convex.config", () =>
 const PUBLIC_URL = "https://photos.example.test";
 const SECRET = "the-secret-access-key";
 
-/** The Cache-Control of each uploaded object. */
-const cacheControl = new Map<string, string | undefined>();
+/** The headers and own metadata of each object, as R2 keeps them. */
+type Headers = {
+  ContentType?: string;
+  CacheControl?: string;
+  Metadata?: Record<string, string>;
+};
+const headers = new Map<string, Headers>();
 
 /** What the fake R2 holds: "bucket/key" to the bytes. */
 const objects = new Map<string, Uint8Array>();
@@ -63,19 +69,29 @@ const keys = (bucket: string) =>
     .map((name) => name.slice(bucket.length + 1))
     .sort();
 
-/** Stands in for R2: the commands the component sends. */
+/** Stands in for R2: the commands that are sent. */
 const fakeSend = async (command: unknown) => {
-  const { Bucket, Key, Body, CacheControl } = (command as PutObjectCommand)
-    .input;
+  const { input } = command as PutObjectCommand;
+  const { Bucket, Key, Body, ContentType, CacheControl, Metadata } = input;
   const name = `${Bucket}/${Key}`;
   if (command instanceof PutObjectCommand) {
     if (Bucket === broken) throw new Error("R2 is down");
     objects.set(name, Body as Uint8Array);
-    cacheControl.set(name, CacheControl);
+    headers.set(name, { ContentType, CacheControl, Metadata });
+  } else if (command instanceof CopyObjectCommand) {
+    if (Bucket === broken) throw new Error("R2 is down");
+    // A copy onto itself, which R2 allows only with new metadata.
+    expect(command.input.CopySource).toBe(name);
+    expect(command.input.MetadataDirective).toBe("REPLACE");
+    if (!objects.has(name)) throw new Error("No such object");
+    // What is not given is dropped.
+    headers.set(name, { ContentType, CacheControl, Metadata });
   } else if (command instanceof DeleteObjectCommand) {
     objects.delete(name);
+    headers.delete(name);
   } else if (command instanceof HeadObjectCommand) {
     if (!objects.has(name)) throw new Error("No such object");
+    return { ...headers.get(name) };
   } else {
     throw new Error("Unexpected R2 command");
   }
@@ -100,6 +116,7 @@ const setR2 = (on: boolean) => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   objects.clear();
+  headers.clear();
   broken = null;
   vi.stubEnv("OWNER_WORKOS_USER_ID", "user_owner");
   setR2(true);
@@ -257,7 +274,7 @@ describe("a photo with R2", () => {
     const t = setup();
     await withPhoto(t);
     for (const key of keys("shown")) {
-      expect(cacheControl.get(`shown/${key}`)).toBe(
+      expect(headers.get(`shown/${key}`)?.CacheControl).toBe(
         "public, max-age=31536000, s-maxage=86400",
       );
     }
@@ -396,6 +413,11 @@ describe("the AI note in R2", () => {
     await settle(t);
     expect(await shownNotes()).toEqual([EDITED, EDITED, EDITED]);
     const after = (await load(t, recipeId)).r2Image!;
+    for (const { key } of after.variants) {
+      expect(headers.get(`shown/${key}`)?.Metadata).toEqual({
+        "recipe-id": recipeId,
+      });
+    }
     expect(after.raw).toBe(r2Image!.raw);
     expect(after.source).toBe(r2Image!.source);
     expect(keys("shown")).toEqual(after.variants.map(({ key }) => key).sort());
@@ -432,6 +454,80 @@ describe("the AI note in R2", () => {
   });
 });
 
+/** Of every object in R2. */
+const metadata = () =>
+  [...objects.keys()].map((name) => headers.get(name)?.Metadata);
+
+describe("the recipe id on R2 objects", () => {
+  it("is the only own metadata of a new photo", async () => {
+    const t = setup();
+    const { recipeId } = await withPhoto(t);
+    // Raw photo, source and three variants.
+    expect(metadata()).toEqual(Array(5).fill({ "recipe-id": recipeId }));
+  });
+
+  /** As they were uploaded before they got the id. */
+  const untag = () => {
+    for (const held of headers.values()) delete held.Metadata;
+  };
+  const snapshot = () =>
+    [...objects].map(([name, bytes]) => {
+      const { ContentType, CacheControl } = headers.get(name)!;
+      return { name, bytes, ContentType, CacheControl };
+    });
+
+  it("is added to old objects once, all else stays", async () => {
+    const t = setup();
+    const { recipeId } = await withPhoto(t);
+    const bare = await addRecipe(t);
+    untag();
+    const before = snapshot();
+    const send = vi.spyOn(S3Client.prototype, "send");
+    const copies = () =>
+      send.mock.calls.filter(([c]) => c instanceof CopyObjectCommand).length;
+
+    expect(await t.action(internal.dishImages.addRecipeIds, {})).toEqual({
+      tagged: 5,
+      failed: 0,
+    });
+    expect(metadata()).toEqual(Array(5).fill({ "recipe-id": recipeId }));
+    expect(metadata()).not.toContainEqual({ "recipe-id": bare });
+    expect(snapshot()).toEqual(before);
+    for (const { name, ContentType } of before) {
+      expect(ContentType).toBe(
+        name.startsWith("shown/") ? "image/webp" : "image/jpeg",
+      );
+    }
+
+    expect(await t.action(internal.dishImages.addRecipeIds, {})).toEqual({
+      tagged: 0,
+      failed: 0,
+    });
+    expect(copies()).toBe(5);
+
+    // The component still knows them, so they can be deleted.
+    await t.mutation(internal.kitchen.remove, { recipeId });
+    await settle(t);
+    expect([...objects.keys()]).toEqual([]);
+  });
+
+  it("is added on the next run to what failed", async () => {
+    const t = setup();
+    await withPhoto(t);
+    untag();
+    broken = "shown";
+    expect(await t.action(internal.dishImages.addRecipeIds, {})).toEqual({
+      tagged: 2,
+      failed: 3,
+    });
+    broken = null;
+    expect(await t.action(internal.dishImages.addRecipeIds, {})).toEqual({
+      tagged: 3,
+      failed: 0,
+    });
+  });
+});
+
 describe("the move to R2", () => {
   /** As the app stored photos before R2 was set up. */
   async function inConvex(t: Test) {
@@ -460,6 +556,15 @@ describe("the move to R2", () => {
       expect(shown?.image?.sources).toHaveLength(3);
     }
     expect((await load(t, recipeId)).imageIsAi).toBe(true);
+    for (const id of [recipeId, bare]) {
+      const { raw, variants } = (await load(t, id)).r2Image!;
+      for (const name of [
+        `kept/${raw}`,
+        ...variants.map(({ key }) => `shown/${key}`),
+      ]) {
+        expect(headers.get(name)?.Metadata).toEqual({ "recipe-id": id });
+      }
+    }
 
     const after = [...objects.keys()].sort();
     expect(await t.action(internal.dishImages.migrateToR2, {})).toEqual({
