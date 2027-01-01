@@ -90,12 +90,19 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
   - Die Koch-App zeigt Rezepte weiter in der Sprache, in der sie geschrieben sind.
 - **Bewertungen und Kommentare** auf der Rezeptseite, nur mit Konto (WorkOS). Lesen geht ohne Konto.
 - Der Besitzer kann Kommentare löschen; dazu Spamschutz und Längenbegrenzung.
-- **Konto:** Anzeigename (zuerst ein erzeugter Küchenname wie „Smoky Paprika“), Rezeptsprache, Konto löschen.
+- **Konto:** Anzeigename (zuerst ein erzeugter Küchenname wie „Smoky Paprika“), Sprache (Deutsch oder Englisch),
+  Konto löschen.
   Beim Löschen bleiben Bewertungen und Kommentare, immer unter einer neu erzeugten ID und einem neuen Namen.
 - Besucherkonten dürfen nur bewerten und kommentieren. Sie bekommen keine Sprach- oder Claude-Tokens.
 - Eine Bewertung gilt der einzelnen Version, nicht der Rezeptfamilie. Nur so lassen sich die Forks eines Gerichts nach Bewertung ordnen.
 
-Die Oberfläche ist Englisch. Gesprochen und getippt wird in beliebiger Sprache, zuerst getestet auf Deutsch.
+Die Oberfläche der Koch-App ist Englisch. Gesprochen und getippt wird in beliebiger Sprache, zuerst getestet auf
+Deutsch.
+
+Die Rezeptseite gibt es ganz auf Deutsch (per du) und Englisch. Eine Sprachwahl gilt für Oberfläche und Rezepte
+und ist immer sichtbar. Beim ersten Besuch entscheidet die Sprache des Browsers (Deutsch bei Deutsch, sonst
+Englisch), danach die Wahl, gespeichert auf dem Gerät und im Konto. Kommentare und Namen bleiben, wie sie
+geschrieben wurden.
 
 ## Stack
 

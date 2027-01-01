@@ -39,6 +39,7 @@ import type * as talks from "../talks.js";
 import type * as transcripts from "../transcripts.js";
 import type * as translate from "../translate.js";
 import type * as translation from "../translation.js";
+import type * as visitorMessages from "../visitorMessages.js";
 
 import type {
   ApiFromModules,
@@ -78,6 +79,7 @@ declare const fullApi: ApiFromModules<{
   transcripts: typeof transcripts;
   translate: typeof translate;
   translation: typeof translation;
+  visitorMessages: typeof visitorMessages;
 }>;
 
 /**

@@ -1,7 +1,17 @@
+import { readVisitorMessage } from "@saucy-fork/backend/visitorMessages";
 import { ConvexError } from "convex/values";
+import type { Messages } from "./messages";
 
-/** The backend's own words, or a sentence for everything unexpected. */
-export const messageOf = (error: unknown) =>
-  error instanceof ConvexError && typeof error.data === "string"
-    ? error.data
-    : "That did not work. Check your connection and try again.";
+/**
+ * What the backend said, in the site's language, or a sentence for everything
+ * unexpected.
+ */
+export function messageOf(t: Messages, error: unknown): string {
+  const known =
+    error instanceof ConvexError && typeof error.data === "string"
+      ? readVisitorMessage(error.data)
+      : null;
+  return known
+    ? t.fromBackend(known.key).replace("{n}", t.number(known.n))
+    : t.failed;
+}

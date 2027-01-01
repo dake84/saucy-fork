@@ -19,6 +19,7 @@ import {
 } from "./_generated/server";
 import { COMMENT_LENGTH } from "./reviewLimits";
 import { getPublished } from "./site";
+import { visitorMessage } from "./visitorMessages";
 
 const limiter = new RateLimiter(components.rateLimiter, {
   comment: { kind: "token bucket", rate: 10, period: HOUR, capacity: 3 },
@@ -42,18 +43,16 @@ async function getVisitor(ctx: QueryCtx): Promise<Visitor | null> {
 /** Checks that a signed-in visitor writes to a published recipe. */
 async function requireVisitor(ctx: MutationCtx, recipeId: Id<"recipes">) {
   const visitor = await getVisitor(ctx);
-  if (!visitor) throw new ConvexError("Please sign in first.");
+  if (!visitor) throw new ConvexError(visitorMessage("signIn"));
   const recipe = await getPublished(ctx, recipeId);
-  if (!recipe) throw new ConvexError("This recipe is no longer published.");
+  if (!recipe) throw new ConvexError(visitorMessage("unpublished"));
   const profile = await ownProfile(ctx, visitor.author);
   return { visitor, recipe, profile };
 }
 
 const tooFast = (retryAfter: number) => {
   const minutes = Math.max(1, Math.ceil(retryAfter / 60_000));
-  return new ConvexError(
-    `That was a lot in a short time. Try again in ${minutes} min.`,
-  );
+  return new ConvexError(visitorMessage("tooFast", minutes));
 };
 
 /** What the signed-in visitor did here. Null when signed out. */
@@ -82,7 +81,7 @@ export const rate = mutation({
   returns: v.null(),
   handler: async (ctx, { recipeId, stars }) => {
     if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
-      throw new ConvexError("A rating has 1 to 5 stars.");
+      throw new ConvexError(visitorMessage("stars"));
     }
     const { visitor, recipe } = await requireVisitor(ctx, recipeId);
     const { author } = visitor;
@@ -159,11 +158,9 @@ export const addComment = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const text = args.text.trim();
-    if (!text) throw new ConvexError("Write a comment first.");
+    if (!text) throw new ConvexError(visitorMessage("noComment"));
     if (text.length > COMMENT_LENGTH) {
-      throw new ConvexError(
-        `A comment has at most ${COMMENT_LENGTH} characters.`,
-      );
+      throw new ConvexError(visitorMessage("commentLength", COMMENT_LENGTH));
     }
     const { recipeId } = args;
     const { visitor, profile } = await requireVisitor(ctx, recipeId);
@@ -184,11 +181,11 @@ export const removeComment = mutation({
   returns: v.null(),
   handler: async (ctx, { commentId }) => {
     const visitor = await getVisitor(ctx);
-    if (!visitor) throw new ConvexError("Please sign in first.");
+    if (!visitor) throw new ConvexError(visitorMessage("signIn"));
     const comment = await ctx.db.get("comments", commentId);
     if (!comment) return null;
     if (!visitor.isOwner && comment.author !== visitor.author) {
-      throw new ConvexError("You can only delete your own comments.");
+      throw new ConvexError(visitorMessage("notYourComment"));
     }
     await ctx.db.delete("comments", commentId);
     return null;

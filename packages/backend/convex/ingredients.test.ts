@@ -129,7 +129,8 @@ describe("ingredients", () => {
     const [enDish] = await t.query(api.site.cookbook, { lang: "en-US" });
     expect(enDish.title).toBe("Garlic Soup");
     expect(enDish.language).toBe("en");
-    expect(enDish.languages).toEqual(["de", "en", "fr"]);
+    // Empty, but there: a site loaded before still walks the list.
+    expect(enDish.languages).toEqual([]);
     expect(enDish.words).toEqual(
       expect.arrayContaining([
         "Knoblauch-Suppe",

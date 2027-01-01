@@ -93,6 +93,70 @@ test("open a recipe by its address and leave for all dishes", async ({
   await expect(dish(page, "Mushroom risotto")).toBeVisible();
 });
 
+test.describe("with a German browser", () => {
+  test.use({ locale: "de-DE" });
+
+  test("switch the site and the recipe between German and English", async ({
+    page,
+  }) => {
+    const html = page.locator("html");
+    await page.goto("/");
+    await expect(html).toHaveAttribute("lang", "de");
+    await expect(dish(page, "Tomatensuppe")).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Nach Tag filtern" }),
+    ).toContainText("Suppe");
+    await expectNoSidewaysScrolling(page);
+
+    await page.getByRole("link", { name: "Tomatensuppe" }).click();
+    const title = page.getByRole("heading", { level: 1 });
+    await expect(title).toHaveText("Tomatensuppe");
+    await expect(page.getByRole("region", { name: "Schritte" })).toContainText(
+      "Zwiebel im Olivenöl anbraten.",
+    );
+    await expect(page.getByRole("link", { name: "Nachkochen" })).toBeVisible();
+    await expectNoSidewaysScrolling(page);
+
+    // One choice for both, and the focus stays on it.
+    const german = page.getByRole("combobox", { name: "Sprache" });
+    await german.focus();
+    await german.selectOption("en");
+    const english = page.getByRole("combobox", { name: "Language" });
+    await expect(english).toBeFocused();
+    await expect(html).toHaveAttribute("lang", "en");
+    await expect(title).toHaveText("Tomato soup");
+    await expect(page.getByRole("region", { name: "Steps" })).toContainText(
+      "Fry the onion in the olive oil.",
+    );
+    await expect(page.getByRole("link", { name: "Cook this" })).toBeVisible();
+    await expectNoSidewaysScrolling(page);
+
+    // The choice wins over the browser from now on.
+    await page.reload();
+    await expect(title).toHaveText("Tomato soup");
+    await expect(html).toHaveAttribute("lang", "en");
+
+    await english.selectOption("de");
+    await expect(title).toHaveText("Tomatensuppe");
+    await page.reload();
+    await expect(title).toHaveText("Tomatensuppe");
+    await expect(
+      page.getByRole("link", { name: "Alle Gerichte" }),
+    ).toBeVisible();
+  });
+
+  test("a language the site no longer offers becomes English", async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem("saucy-fork:lang", "fr"),
+    );
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(dish(page, "Tomato soup")).toBeVisible();
+  });
+});
+
 test("the kitchen app asks a stranger to sign in", async ({ page }) => {
   await page.goto("/kitchen/");
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();

@@ -110,15 +110,20 @@ try {
   run([convex, "env", "set", "WORKOS_CLIENT_ID", "none"]);
   server = startBackend();
   await server.ready;
-  run([
-    convex,
-    "import",
-    "--table",
-    "recipes",
-    "--replace",
-    "--yes",
-    join(e2e, "recipes.jsonl"),
-  ]);
+  for (const [table, file] of [
+    ["recipes", "recipes.jsonl"],
+    ["tagNames", "tag-names.jsonl"],
+  ]) {
+    run([
+      convex,
+      "import",
+      "--table",
+      table,
+      "--replace",
+      "--yes",
+      join(e2e, file),
+    ]);
+  }
 
   // Hosted as in production: the site at /, the kitchen app at /kitchen/.
   for (const app of ["site", "kitchen"]) {

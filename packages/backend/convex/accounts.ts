@@ -17,6 +17,7 @@ import {
 import { kitchenName } from "./kitchenNames";
 import { NAME_LENGTH } from "./reviewLimits";
 import { reportError } from "./monitoring";
+import { visitorMessage } from "./visitorMessages";
 
 const limiter = new RateLimiter(components.rateLimiter, {
   profile: { kind: "token bucket", rate: 30, period: HOUR, capacity: 10 },
@@ -50,7 +51,7 @@ export async function ownProfile(ctx: MutationCtx, userId: string) {
   const found = await findProfile(ctx, userId);
   if (found) {
     // A token stays valid for a few minutes after its account is gone.
-    if (found.deleted) throw new ConvexError("This account was deleted.");
+    if (found.deleted) throw new ConvexError(visitorMessage("accountDeleted"));
     return found;
   }
   const id = await ctx.db.insert("profiles", { userId, name: kitchenName() });
@@ -59,7 +60,7 @@ export async function ownProfile(ctx: MutationCtx, userId: string) {
 
 async function requireUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("Please sign in first.");
+  if (!identity) throw new ConvexError(visitorMessage("signIn"));
   return identity.subject;
 }
 
@@ -104,18 +105,18 @@ export const update = mutation({
     const userId = await requireUser(ctx);
     const name = args.name?.trim();
     if (name !== undefined && (!name || name.length > NAME_LENGTH)) {
-      throw new ConvexError(`A name has 1 to ${NAME_LENGTH} characters.`);
+      throw new ConvexError(visitorMessage("nameLength", NAME_LENGTH));
     }
     const { language } = args;
     if (
       language !== undefined &&
       (language.length > 35 || !/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(language))
     ) {
-      throw new ConvexError("That is not a language code.");
+      throw new ConvexError(visitorMessage("languageCode"));
     }
     const limit = await limiter.limit(ctx, "profile", { key: userId });
     if (!limit.ok) {
-      throw new ConvexError("That was a lot of changes. Try again later.");
+      throw new ConvexError(visitorMessage("manyChanges"));
     }
     const profile = await ownProfile(ctx, userId);
     await ctx.db.patch("profiles", profile._id, {
@@ -135,13 +136,13 @@ export const remove = action({
   returns: v.null(),
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("Please sign in first.");
+    if (!identity) throw new ConvexError(visitorMessage("signIn"));
     const userId = identity.subject;
     if (isOwner(userId)) {
-      throw new ConvexError("The owner's account cannot be deleted here.");
+      throw new ConvexError(visitorMessage("ownerAccount"));
     }
     const key = env.WORKOS_API_KEY;
-    if (!key) throw new ConvexError("Deleting accounts is not set up yet.");
+    if (!key) throw new ConvexError(visitorMessage("noDeletion"));
     const again = await ctx.runMutation(internal.accounts.startRemoval, {
       userId,
     });
@@ -161,7 +162,7 @@ export const remove = action({
       if (!again && status < 500) {
         await ctx.runMutation(internal.accounts.cancelRemoval, { userId });
       }
-      throw new ConvexError("The account could not be deleted. Try again.");
+      throw new ConvexError(visitorMessage("deletionFailed"));
     }
     await ctx.runMutation(internal.accounts.anonymize, {
       userId,

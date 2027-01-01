@@ -5,16 +5,11 @@ import { useAccount } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { AccountPage } from "./AccountPage";
 import { CookbookPage } from "./CookbookPage";
-import { arrange, tagLabels, topTags, type Dish } from "./dishes";
-import { Back, Close, Down, Globe, Pan, Search } from "./icons";
+import { arrange, tagLabels, tagLanguage, topTags, type Dish } from "./dishes";
+import { Back, Close, Pan, Search } from "./icons";
 import { kitchenUrl } from "./kitchen";
-import {
-  availableLanguages,
-  languageLabel,
-  resolveLanguage,
-  setLanguage,
-  useLanguage,
-} from "./language";
+import { useLanguage, useText } from "./language";
+import { LanguageSelect } from "./LanguageSelect";
 import { Link } from "./Link";
 import { RecipePage } from "./RecipePage";
 import { filterCookbook, redirect, useRoute } from "./router";
@@ -35,6 +30,7 @@ function Brand() {
 }
 
 function KitchenLink() {
+  const t = useText();
   return (
     <a
       href={kitchenUrl}
@@ -42,68 +38,26 @@ function KitchenLink() {
     >
       <Pan className="size-5.5" />
       <span className="whitespace-nowrap @max-[40rem]/page:sr-only">
-        Kitchen
+        {t.kitchen}
       </span>
     </a>
   );
 }
 
-function LanguageSelect({
-  languages,
-  value,
-  className = "",
-}: {
-  languages: string[];
-  value: string;
-  className?: string;
-}) {
-  const { saveLanguage } = useAccount();
-  if (languages.length < 2) return null;
-  return (
-    <label
-      className={`relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border-3 border-ink bg-white px-2 text-lg leading-none font-extrabold hover:bg-ground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink @min-[40rem]/page:px-2.5 ${className}`}
-    >
-      <Globe className="size-5" />
-      <span aria-hidden className="uppercase @min-[40rem]/page:hidden">
-        {value.split("-")[0]}
-      </span>
-      <span aria-hidden className="@max-[40rem]/page:hidden">
-        {languageLabel(value)}
-      </span>
-      <Down className="size-4 @max-[40rem]/page:hidden" />
-      {/* Lies unseen over the label and its frame, so all of it opens the list. */}
-      <select
-        aria-label="Recipe language"
-        value={value}
-        onChange={(event) => {
-          setLanguage(event.target.value);
-          saveLanguage(event.target.value);
-        }}
-        className="absolute -top-[3px] -left-[3px] h-[calc(100%+6px)] w-[calc(100%+6px)] cursor-pointer text-base text-ink opacity-0"
-      >
-        {languages.map((code) => (
-          <option key={code} value={code}>
-            {languageLabel(code)}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function SearchField({ search, tag }: { search: string; tag: string }) {
+  const t = useText();
   return (
     <search className="relative min-w-[min(12rem,100%)] flex-1">
-      <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5.5 -translate-y-1/2" />
+      <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5.5 -translate-y-1/2 @max-[18rem]/page:hidden" />
       <input
-        className={`field h-12 w-full py-0! short:h-11 pl-11! font-bold ${search ? "pr-12!" : "pr-3!"}`}
+        className={`field h-12 w-full py-0! short:h-11 pl-11! font-bold @max-[18rem]/page:pl-2! @max-[18rem]/page:placeholder:text-base ${search ? "pr-12!" : "pr-3!"}`}
         // Not type="search": its clear button cannot be styled everywhere.
         type="text"
         enterKeyHint="search"
         autoComplete="off"
         maxLength={80}
-        aria-label="Search dishes or ingredients"
-        placeholder="Dish or ingredient"
+        aria-label={t.searchLabel}
+        placeholder={t.searchPlaceholder}
         value={search}
         onChange={(event) => filterCookbook(event.target.value, tag)}
         onKeyDown={(event) => {
@@ -113,7 +67,7 @@ function SearchField({ search, tag }: { search: string; tag: string }) {
       {search && (
         <button
           className="absolute top-0 right-0 grid size-12 place-items-center rounded-xl short:size-11"
-          aria-label="Clear the search"
+          aria-label={t.clearSearch}
           onClick={() => filterCookbook("", tag)}
         >
           <Close className="size-5" />
@@ -135,6 +89,8 @@ function Tags({
   /** Below the bar, on the ground color, instead of inside it. */
   onPaper?: boolean;
 }) {
+  const t = useText();
+  const language = useLanguage();
   const top = topTags(dishes, 5);
   const labels = tagLabels(dishes);
   // A tag from a recipe page may not be among the most used ones.
@@ -143,7 +99,7 @@ function Tags({
   return (
     <div
       role="group"
-      aria-label="Filter by tag"
+      aria-label={t.filterByTag}
       // A row that scrolls clips what reaches out of it: the padding holds the
       // focus ring (3px wide, 3px off the tag).
       className={`flex gap-2 ${onPaper ? "-mx-gutter -my-0.5 scroll-px-gutter overflow-x-auto px-gutter py-1.5 [scrollbar-width:none]" : "flex-wrap py-1"}`}
@@ -170,9 +126,13 @@ function Tags({
             }
           }}
         >
-          <span lang={(labels.get(name) ?? name) === name ? undefined : "de"}>
-            {name ? (labels.get(name) ?? name) : "All"}
-          </span>
+          {name ? (
+            <span lang={tagLanguage(name, labels.get(name) ?? name, language)}>
+              {labels.get(name) ?? name}
+            </span>
+          ) : (
+            t.allTags
+          )}
         </button>
       ))}
     </div>
@@ -188,14 +148,10 @@ function CookbookBar({
   dishes,
   search,
   tag,
-  languages,
-  language,
 }: {
   dishes: Dish[];
   search: string;
   tag: string;
-  languages: string[];
-  language: string;
 }) {
   // Where the bar has two rows, only the one with the search stays in view.
   // Where large text leaves no room for it, the whole bar scrolls away.
@@ -211,11 +167,7 @@ function CookbookBar({
             <Brand />
           </h1>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2 @min-[40rem]/page:gap-3 @min-[88rem]/page:order-last">
-            <LanguageSelect
-              languages={languages}
-              value={language}
-              className="@max-[40rem]/page:hidden"
-            />
+            <LanguageSelect className="@max-[40rem]/page:hidden" />
             <KitchenLink />
             <AccountMenu />
           </div>
@@ -223,11 +175,7 @@ function CookbookBar({
         <div className="flex min-w-0 flex-1 items-center gap-x-5">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 @min-[48rem]/page:max-w-md">
             <SearchField search={search} tag={tag} />
-            <LanguageSelect
-              languages={languages}
-              value={language}
-              className="h-12 short:h-11 @min-[40rem]/page:hidden"
-            />
+            <LanguageSelect className="h-12 short:h-11 @min-[40rem]/page:hidden" />
           </div>
           <div className="min-w-0 @max-[48rem]/page:hidden">
             <Tags dishes={dishes} search={search} tag={tag} />
@@ -238,13 +186,8 @@ function CookbookBar({
   );
 }
 
-function RecipeBar({
-  languages,
-  language,
-}: {
-  languages: string[];
-  language: string;
-}) {
+function RecipeBar() {
+  const t = useText();
   return (
     <header className={`${bar} top-0 @min-[18rem]/page:sticky`}>
       <div
@@ -258,10 +201,10 @@ function RecipeBar({
           className="flex min-h-11 min-w-11 items-center gap-2 text-lg font-bold whitespace-nowrap hover:underline hover:decoration-2 hover:underline-offset-4 @max-[22rem]/page:justify-center"
         >
           <Back className="size-5.5" />
-          <span className="@max-[22rem]/page:sr-only">All dishes</span>
+          <span className="@max-[22rem]/page:sr-only">{t.allDishes}</span>
         </Link>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2 @min-[40rem]/page:gap-3">
-          <LanguageSelect languages={languages} value={language} />
+          <LanguageSelect />
           <KitchenLink />
           <AccountMenu />
         </div>
@@ -271,6 +214,7 @@ function RecipeBar({
 }
 
 function Footer({ width }: { width: string }) {
+  const t = useText();
   return (
     <footer className="on-chilli no-print mt-auto bg-chilli text-white">
       <div
@@ -286,13 +230,12 @@ function Footer({ width }: { width: string }) {
         />
         <div>
           <p className="words text-4xl leading-none font-extrabold md:text-6xl">
-            Recipes, cooked and&nbsp;forked.
+            {t.tagline}
           </p>
           <p className="words mt-4 max-w-[60ch] text-xl leading-snug text-pretty">
-            Cooked with changes in the Saucy Fork kitchen app, a dish comes back
-            as a fork of the original.{" "}
+            {t.footer}{" "}
             <a href={kitchenUrl} className="text-link">
-              Open the kitchen
+              {t.openKitchen}
             </a>
           </p>
         </div>
@@ -302,9 +245,10 @@ function Footer({ width }: { width: string }) {
 }
 
 function Missing() {
+  const t = useText();
   useEffect(() => {
-    document.title = "Page not found · Saucy Fork";
-  }, []);
+    document.title = `${t.pageNotFound} · Saucy Fork`;
+  }, [t]);
   return (
     <section className="mx-auto max-w-2xl px-5 py-20 text-center">
       <h1
@@ -312,16 +256,14 @@ function Missing() {
         tabIndex={-1}
         className="text-5xl leading-none font-extrabold"
       >
-        There is no page here
+        {t.noPage}
       </h1>
-      <p className="mt-4 text-xl leading-snug">
-        The address may be mistyped or cut off.
-      </p>
+      <p className="mt-4 text-xl leading-snug">{t.mistyped}</p>
       <Link
         to="/"
         className="printed-button mt-8 min-h-14 bg-ink px-6 text-xl text-white"
       >
-        See all dishes
+        {t.seeAllDishes}
       </Link>
     </section>
   );
@@ -330,13 +272,17 @@ function Missing() {
 /** Waits for the sign-in to complete, then the provider moves on. */
 function SigningIn() {
   const { status } = useAccount();
+  const t = useText();
+  useEffect(() => {
+    document.title = "Saucy Fork";
+  }, []);
   useEffect(() => {
     // Cancelled or failed. A successful sign-in has already left this page.
     if (status === "signed-out") redirect("/");
   }, [status]);
   return (
     <p role="status" className="py-24 text-center text-2xl font-bold">
-      Signing you in
+      {t.signingIn}
     </p>
   );
 }
@@ -348,6 +294,7 @@ function SigningIn() {
 function StartSignIn() {
   const { available, status, signIn } = useAccount();
   const started = useRef(false);
+  const t = useText();
   useEffect(() => {
     if (!available || status === "signed-in") redirect("/");
     else if (status === "signed-out" && !started.current) {
@@ -357,20 +304,16 @@ function StartSignIn() {
   }, [available, status, signIn]);
   return (
     <p role="status" className="py-24 text-center text-2xl font-bold">
-      Taking you to sign in
+      {t.toSignIn}
     </p>
   );
 }
 
 export default function App() {
   const { page, opened } = useRoute();
-  const preferredLanguage = useLanguage();
+  const language = useLanguage();
   // Loaded on every page, so that the way back to the cookbook is instant.
-  const published = useLatest(
-    useQuery(api.site.cookbook, { lang: preferredLanguage }),
-  );
-  const languages = availableLanguages(published ?? []);
-  const activeLanguage = resolveLanguage(preferredLanguage, languages);
+  const published = useLatest(useQuery(api.site.cookbook, { lang: language }));
 
   return (
     <div className="@container/page flex min-h-dvh flex-col">
@@ -379,11 +322,9 @@ export default function App() {
           dishes={published ?? []}
           search={page.search}
           tag={page.tag}
-          languages={languages}
-          language={activeLanguage}
         />
       ) : (
-        <RecipeBar languages={languages} language={activeLanguage} />
+        <RecipeBar />
       )}
       {/* Keeps the footer out of sight while a page loads. */}
       <main className="min-h-dvh flex-1">
@@ -415,12 +356,9 @@ export default function App() {
             recipeId={page.recipeId}
             allForks={page.allForks}
             dishes={published && arrange(published)}
-            language={activeLanguage}
           />
         )}
-        {page.name === "account" && (
-          <AccountPage languages={languages} language={activeLanguage} />
-        )}
+        {page.name === "account" && <AccountPage />}
         {page.name === "callback" && <SigningIn />}
         {page.name === "login" && <StartSignIn />}
         {page.name === "missing" && <Missing />}

@@ -12,7 +12,8 @@
     "./planning": "./convex/planning.ts",
     "./lineage": "./convex/lineage.ts",
     "./reviewLimits": "./convex/reviewLimits.ts",
-    "./sampleRecipe": "./convex/sampleRecipe.ts"
+    "./sampleRecipe": "./convex/sampleRecipe.ts",
+    "./visitorMessages": "./convex/visitorMessages.ts"
   },
   "scripts": {
     "postinstall": "node linkExternal.mjs",

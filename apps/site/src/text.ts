@@ -1,4 +1,5 @@
 /** Helpers for words in any language. */
+import type { Messages } from "./messages";
 
 /** Finds "Räucher" by "raucher" and "Weißkohl" by "weisskohl". */
 export const simplify = (text: string) =>
@@ -64,9 +65,6 @@ export function markIngredients(
     .filter((piece) => piece.text !== "");
 }
 
-export const count = (n: number, one: string, many = `${one}s`) =>
-  `${n} ${n === 1 ? one : many}`;
-
 /** Consonants that start a syllable together, the longest first. */
 const onset =
   /(?:sch[lmnrw]?|str?|spr?|pf[lr]?|ch|ck|ph|qu|[bfgkp][lr]|[dt]r|kn|[^aeiouyäöü])$/iu;
@@ -107,9 +105,9 @@ export const unbrokenAmount = (amount: string) =>
   unbrokenRanges(amount).replace(/[\d½¼¾⅓⅔⅛][^ ]* /g, unbroken);
 
 /** A timer's length: "45 min", "1 h 30 min", "24 h". */
-export function duration(minutes: number) {
-  if (minutes < 60) return unbroken(`${minutes} min`);
+export function duration(t: Messages, minutes: number) {
+  if (minutes < 60) return unbroken(t.duration(0, minutes));
   const total = Math.round(minutes);
   const rest = total % 60;
-  return unbroken(`${(total - rest) / 60} h${rest ? ` ${rest} min` : ""}`);
+  return unbroken(t.duration((total - rest) / 60, rest));
 }

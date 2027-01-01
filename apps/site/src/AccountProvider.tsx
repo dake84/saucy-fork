@@ -11,7 +11,13 @@ import {
 } from "convex/react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { AccountContext, type Account } from "./account";
-import { setLanguage } from "./language";
+import {
+  currentLanguage,
+  hasUnsavedChoice,
+  markUnsaved,
+  setLanguage,
+  toLanguage,
+} from "./language";
 import { callbackUrl, currentPath, redirect } from "./router";
 
 const clientId = import.meta.env.VITE_WORKOS_CLIENT_ID as string | undefined;
@@ -37,10 +43,22 @@ function WorkOsAccount({ children }: { children: ReactNode }) {
     }
   }, [profile, isAuthenticated, join]);
   // Wins over this browser's choice, also when changed on another device.
+  // Only a choice that never reached the account goes the other way.
+  const known = !!profile;
   const language = profile?.language;
   useEffect(() => {
-    if (language) setLanguage(language);
-  }, [language]);
+    if (!known) {
+      // Signed out, so there is no account the choice could be missing in.
+      if (!isLoading && !isAuthenticated) markUnsaved(false);
+    } else if (hasUnsavedChoice() && language !== currentLanguage()) {
+      update({ language: currentLanguage() })
+        .then(() => markUnsaved(false))
+        .catch(() => {});
+    } else {
+      markUnsaved(false);
+      if (language) setLanguage(toLanguage(language));
+    }
+  }, [known, language, isLoading, isAuthenticated, update]);
 
   const account = useMemo<Account>(() => {
     // Stays on the page, so no sign-out address needs to be registered.
@@ -58,6 +76,7 @@ function WorkOsAccount({ children }: { children: ReactNode }) {
       saveLanguage: (code) => {
         // The choice already applies here, saving it can wait for next time.
         if (isAuthenticated) update({ language: code }).catch(() => {});
+        else if (isLoading) markUnsaved(true);
       },
       signIn: () => {
         // A sign-in started at /login has no page to return to.

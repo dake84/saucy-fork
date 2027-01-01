@@ -3,28 +3,31 @@ import { NAME_LENGTH } from "@saucy-fork/backend/reviewLimits";
 import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 import { useAccount } from "./account";
-import { languageLabel, setLanguage } from "./language";
-import { messageOf } from "./messageOf";
+import { setLanguage, toLanguage, useLanguage, useText } from "./language";
+import { LanguageOptions } from "./LanguageOptions";
 import { Problem } from "./Problem";
 
 const heading = "tab text-xl font-bold";
-const panel = "box grid justify-items-start gap-4 p-5 sm:p-7";
+// `words`: with large text, a long word breaks before it widens the page.
+const panel =
+  "box words grid grid-cols-[minmax(0,1fr)] justify-items-start gap-4 p-gutter sm:p-7";
 
 function NameForm({ current }: { current: string }) {
   const update = useMutation(api.accounts.update);
   const [name, setName] = useState(current);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<unknown>(null);
+  const t = useText();
 
   async function save() {
     setState("saving");
-    setProblem("");
+    setProblem(null);
     try {
       await update({ name });
       setName(name.trim());
       setState("saved");
     } catch (error) {
-      setProblem(messageOf(error));
+      setProblem(error);
       setState("idle");
     }
   }
@@ -32,15 +35,18 @@ function NameForm({ current }: { current: string }) {
   return (
     <form
       className={panel}
+      // As for comments: the backend answers, in the site's language.
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (state !== "saving") void save();
       }}
     >
       <label className="grid w-full max-w-sm gap-1.5 text-lg font-bold">
-        Display name
+        {t.displayName}
         <input
           className="field font-medium"
+          lang=""
           required
           autoComplete="nickname"
           maxLength={NAME_LENGTH}
@@ -52,19 +58,18 @@ function NameForm({ current }: { current: string }) {
         />
       </label>
       <p className="max-w-[60ch] text-lg leading-snug text-soft">
-        Shown with your comments, old and new. Your email address is never
-        shown.
+        {t.nameHint}
       </p>
-      {problem && <Problem>{problem}</Problem>}
+      {problem !== null && <Problem error={problem} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
-          className="printed-button min-h-13 bg-ink px-6 text-xl text-white disabled:bg-white"
+          className="printed-button max-w-full min-h-13 bg-ink px-[min(1.5rem,5vw)] text-xl text-white disabled:bg-white"
           disabled={state === "saving"}
         >
-          {state === "saving" ? "Saving" : "Save name"}
+          {state === "saving" ? t.saving : t.saveName}
         </button>
         <p role="status" className="text-lg font-bold">
-          {state === "saved" && "Saved"}
+          {state === "saved" && t.saved}
         </p>
       </div>
     </form>
@@ -74,53 +79,48 @@ function NameForm({ current }: { current: string }) {
 function DeleteAccount() {
   const { deleteAccount } = useAccount();
   const [step, setStep] = useState<"idle" | "asking" | "deleting">("idle");
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<unknown>(null);
+  const t = useText();
 
   async function confirm() {
     setStep("deleting");
-    setProblem("");
+    setProblem(null);
     try {
       await deleteAccount();
     } catch (error) {
-      setProblem(messageOf(error));
+      setProblem(error);
       setStep("idle");
     }
   }
 
   return (
     <div className={panel}>
-      <p className="max-w-[60ch] text-lg leading-snug">
-        Your ratings and comments stay, under a new made-up name that no longer
-        leads to you. The text of your comments stays as written, so first
-        delete any that say something about you.
-      </p>
-      {problem && <Problem>{problem}</Problem>}
+      <p className="max-w-[60ch] text-lg leading-snug">{t.deleteAccountText}</p>
+      {problem !== null && <Problem error={problem} />}
       {step === "idle" ? (
         <button
-          className="printed-button min-h-13 bg-white px-5 text-xl text-chilli"
+          className="printed-button max-w-full min-h-13 bg-white px-5 text-xl text-chilli"
           onClick={() => setStep("asking")}
         >
-          Delete account
+          {t.deleteAccount}
         </button>
       ) : (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <p className="w-full text-xl font-bold">
-            Delete your account for good?
-          </p>
+          <p className="w-full text-xl font-bold">{t.deleteAccountAsk}</p>
           <button
-            className="printed-button min-h-13 bg-chilli px-5 text-xl text-white"
+            className="printed-button max-w-full min-h-13 bg-chilli px-5 text-xl text-white"
             disabled={step === "deleting"}
             onClick={() => void confirm()}
           >
-            {step === "deleting" ? "Deleting" : "Yes, delete it"}
+            {step === "deleting" ? t.deleting : t.yesDelete}
           </button>
           <button
-            className="text-link min-h-11 text-lg"
+            className="text-link max-w-full min-h-11 text-lg"
             autoFocus
             disabled={step === "deleting"}
             onClick={() => setStep("idle")}
           >
-            Keep my account
+            {t.keepAccount}
           </button>
         </div>
       )}
@@ -128,84 +128,77 @@ function DeleteAccount() {
   );
 }
 
-export function AccountPage({
-  languages,
-  language,
-}: {
-  languages: string[];
-  language: string;
-}) {
+export function AccountPage() {
   const { available, status, name, canDelete, signIn, signOut, saveLanguage } =
     useAccount();
+  const t = useText();
+  const language = useLanguage();
   useEffect(() => {
-    document.title = "Your account · Saucy Fork";
-  }, []);
+    document.title = `${t.yourAccount} · Saucy Fork`;
+  }, [t]);
   return (
-    <div className="mx-auto grid max-w-2xl gap-8 px-5 pt-8 pb-16">
+    <div className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-8 px-gutter pt-8 pb-16">
       <h1
         data-page-start
         tabIndex={-1}
-        className="text-5xl leading-none font-extrabold outline-none"
+        className="words text-5xl leading-none font-extrabold outline-none"
       >
-        Your account
+        {t.yourAccount}
       </h1>
       {status === "loading" || (status === "signed-in" && !name) ? (
-        <div role="status" aria-label="Loading your account">
+        <div role="status" aria-label={t.loadingAccount}>
           <div className="skeleton h-40" />
         </div>
       ) : status === "signed-out" ? (
         available ? (
           <button
-            className="printed-button min-h-13 justify-self-start bg-ink px-6 text-xl text-white"
+            className="printed-button max-w-full min-h-13 justify-self-start bg-ink px-6 text-xl text-white"
             onClick={signIn}
           >
-            Sign in to see your account
+            {t.signInToAccount}
           </button>
         ) : (
-          <p className="text-xl leading-snug">This site has no accounts.</p>
+          <p className="text-xl leading-snug">{t.noAccounts}</p>
         )
       ) : (
         <>
           <section aria-labelledby="profile-title">
             <h2 id="profile-title" className={heading}>
-              Profile
+              {t.profile}
             </h2>
             <NameForm current={name} />
           </section>
           <section aria-labelledby="language-title">
             <h2 id="language-title" className={heading}>
-              Language
+              {t.language}
             </h2>
             <div className={panel}>
               <label className="grid w-full max-w-sm gap-1.5 text-lg font-bold">
-                Recipe language
+                {t.siteAndRecipes}
                 <select
                   className="field font-medium"
                   value={language}
                   onChange={(event) => {
-                    setLanguage(event.target.value);
-                    saveLanguage(event.target.value);
+                    const next = toLanguage(event.target.value);
+                    setLanguage(next);
+                    saveLanguage(next);
                   }}
                 >
-                  {(languages.length ? languages : [language]).map((code) => (
-                    <option key={code} value={code}>
-                      {languageLabel(code)}
-                    </option>
-                  ))}
+                  <LanguageOptions />
                 </select>
               </label>
             </div>
           </section>
           <button
-            className="printed-button min-h-13 justify-self-start bg-white px-5 text-xl"
+            className="printed-button max-w-full min-h-13 justify-self-start bg-white px-5 text-xl"
             onClick={signOut}
           >
-            Sign out
+            {t.signOut}
           </button>
           {canDelete && (
             <section aria-labelledby="delete-title">
               <h2 id="delete-title" className={heading}>
-                Delete account
+                {t.deleteAccount}
               </h2>
               <DeleteAccount />
             </section>

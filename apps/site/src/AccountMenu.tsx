@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "./account";
 import { Down, Person } from "./icons";
+import { useText } from "./language";
 import { Link } from "./Link";
 
 const item =
@@ -10,6 +11,7 @@ const item =
 export function AccountMenu() {
   const { available, status, name, signIn, signOut } = useAccount();
   const [open, setOpen] = useState(false);
+  const t = useText();
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function AccountMenu() {
         className={`min-h-11 shrink-0 text-lg font-bold whitespace-nowrap hover:underline hover:decoration-2 hover:underline-offset-4 ${status === "loading" ? "invisible" : ""}`}
         onClick={signIn}
       >
-        Sign in
+        {t.signIn}
       </button>
     );
   }
@@ -49,27 +51,30 @@ export function AccountMenu() {
       <button
         className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border-3 border-ink bg-white px-2 text-lg leading-none font-extrabold hover:bg-ground @min-[40rem]/page:px-2.5"
         aria-expanded={open}
-        aria-label={name ? `Account of ${name}` : "Account"}
+        aria-label={name ? t.accountOf(name) : t.account}
         onClick={() => setOpen(!open)}
       >
         <Person className="size-5.5" />
-        <span className="max-w-40 truncate @max-[58rem]/page:hidden">
+        <span className="max-w-40 truncate @max-[58rem]/page:hidden" lang="">
           {name}
         </span>
         <Down className="size-4 @max-[58rem]/page:hidden" />
       </button>
       {open && (
         <div className="box absolute top-full right-0 z-40 mt-2 w-[min(15rem,calc(100vw-2.5rem))] p-1.5">
-          <p className="px-3 py-2 text-lg leading-snug text-soft wrap-anywhere">
+          <p
+            className="px-3 py-2 text-lg leading-snug text-soft wrap-anywhere"
+            lang=""
+          >
             {name}
           </p>
           <div onClick={() => setOpen(false)}>
             <Link to="/account" className={item}>
-              Account
+              {t.account}
             </Link>
           </div>
           <button className={item} onClick={signOut}>
-            Sign out
+            {t.signOut}
           </button>
         </div>
       )}

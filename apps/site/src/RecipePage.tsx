@@ -1,12 +1,12 @@
 import { api } from "@saucy-fork/backend/api";
 import { useQuery } from "convex/react";
 import { useEffect, useState, type CSSProperties } from "react";
+import { Changes } from "./Changes";
 import { DishPhoto } from "./DishPhoto";
 import {
-  describe,
   groundAt,
   leadingIngredients,
-  versionLabel,
+  tagLanguage,
   type Dish,
   type Ground,
   type Recipe,
@@ -14,6 +14,7 @@ import {
 } from "./dishes";
 import { ForkMark } from "./ForkMark";
 import { Check, CopyLink, Down, Fork, Pan, Stopwatch } from "./icons";
+import { useLanguage, useText } from "./language";
 import { cookUrl } from "./kitchen";
 import { Link } from "./Link";
 import { RatingSummary } from "./RatingSummary";
@@ -21,7 +22,6 @@ import { Reviews } from "./Reviews";
 import { recipePath, tagPath } from "./router";
 import {
   breakable,
-  count,
   duration,
   guessLanguage,
   longestWord,
@@ -47,6 +47,7 @@ type Heading = Pick<
 > & { firstIngredients: string[] };
 
 function CopyLinkButton() {
+  const t = useText();
   const [result, setResult] = useState<"" | "copied" | "failed">("");
   useEffect(() => {
     if (!result) return;
@@ -71,10 +72,10 @@ function CopyLinkButton() {
       {result === "copied" ? <Check /> : <CopyLink />}
       <span role="status">
         {result === "copied"
-          ? "Link copied"
+          ? t.linkCopied
           : result === "failed"
-            ? "Copy it from the address bar"
-            : "Copy link"}
+            ? t.copyFailed
+            : t.copyLink}
       </span>
     </button>
   );
@@ -91,6 +92,8 @@ function RecipeHeader({
   ground: Ground;
   lang: string;
 }) {
+  const t = useText();
+  const language = useLanguage();
   const { title } = heading;
   const forks = recipe?.versions.length ?? 0;
   return (
@@ -124,9 +127,7 @@ function RecipeHeader({
             <div className="mt-4 text-lg leading-snug font-bold">
               <p>
                 <Fork className="mr-2 inline size-5 align-[-0.2em]" />
-                {recipe.head.isOriginal
-                  ? "Forked from "
-                  : "Another version of "}
+                {recipe.head.isOriginal ? t.forkedFrom : t.otherVersionOf}{" "}
                 <Link
                   to={recipePath(recipe.head._id)}
                   className="text-link words"
@@ -137,7 +138,7 @@ function RecipeHeader({
               </p>
               {recipe.changes && (
                 <p className="mt-1.5 w-fit rounded-lg wrap-anywhere bg-yolk px-2.5 py-1 text-ink">
-                  {describe(recipe.changes, 6)}
+                  <Changes changes={recipe.changes} limit={6} lang={lang} />
                 </p>
               )}
             </div>
@@ -151,15 +152,19 @@ function RecipeHeader({
                 <RatingSummary rating={heading.rating} withCount />
               </a>
             )}
-            <span>{count(heading.servings, "serving")}</span>
-            {recipe?.cook && <span className="words">by {recipe.cook}</span>}
+            <span>{t.servings(heading.servings)}</span>
+            {recipe?.cook && (
+              <span className="words">
+                {t.byCook} <span lang="">{recipe.cook}</span>
+              </span>
+            )}
             {forks > 0 && !recipe?.head && (
               <a
                 href="#forks"
                 className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
               >
                 <Fork className="size-5" />
-                {count(forks, "fork")}
+                {t.forkCount(forks)}
               </a>
             )}
             {heading.tags.map((tag, index) => {
@@ -169,7 +174,7 @@ function RecipeHeader({
                   key={tag}
                   to={tagPath(tag)}
                   className="text-link inline-flex min-h-11 items-center"
-                  lang={label === tag ? undefined : "de"}
+                  lang={tagLanguage(tag, label, language)}
                 >
                   {label}
                 </Link>
@@ -178,28 +183,27 @@ function RecipeHeader({
           </div>
           {recipe && !recipe.cooked && (
             <p className="mt-3 w-fit rounded-lg bg-yolk px-2.5 py-1 text-lg leading-snug font-bold text-ink">
-              Not cooked yet as written. The AI wrote this recipe.
+              {t.notCooked}
             </p>
           )}
           <div className="no-print mt-6 flex flex-wrap gap-3 sm:gap-4">
             <a
               href={cookUrl(heading._id)}
-              className="printed-button words min-h-14 max-w-full bg-yolk px-5 text-2xl font-extrabold! text-ink sm:px-6"
+              className="printed-button words min-h-14 max-w-full bg-yolk px-5 text-2xl font-extrabold! text-ink sm:px-6 @max-[18rem]/page:px-2 @max-[18rem]/page:text-xl"
             >
-              <Pan className="size-7" />
-              Cook this
+              <Pan className="size-7 @max-[18rem]/page:hidden" />
+              {t.cookThis}
             </a>
             <CopyLinkButton />
           </div>
-          <p className="no-print mt-4 text-lg leading-snug">
-            Opens the dish in the kitchen app, which only its owner can use.
-          </p>
+          <p className="no-print mt-4 text-lg leading-snug">{t.cookNote}</p>
         </div>
         <DishPhoto
           image={heading.image}
           ingredients={heading.firstIngredients}
           ground={ground}
           alt={title}
+          lang={lang}
           sizes="(width >= 64rem) 27rem, (width >= 48rem) 20rem, calc(100vw - 2.875rem)"
           priority
           moves
@@ -224,6 +228,7 @@ function Forks({
   /** Starts with the whole list open. */
   allForks: boolean;
 }) {
+  const t = useText();
   const [all, setAll] = useState(allForks);
   useEffect(() => {
     // The router has scrolled here already, unless the recipe came later.
@@ -234,11 +239,11 @@ function Forks({
   const { versions, head } = recipe;
   if (versions.length === 0) return null;
   const shown = all ? versions : versions.slice(0, 3);
-  const name = head ? "Other versions" : "Forks";
+  const name = head ? t.otherVersions : t.forks;
   return (
     <section id="forks" aria-label={name} className="no-print">
       <h2 className="tab text-xl font-bold">
-        {name} ({versions.length})
+        {name} ({t.number(versions.length)})
       </h2>
       <div className="box overflow-hidden">
         <ol
@@ -259,7 +264,7 @@ function Forks({
             aria-expanded={all}
             onClick={() => setAll(!all)}
           >
-            {all ? "Show fewer" : `Show all ${versions.length}`}
+            {all ? t.showFewer : t.showAllVersions(versions.length)}
             <Down className={`size-5 ${all ? "rotate-180" : ""}`} />
           </button>
         )}
@@ -277,8 +282,8 @@ function VersionCell({
   index: number | null;
   lang: string;
 }) {
-  const label = versionLabel(version, 3);
-  const changes = describe(version.changes, 3);
+  const { title, renamed, changes } = version;
+  const described = <Changes changes={changes} limit={3} lang={lang} />;
   return (
     <li className="-mr-0.5 -mb-0.5 border-2 border-ink">
       <Link
@@ -287,13 +292,10 @@ function VersionCell({
       >
         <ForkMark version={version} index={index} />
         <span className="min-w-[min(8rem,100%)] flex-1 wrap-anywhere @max-[18rem]/page:min-w-full">
-          <b
-            className="block font-bold"
-            lang={label === version.title ? lang : undefined}
-          >
-            {label}
+          <b className="block font-bold" lang={renamed ? lang : undefined}>
+            {renamed ? title : described}
           </b>
-          {label !== changes && <span className="block">{changes}</span>}
+          {renamed && <span className="block">{described}</span>}
         </span>
         <RatingSummary rating={version.rating} />
       </Link>
@@ -302,6 +304,7 @@ function VersionCell({
 }
 
 function Ingredients({ recipe, lang }: { recipe: Recipe; lang: string }) {
+  const t = useText();
   const { ingredients, servings } = recipe;
   if (ingredients.length === 0) return null;
   return (
@@ -315,8 +318,8 @@ function Ingredients({ recipe, lang }: { recipe: Recipe; lang: string }) {
       }
     >
       <h2 id="ingredients" className="tab text-xl font-bold">
-        For {count(servings, "serving")}
-        <span className="sr-only">: ingredients</span>
+        {t.forServings(servings)}
+        <span className="sr-only">: {t.ingredients}</span>
       </h2>
       <ul className="box divide-y-2 divide-ink" lang={lang}>
         {ingredients.map(({ name, amount }) => (
@@ -341,13 +344,15 @@ function Ingredients({ recipe, lang }: { recipe: Recipe; lang: string }) {
 }
 
 function Steps({ recipe, lang }: { recipe: Recipe; lang: string }) {
+  const t = useText();
+  const language = useLanguage();
   const amounts = new Map(
     recipe.ingredients.map(({ name, amount }) => [name, amount]),
   );
   return (
     <section aria-labelledby="steps" className="min-w-0">
       <h2 id="steps" className="tab text-xl font-bold">
-        Steps
+        {t.steps}
       </h2>
       <ol
         className="box divide-y-2 divide-rule px-[min(1rem,5vw)] sm:px-7"
@@ -390,7 +395,7 @@ function Steps({ recipe, lang }: { recipe: Recipe; lang: string }) {
                 <p className="timer mt-3.5 inline-flex max-w-full items-center gap-2 px-2.5 py-1 text-lg leading-tight font-extrabold">
                   <Stopwatch className="size-5.5" />
                   <span className="words min-w-0">
-                    <span lang="en">{duration(timer.minutes)}</span> ·{" "}
+                    <span lang={language}>{duration(t, timer.minutes)}</span> ·{" "}
                     {timer.label}
                   </span>
                 </p>
@@ -404,34 +409,36 @@ function Steps({ recipe, lang }: { recipe: Recipe; lang: string }) {
 }
 
 function NotPublished() {
+  const t = useText();
   useEffect(() => {
-    document.title = "Recipe not found · Saucy Fork";
-  }, []);
+    document.title = `${t.recipeNotFound} · Saucy Fork`;
+  }, [t]);
   return (
     <section className="mx-auto max-w-2xl px-5 py-20 text-center">
       <h1
         data-page-start
         tabIndex={-1}
-        className="words text-5xl leading-none font-extrabold"
+        className="words text-[min(3rem,12vw)] leading-none font-extrabold"
       >
-        This recipe is not published
+        {t.notPublished}
       </h1>
       <p className="mt-4 text-xl leading-snug text-pretty">
-        It may have been taken down, or the link is incomplete.
+        {t.notPublishedText}
       </p>
       <Link
         to="/"
         className="printed-button mt-8 min-h-14 bg-ink px-6 text-xl text-white"
       >
-        See all dishes
+        {t.seeAllDishes}
       </Link>
     </section>
   );
 }
 
 function LoadingHeader() {
+  const t = useText();
   return (
-    <div className="bg-chilli" role="status" aria-label="Loading the recipe">
+    <div className="bg-chilli" role="status" aria-label={t.loadingRecipe}>
       <div className={`${inner} grid gap-5 py-16`}>
         <div className="skeleton h-14 w-4/5 bg-white/30!" />
         <div className="skeleton h-14 w-1/2 bg-white/30!" />
@@ -442,11 +449,12 @@ function LoadingHeader() {
 }
 
 function LoadingBody() {
+  const t = useText();
   return (
     <div
       className="grid grid-cols-[minmax(0,1fr)] gap-10 @min-[64rem]/page:grid-cols-[21rem_minmax(0,1fr)]"
       role="status"
-      aria-label="Loading ingredients and steps"
+      aria-label={t.loadingRecipeBody}
     >
       {[0, 1].map((column) => (
         <div key={column} className="box grid content-start gap-4 p-6">
@@ -463,14 +471,13 @@ export function RecipePage({
   recipeId,
   allForks,
   dishes,
-  language,
 }: {
   recipeId: string;
   allForks: boolean;
   /** In the order of the cookbook. */
   dishes: Dish[] | undefined;
-  language: string;
 }) {
+  const language = useLanguage();
   const recipe = useLatest(
     useQuery(api.site.recipe, { recipeId, lang: language }),
   );
