@@ -19,7 +19,7 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
    - Jede Nachricht ist ein Schritt auf einem Weg. Ein Tipp führt zurück, andere Versuche bleiben erreichbar.
    - Der Vorschlag sieht gleich wie ein gedrucktes Rezept aus. Wünsche kleben als Sticker darauf und lassen sich zurücknehmen. Die Knöpfe dafür schlägt die KI vor, passend zum Gericht und zum Geschmack.
    - Erst „Save“ oder „Save and cook“ speichert ihn. Damit ist er öffentlich, ungekocht mit dem Hinweis „Not cooked yet“. Das Gespräch dazu bleibt privat am Rezept.
-   - Fotos speichert die App nicht. Liste, Gesagtes und Vorschläge speichert sie höchstens 12 Stunden, nur auf dem Gerät; zum Antworten gehen sie an die KI.
+   - Zutatenfotos speichert die App nicht. Liste, Gesagtes und Vorschläge speichert sie höchstens 12 Stunden, nur auf dem Gerät; zum Antworten gehen sie an die KI.
    - Jedes Gericht öffnet als normales Rezept auf einer Seite, mit Mengen, Schritten, Timern und Notizen. Das reicht zum Kochen; der Kochmodus ist ein Zusatz. Dort lässt sich ein Rezept auch löschen.
 3. **Rezept speichern und forken.** Ein Fork ist eine Kopie mit Verweis auf das Original.
 4. **Kochmodus mit Gespräch** (freihändig, Deutsch). Am Gericht startet „Step by step“ (Mikrofon aus) oder „Talk“ (Mikrofon an); „Cook this“ auf der Rezeptseite öffnet das Gericht (`/kitchen/?read=<id>`). Im Gespräch zum Beispiel:
@@ -42,7 +42,17 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Link-Import
 - **Gerichtfotos:** eigenes Foto nach dem Kochen; ohne eigenes Foto erzeugt die App ein Bild über treg.
   - Modell: Nano Banana (`google-ai.image-gen.gemini-3-1-flash-image`).
   - Fester Stil im Prompt passend zum Saucy-Fork-Look: Hintergrund in Chilirot, Eidottergelb, Weiß oder Schwarz.
-  - Sichtbar als KI-generiert: Die Website legt „AI image“ über jedes erzeugte Bild. Das genügt als
+  - Wann erzeugt wird: Wird ein neues Gericht gespeichert, entsteht sein Foto im Hintergrund; Speichern und
+    Kochen warten nie darauf, auch nicht bei einem Fehler. Pro Gericht höchstens ein erzeugtes Foto, innerhalb
+    des Tageslimits (`productPhoto` in `kitchenLimits.ts`); ein vorhandenes Foto wird nie überschrieben. Ohne
+    `TREG_TOKEN` passiert nichts. Für Vorschläge und Richtungen wird nichts erzeugt, für Varianten beim Speichern auch nicht.
+  - Varianten: Ohne eigenes Foto zeigt eine Variante das ihres Originals (Koch-App und Rezeptseite), solange
+    das Original öffentlich ist.
+  - Wo: Koch-App (Startseite bei den gespeicherten Gerichten, groß in der Rezeptansicht) und Rezeptseite.
+  - Ältere Rezepte: Die interne Funktion `dishPhoto:generateMissing` erzeugt die fehlenden Fotos (höchstens 10
+    je Lauf, mit `dryRun` zählt sie nur, mehrfach ausführbar), auch für Varianten, deren Original fehlt oder nicht
+    öffentlich ist. Ein Mensch startet sie.
+  - Sichtbar als KI-generiert: Koch-App und Website legen „AI image“ über jedes erzeugte Bild. Das genügt als
     Kennzeichnung; in die Bilddatei wird kein Wasserzeichen eingebrannt.
   - Maschinenlesbarer Vermerk: Jede WebP-Fassung eines erzeugten Fotos trägt in XMP
     `Iptc4xmpExt:DigitalSourceType` (`trainedAlgorithmicMedia`; aus einem eigenen Foto

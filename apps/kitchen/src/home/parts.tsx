@@ -1,6 +1,8 @@
 import type { Dish, Match } from "@saucy-fork/backend/planning";
 import type { ReactNode } from "react";
 import { Minus, Plus } from "../cook/icons";
+import { DishPhoto } from "./DishPhoto";
+import type { Photo } from "./usePhotos";
 
 /** A white box under a black tab. Rows inside are ruled. */
 export function Box({
@@ -31,22 +33,28 @@ export function Rows({ children }: { children: ReactNode }) {
 export function Row({
   title,
   onClick,
+  media,
   children,
 }: {
   title: string;
   onClick: () => void;
+  /** Stands to the right of the words. */
+  media?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <li>
       <button
-        className="grid min-h-16 w-full content-center gap-1 px-4 py-3 text-left -outline-offset-6 hover:bg-ground active:bg-ground"
+        className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left -outline-offset-6 hover:bg-ground active:bg-ground"
         onClick={onClick}
       >
-        <span className="text-2xl leading-tight font-bold wrap-anywhere">
-          {title}
+        <span className="grid min-w-0 flex-1 gap-1">
+          <span className="text-2xl leading-tight font-bold wrap-anywhere">
+            {title}
+          </span>
+          {children}
         </span>
-        {children}
+        {media}
       </button>
     </li>
   );
@@ -61,14 +69,28 @@ const day = new Intl.DateTimeFormat("en-GB", {
 export function DishRow({
   dish,
   match,
+  photo,
   onClick,
 }: {
   dish: Dish;
   match?: Match;
+  photo: Photo | undefined;
   onClick: () => void;
 }) {
   return (
-    <Row title={dish.title} onClick={onClick}>
+    <Row
+      title={dish.title}
+      onClick={onClick}
+      media={
+        <DishPhoto
+          small
+          photo={photo}
+          alt="Photo of the dish"
+          sizes="7rem"
+          className="size-24 shrink-0 sm:size-28"
+        />
+      }
+    >
       {match ? (
         <span className="line-clamp-3">
           <b className="font-bold">You have:</b> {match.have.join(", ")}

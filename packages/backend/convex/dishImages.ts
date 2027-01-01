@@ -131,14 +131,26 @@ export const attach = internalAction({
     isEdit: v.optional(v.boolean()),
     /** For `recipeCopy`, kept with the photo. */
     copiedImage: v.optional(v.string()),
+    /**
+     * For a generated photo nobody asked for: a recipe that has one by now, or
+     * is gone, is left alone and the new files are deleted.
+     */
+    onlyIfNone: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { recipeId, imageId, sourceId, isAi, isEdit, copiedImage } = args;
+    const { onlyIfNone } = args;
     const sources = sourceId === undefined ? [] : [sourceId];
     let variants: Variant[] = [];
     let r2Image: R2Image | undefined;
     const note = aiNoteOf(isAi, sourceId !== undefined || isEdit === true);
+    const discard = () =>
+      ctx.runMutation(internal.recipes.discardImage, {
+        recipeId,
+        ids: [imageId, ...sources, ...variants.map(({ id }) => id)],
+        ...(r2Image ? { r2Image } : {}),
+      });
     try {
       // In here, so that the uploads are deleted if R2 is set up wrongly.
       const buckets = r2Buckets();
@@ -173,15 +185,15 @@ export const attach = internalAction({
           isAi,
           isEdit,
           copiedImage,
+          onlyIfNone,
         },
       );
-      if (!attached) throw new Error(`Recipe ${recipeId} not found`);
+      if (!attached) {
+        if (!onlyIfNone) throw new Error(`Recipe ${recipeId} not found`);
+        await discard();
+      }
     } catch (error) {
-      await ctx.runMutation(internal.recipes.discardImage, {
-        recipeId,
-        ids: [imageId, ...sources, ...variants.map(({ id }) => id)],
-        ...(r2Image ? { r2Image } : {}),
-      });
+      await discard();
       throw error;
     }
     return null;

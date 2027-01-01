@@ -9,6 +9,7 @@ import { dietOf, portionsOf, usePlan } from "./plan";
 import { RecipeView } from "./RecipeView";
 import { SettingsScreen } from "./SettingsScreen";
 import { useHousehold } from "./useHousehold";
+import { usePhotos } from "./usePhotos";
 import { useStove } from "./useStove";
 import { plant } from "./tree";
 import { newId } from "../id";
@@ -48,6 +49,12 @@ export function Home({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the answer
     void load();
   }, [load]);
+  const listed = dishes?.map((dish) => dish.recipeId) ?? [];
+  // A variant is opened from its original and not in the list.
+  const read = route.at === "read" ? route.recipeId : null;
+  const photos = usePhotos(
+    read && !listed.includes(read) ? [...listed, read] : listed,
+  );
 
   if (route.at === "settings") {
     return (
@@ -94,6 +101,7 @@ export function Home({
       <RecipeView
         key={recipeId}
         recipeId={recipeId}
+        photo={photos[recipeId]}
         dish={dishes?.find((dish) => dish.recipeId === recipeId)}
         running={stove.session.timers}
         timers={stove.timers}
@@ -126,6 +134,7 @@ export function Home({
       open={route.at === "new" ? route.id : null}
       household={household.kitchen?.settings ?? null}
       dishes={dishes}
+      photos={photos}
       dishesFailed={dishes === null ? failed : null}
       onReloadDishes={() => {
         setFailed(null);

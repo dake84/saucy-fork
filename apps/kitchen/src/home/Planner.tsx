@@ -5,6 +5,7 @@ import type { usePlan } from "./plan";
 import { StartScreen } from "./StartScreen";
 import { SuggestionScreen } from "./SuggestionScreen";
 import { usePlanner } from "./usePlanner";
+import type { Photo } from "./usePhotos";
 
 /**
  * The start page and the suggestion that comes out of it. They share one
@@ -15,6 +16,7 @@ export function Planner({
   open,
   household,
   dishes,
+  photos,
   dishesFailed,
   onReloadDishes,
   underway,
@@ -34,6 +36,7 @@ export function Planner({
   open: string | null;
   household: Household | null;
   dishes: Dish[] | null;
+  photos: Record<string, Photo>;
   dishesFailed: "login" | "connection" | null;
   onReloadDishes: () => void;
   underway: Session | null;
@@ -78,6 +81,7 @@ export function Planner({
       store={store}
       household={household}
       dishes={dishes}
+      photos={photos}
       dishesFailed={dishesFailed}
       onReloadDishes={onReloadDishes}
       underway={underway}

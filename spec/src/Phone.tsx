@@ -15,6 +15,7 @@ const Row = ({ children }: { children: ReactNode }) => <div className="ph-row">{
 const Line = ({ title, note }: { title: string; note?: string }) => (
   <p><b>{title}</b>{note && <span>{note}</span>}</p>
 );
+const Shot = () => <span className="ph-shot"><em>AI image</em></span>;
 const amounts = (extra?: ReactNode) => (
   <Tab name="Ingredients"><p className="ph-cells"><span>Nudeln <b>200 g</b></span><span>Tofu <b>200 g</b></span><span>Kohl <b>300 g</b></span>{extra ?? <span>Sesam <b>1 EL</b></span>}</p></Tab>
 );
@@ -24,7 +25,7 @@ const screens: Record<ScreenId, ReactNode> = {
     <div className="ph-head"><em className="ph-new">+ New recipe</em><b>What’s in the kitchen?</b><div className="ph-switch"><span>1 meal</span><span>Meal prep</span></div></div>
     <div className="ph-field with"><i>Photo</i>was Scharfes, muss schnell gehen</div>
     <Row><Btn>Photo</Btn><Btn>Talk</Btn><Btn dark>Go</Btn></Row>
-    <Tab name="Cook again"><Line title="Linsen-Dal" note="Your note: mehr Zitrone" /><Line title="Kartoffelgratin" note="Your note: länger backen" /></Tab>
+    <Tab name="Cook again"><div className="ph-dish"><Line title="Linsen-Dal" note="Your note: mehr Zitrone" /><Shot /></div><Line title="Kartoffelgratin" note="Your note: länger backen" /></Tab>
   </>,
   items: <>
     <Head>What’s in the kitchen?</Head>
@@ -67,6 +68,7 @@ const screens: Record<ScreenId, ReactNode> = {
   </>,
   dish: <>
     <Head back="All dishes">Gebratene Nudeln mit Tofu</Head>
+    <div className="ph-photo"><Shot /></div>
     <Tab name="Your notes"><p><b>Weniger Sojasoße</b></p></Tab>
     {amounts()}
     <Row><Btn>Adapt</Btn><Btn>View on site</Btn></Row>

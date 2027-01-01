@@ -300,6 +300,10 @@ The signature component. A sticker sits exactly on the words or amounts that cha
 
 Dishes in a box under a tab, divided by 2px rules. The whole row is the button: name in Title, then what helps to choose, with bold lead-ins ("You have:", "Missing:", "Your note:"). At least 64px high; the row turns to ground on hover and press.
 
+### Dish Photos
+
+A 3px ink outline, no edge. Large on the recipe page, above everything else, 4:3 on a phone and 16:9 from there up. In a dish row a square thumbnail with a 2px outline to the right of the words. A generated one carries "AI image", white on ink, bottom left. Without a photo there is no frame and no placeholder.
+
 ### Switch
 
 Two choices in one 3px outline, 48px high, Caption size in 700. The chosen one is printed black. Never yolk: a setting is not live.

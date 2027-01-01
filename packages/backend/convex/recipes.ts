@@ -1,12 +1,14 @@
 import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
+  env,
   internalMutation,
   internalQuery,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { parseRecipe } from "./cooking";
+import { internal } from "./_generated/api";
 import { deleteObjects, keysOf } from "./photoStore";
 import {
   imageVariantsValidator,
@@ -59,6 +61,20 @@ export const generateImageUploadUrl = internalMutation({
   returns: v.string(),
   handler: async (ctx) => await ctx.storage.generateUploadUrl(),
 });
+
+export const hasPhoto = ({ imageId, imageVariants, r2Image }: Doc<"recipes">) =>
+  imageId !== undefined || !!imageVariants?.length || r2Image !== undefined;
+
+/**
+ * Call after a new dish was saved: its photo is generated in the background.
+ * Without `TREG_TOKEN` nothing happens.
+ */
+export async function requestPhoto(ctx: MutationCtx, recipeId: Id<"recipes">) {
+  if (!env.TREG_TOKEN) return;
+  await ctx.scheduler.runAfter(0, internal.dishPhoto.generateForRecipe, {
+    recipeId,
+  });
+}
 
 /** Every file a recipe's photo consists of. */
 const imageFiles = ({
@@ -113,7 +129,8 @@ const storedImageValidator = v.object({
 /**
  * Replaces the photo of a recipe and deletes the files of the old one, and the
  * `uploads` the new one was made from, unless it is made of them. Returns false
- * if the recipe is gone. Called by `dishImages.attach`.
+ * if the recipe is gone, or if it has a photo and `onlyIfNone` is set. Called
+ * by `dishImages.attach`.
  */
 export const setImage = internalMutation({
   args: {
@@ -126,12 +143,13 @@ export const setImage = internalMutation({
     isAi: v.boolean(),
     isEdit: v.optional(v.boolean()),
     copiedImage: v.optional(v.string()),
+    onlyIfNone: v.optional(v.boolean()),
   },
   returns: v.boolean(),
   handler: async (ctx, args) => {
     const { recipeId, photo, uploads, isAi, isEdit, copiedImage } = args;
     const recipe = await ctx.db.get("recipes", recipeId);
-    if (!recipe) return false;
+    if (!recipe || (args.onlyIfNone && hasPhoto(recipe))) return false;
     await deleteFiles(
       ctx,
       [...imageFiles(recipe), ...uploads],

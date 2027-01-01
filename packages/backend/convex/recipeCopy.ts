@@ -12,7 +12,7 @@ import {
 } from "./_generated/server";
 import { syncRecipeIngredients, upsertIngredient } from "./ingredients";
 import { publicUrl } from "./photoStore";
-import { OWNER } from "./recipes";
+import { OWNER, hasPhoto } from "./recipes";
 import { ingredientCategoryValidator, ingredientRoleValidator } from "./schema";
 
 const PAGE_SIZE = 20;
@@ -290,18 +290,14 @@ async function plan(ctx: QueryCtx, copy: Copy) {
       ? ("update" as const)
       : ("unchanged" as const);
 
-  const hasPhoto = !!(
-    existing?.imageId ||
-    existing?.imageVariants ||
-    existing?.r2Image
-  );
+  const covered = !!existing && hasPhoto(existing);
   // A photo that was not copied here is left alone.
   const photoAction =
     !photo ||
     existing?.copiedImage === photo.id ||
-    (hasPhoto && !existing?.copiedImage)
+    (covered && !existing?.copiedImage)
       ? null
-      : hasPhoto
+      : covered
         ? ("replace" as const)
         : ("add" as const);
 

@@ -9,7 +9,7 @@ import {
 } from "./_generated/server";
 import { parseRecipe, sameRecipe, type CookRecipe } from "./cooking";
 import { changesValidator, describeChanges } from "./lineage";
-import { deleteImages, OWNER } from "./recipes";
+import { deleteImages, OWNER, requestPhoto } from "./recipes";
 import { recipeFields, talkFields } from "./schema";
 import { ratingOf } from "./site";
 
@@ -175,6 +175,8 @@ async function publishOnce(
   if (talk.length > 0) {
     await ctx.db.insert("talks", { owner: OWNER, recipeId, lines: talk });
   }
+  // A variant shows the photo of its original.
+  if (!parentId) await requestPhoto(ctx, recipeId);
   return recipeId;
 }
 
