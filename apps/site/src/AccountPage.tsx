@@ -151,12 +151,15 @@ export function AccountPage() {
         </div>
       ) : status === "signed-out" ? (
         available ? (
-          <button
-            className="printed-button max-w-full min-h-13 justify-self-start bg-ink px-6 text-xl text-white"
-            onClick={signIn}
-          >
-            {t.signInToAccount}
-          </button>
+          <div>
+            <button
+              className="printed-button max-w-full min-h-13 bg-ink px-6 text-xl text-white"
+              onClick={signIn}
+            >
+              {t.signInToAccount}
+            </button>
+            <p className="mt-4 text-lg leading-snug text-soft">{t.ipStored}</p>
+          </div>
         ) : (
           <p className="text-xl leading-snug">{t.noAccounts}</p>
         )

@@ -18,6 +18,7 @@ import { kitchenName } from "./kitchenNames";
 import { NAME_LENGTH } from "./reviewLimits";
 import { reportError } from "./monitoring";
 import { visitorMessage } from "./visitorMessages";
+import { forgetAddresses, recordWrite } from "./writeAddresses";
 
 const limiter = new RateLimiter(components.rateLimiter, {
   profile: { kind: "token bucket", rate: 30, period: HOUR, capacity: 10 },
@@ -90,7 +91,10 @@ export const join = mutation({
   returns: v.null(),
   handler: async (ctx) => {
     const userId = await requireUser(ctx);
-    if (!(await findProfile(ctx, userId))) await ownProfile(ctx, userId);
+    if (!(await findProfile(ctx, userId))) {
+      await ownProfile(ctx, userId);
+      await recordWrite(ctx, userId, "account");
+    }
     return null;
   },
 });
@@ -120,6 +124,7 @@ export const update = mutation({
       ...(name !== undefined && { name }),
       ...(language !== undefined && { language }),
     });
+    await recordWrite(ctx, userId, "account");
     return null;
   },
 });
@@ -176,6 +181,8 @@ export const startRemoval = internalMutation({
   returns: v.boolean(),
   handler: async (ctx, { userId }) => {
     const profile = await ownProfile(ctx, userId);
+    // Goes with the account, and stays if the deletion is refused.
+    await recordWrite(ctx, userId, "account");
     if (profile.deleting) return true;
     await ctx.db.patch("profiles", profile._id, { deleting: true });
     return false;
@@ -216,6 +223,7 @@ export const anonymize = internalMutation({
       await ctx.db.patch("ratings", _id, { author });
     }
 
+    const moreAddresses = await forgetAddresses(ctx, userId);
     const profile = await findProfile(ctx, userId);
     if (!profile?.deleted) {
       // Kept empty for a while, so an open tab cannot bring the account back.
@@ -225,7 +233,11 @@ export const anonymize = internalMutation({
       await ctx.scheduler.runAfter(HOUR, internal.accounts.forget, { userId });
     }
 
-    if (comments.length === BATCH || ratings.length === BATCH) {
+    if (
+      comments.length === BATCH ||
+      ratings.length === BATCH ||
+      moreAddresses
+    ) {
       await ctx.scheduler.runAfter(0, internal.accounts.anonymize, args);
     }
     return null;
@@ -238,6 +250,10 @@ export const forget = internalMutation({
   handler: async (ctx, { userId }) => {
     const profile = await findProfile(ctx, userId);
     if (profile?.deleted) await ctx.db.delete("profiles", profile._id);
+    // A token that was still valid may have written after the deletion.
+    if (await forgetAddresses(ctx, userId)) {
+      await ctx.scheduler.runAfter(0, internal.accounts.forget, { userId });
+    }
     return null;
   },
 });

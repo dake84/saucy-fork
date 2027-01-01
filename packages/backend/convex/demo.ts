@@ -8,6 +8,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { DEMO_LIMITS, type DemoKind } from "./demoLimits";
+import { recordWrite } from "./writeAddresses";
 
 /** Fixed windows that start at midnight UTC. */
 const daily = (rate: number) => ({
@@ -83,6 +84,7 @@ export const spend = internalMutation({
     }
     await limiter.limit(ctx, `demo:${kind}:account`, own);
     await limiter.limit(ctx, `demo:${kind}:everyone`, all);
+    await recordWrite(ctx, userId, "usage");
     return { ok: true as const, left: await leftOf(ctx, userId, kind) };
   },
 });

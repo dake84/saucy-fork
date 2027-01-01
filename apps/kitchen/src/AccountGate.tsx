@@ -142,9 +142,12 @@ export function AccountGate({ children }: { children: ReactNode }) {
 export function SignInFor({
   what,
   className = "",
+  noted = false,
 }: {
   what: string;
   className?: string;
+  /** The page already says what is stored about who writes. */
+  noted?: boolean;
 }) {
   const { signIn } = useAccount();
   return (
@@ -157,6 +160,12 @@ export function SignInFor({
         Sign in
       </button>{" "}
       to {what}.
+      {!noted && (
+        <span className="mt-1 block text-lg font-normal">
+          When you write something or use voice or AI, we store your IP address
+          for 30 days.
+        </span>
+      )}
     </p>
   );
 }

@@ -215,6 +215,7 @@ function RecipeBar() {
 
 function Footer({ width }: { width: string }) {
   const t = useText();
+  const { available, status } = useAccount();
   return (
     <footer className="on-chilli no-print mt-auto bg-chilli text-white">
       <div
@@ -238,6 +239,11 @@ function Footer({ width }: { width: string }) {
               {t.openKitchen}
             </a>
           </p>
+          {available && status === "signed-out" && (
+            <p className="words mt-4 max-w-[60ch] text-lg leading-snug">
+              {t.ipStored}
+            </p>
+          )}
         </div>
       </div>
     </footer>

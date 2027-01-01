@@ -8,4 +8,10 @@ crons.daily(
   internal.transcripts.expire,
   {},
 );
+crons.hourly(
+  "delete old IP addresses",
+  { minuteUTC: 30 },
+  internal.writeAddresses.expire,
+  {},
+);
 export default crons;

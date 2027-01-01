@@ -1,4 +1,5 @@
 import { httpRouter } from "convex/server";
+import type { Infer } from "convex/values";
 import { isOwner, isPremium } from "./accounts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -56,6 +57,7 @@ import {
   ABOUT_LENGTH,
   type Household,
 } from "./planning";
+import type { writeKindValidator } from "./schema";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -103,13 +105,24 @@ async function signedIn(ctx: ActionCtx): Promise<Cook | Response> {
   return { userId: identity.subject, owner: isOwner(identity.subject) };
 }
 
+/** Keeps the caller's IP address. Every route that writes calls it. */
+const recordWrite = async (
+  ctx: ActionCtx,
+  kind: Infer<typeof writeKindValidator>,
+) => {
+  await ctx.runMutation(internal.writeAddresses.record, { kind });
+};
+
 /** The owner's own limits, in kitchenLimits.ts. */
 async function ownerLimit(
   ctx: ActionCtx,
   paid: PaidService,
 ): Promise<Response | null> {
   const use = await kitchenLimiter.limit(ctx, paid);
-  if (use.ok) return null;
+  if (use.ok) {
+    await recordWrite(ctx, "usage");
+    return null;
+  }
   const minutes = Math.max(1, Math.ceil(use.retryAfter / 60_000));
   return fail(429, `Too many requests. Try again in ${minutes} min.`);
 }
@@ -486,6 +499,7 @@ const finish = httpAction(async (ctx, request) => {
   if (denied) return denied;
   const body = parseFinishRequest(await request.json().catch(() => null));
   if (!body) return fail(400, "Invalid request");
+  await recordWrite(ctx, "cooking");
   const recipeId = await ctx.runMutation(internal.cookings.record, body);
   return Response.json({ recipeId }, { headers: cors });
 });
@@ -496,6 +510,7 @@ const transcript = httpAction(async (ctx, request) => {
   if (denied) return denied;
   const body = parseTranscriptRequest(await request.json().catch(() => null));
   if (!body) return fail(400, "Invalid request");
+  await recordWrite(ctx, "cooking");
   await ctx.runMutation(internal.transcripts.add, body);
   return Response.json({}, { headers: cors });
 });
@@ -524,6 +539,7 @@ const save = httpAction(async (ctx, request) => {
   const talk = parseTalk(body?.talk);
   if (!suggestion || !talk) return fail(400, "Invalid request");
   const { recipe, minutes } = suggestion;
+  await recordWrite(ctx, "recipe");
   const recipeId = await ctx.runMutation(internal.kitchen.saveRecipe, {
     recipe,
     minutes,
@@ -619,6 +635,7 @@ const saveVariant = httpAction(async (ctx, request) => {
     return fail(400, "Invalid request");
   }
   const { recipe, minutes } = suggestion;
+  await recordWrite(ctx, "recipe");
   const recipeId = await ctx.runMutation(internal.kitchen.saveVariant, {
     sourceId,
     recipe,
@@ -647,6 +664,7 @@ const remove = httpAction(async (ctx, request) => {
   if (denied) return denied;
   const recipeId = await readRecipeId(request);
   if (!recipeId) return fail(400, "Invalid request");
+  await recordWrite(ctx, "recipe");
   const removed = await ctx.runMutation(internal.kitchen.remove, { recipeId });
   if (!removed) return fail(404, "There is no such recipe");
   return Response.json({}, { headers: cors });
@@ -696,6 +714,7 @@ const saveHousehold = httpAction(async (ctx, request) => {
   if (!cook.owner) {
     return Response.json({ ...settings, showName: false }, { headers: cors });
   }
+  await recordWrite(ctx, "household");
   await ctx.runMutation(internal.household.save, settings);
   return Response.json(settings, { headers: cors });
 });
@@ -791,6 +810,7 @@ const productPhoto = httpAction(async (ctx, request) => {
   const identity = await ctx.auth.getUserIdentity();
   const premium = isPremium(identity!.subject);
 
+  await recordWrite(ctx, "photo");
   let sourceId: Id<"_storage"> | undefined;
   try {
     if (sourceImage) {
@@ -857,6 +877,7 @@ const dishPhoto = httpAction(async (ctx, request) => {
   const type = await imageTypeOf(file);
   if (!type) return fail(415, "This file is no JPEG, PNG or WebP photo.");
 
+  await recordWrite(ctx, "photo");
   const imageId = await ctx.storage.store(new Blob([file], { type }));
   try {
     await ctx.runAction(internal.dishImages.attach, {

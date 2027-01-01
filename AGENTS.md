@@ -67,6 +67,8 @@ into a public log. To see why it failed, the owner runs `npx convex deploy` with
   personal (names, addresses, household, diet, chat exports). Such data lives in the database only.
 - API keys are Convex environment variables. The browser gets short-lived tokens, never keys.
 - Public functions check who is calling and bound the size of every input.
+- A new function or route that writes for an account keeps its IP address in the same request
+  (`recordWrite`, `packages/backend/convex/writeAddresses.ts`). Never log or return an address.
 - Recipes are public from the start. Notes, talks and the household never are.
 - Public queries return only published recipes and only the fields the page needs.
 - Code is English, and so is the text of the kitchen app; cooks may speak and type in any language.

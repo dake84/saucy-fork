@@ -276,7 +276,7 @@ export function RecipeView({
                 {help[role]}
               </p>
               {role === "visitor" && (
-                <SignInFor what="talk with the sous-chef" />
+                <SignInFor what="talk with the sous-chef" noted />
               )}
               {family && (
                 <Family

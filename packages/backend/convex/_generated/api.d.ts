@@ -42,6 +42,7 @@ import type * as transcripts from "../transcripts.js";
 import type * as translate from "../translate.js";
 import type * as translation from "../translation.js";
 import type * as visitorMessages from "../visitorMessages.js";
+import type * as writeAddresses from "../writeAddresses.js";
 
 import type {
   ApiFromModules,
@@ -84,6 +85,7 @@ declare const fullApi: ApiFromModules<{
   translate: typeof translate;
   translation: typeof translation;
   visitorMessages: typeof visitorMessages;
+  writeAddresses: typeof writeAddresses;
 }>;
 
 /**

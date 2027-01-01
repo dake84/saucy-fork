@@ -49,6 +49,8 @@ const en = {
     "Cooked with changes in the Saucy Fork kitchen app, a dish comes back as a fork of the original.",
   openKitchen: "Open the kitchen",
   aiImage: "AI image",
+  ipStored:
+    "When you write something or use voice or AI, we store your IP address for 30 days.",
 
   signIn: "Sign in",
   signOut: "Sign out",
@@ -222,6 +224,8 @@ const de: Messages = {
     "Kochst du ein Gericht in der Koch-App von Saucy Fork anders, kommt es als Variante des Originals zurück.",
   openKitchen: "Zur Küche",
   aiImage: "KI-Bild",
+  ipStored:
+    "Wenn du etwas schreibst oder Sprache oder KI nutzt, speichern wir deine IP-Adresse 30 Tage lang.",
 
   signIn: "Anmelden",
   signOut: "Abmelden",

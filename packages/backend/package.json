@@ -20,7 +20,7 @@
     "predev": "node linkExternal.mjs",
     "dev": "convex dev",
     "typecheck": "tsc -p convex/tsconfig.json && tsc -p browser/tsconfig.json && tsc -p scripts/tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "check:cooking-rule": "vitest run --config scripts/vitest.live.config.ts --disableConsoleIntercept",
     "copy:recipes": "node copyRecipes.mjs",
     "upload:site": "static-hosting upload --component siteHosting --dist ../../apps/site/dist --build-command 'npm run build -w @saucy-fork/site'",

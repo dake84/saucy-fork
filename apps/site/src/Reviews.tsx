@@ -285,7 +285,7 @@ export function Reviews({ recipe }: { recipe: Recipe }) {
                   {t.signInToRate}
                 </button>
                 <p className="mt-4 text-lg leading-snug text-soft">
-                  {t.onlyName}
+                  {t.onlyName} {t.ipStored}
                 </p>
               </div>
             )
