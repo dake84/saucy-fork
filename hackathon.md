@@ -13,11 +13,11 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-01T18:51:34Z
+- **Last updated:** 2027-01-01T19:48:58Z
 
 ## Partner evidence
 
-- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily cron, file storage for dish photos (or Cloudflare R2 when its variables are set), an HTTP route where the cook uploads their own dish photo, a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page, daily limits for guests of the kitchen demo; a background translation action that Claude runs after a recipe is saved, and a copy script that moves published recipes between deployments through the Convex CLI, a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/translate.ts`, `packages/backend/convex/translation.ts`, `packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `packages/backend/convex/recipeCopy.ts`, `packages/backend/copyRecipes.mjs`, `.github/workflows/deploy-convex.yml`)
+- **Convex:** schema, queries, mutations, actions, HTTP routes, a daily and an hourly cron (the hourly one deletes stored IP addresses after 30 days), file storage for dish photos (or Cloudflare R2 when its variables are set), an HTTP route where the cook uploads their own dish photo, a Node.js action that makes resized WebP copies of them, planner backend for the kitchen start page, daily limits for guests of the kitchen demo; a background translation action that Claude runs after a recipe is saved, and a copy script that moves published recipes between deployments through the Convex CLI, a GitHub Actions workflow runs `npx convex deploy`, build tooling (`packages/backend/convex/translate.ts`, `packages/backend/convex/translation.ts`, `packages/backend/convex/schema.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/convex.config.ts`, `packages/backend/convex/crons.ts`, `packages/backend/convex/writeAddresses.ts`, `packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/dishImages.ts`, `packages/backend/convex/imageVariants.ts`, `packages/backend/convex/photoStore.ts`, `packages/backend/convex/kitchen.ts`, `packages/backend/convex/plan.ts`, `packages/backend/convex/recipeCopy.ts`, `packages/backend/copyRecipes.mjs`, `.github/workflows/deploy-convex.yml`)
 - **WorkOS:** visitor accounts on the recipe site, the owner's kitchen login, and guest sign-in to the kitchen demo, with Convex checking WorkOS access tokens (`packages/backend/convex/auth.config.ts`, `apps/site/src/AccountProvider.tsx`, `apps/kitchen/src/Login.tsx`)
 - **Treg:** GPT Image 2.5 Flare product photos for dishes through treg.to (Nano Banana as fallback for premium cooks), generated in the background when a new dish is saved and by hand for older ones; nothing is generated without `TREG_TOKEN` set (`packages/backend/convex/dishPhoto.ts`, `packages/backend/convex/recipes.ts`, `packages/backend/convex/http.ts`)
 - **AssemblyAI:** streaming speech-to-text and text-to-speech in cook mode, using short-lived tokens issued by Convex (`apps/kitchen/src/voice/listen.ts`, `apps/kitchen/src/voice/speaker.ts`, `packages/backend/convex/http.ts`)
@@ -286,3 +286,13 @@ its system prompt, and a live check script for that rule is run by hand
 `apps/kitchen/src/AccountGate.tsx`, `packages/backend/scripts/cookingRule.live.ts`).
 Convex features: internal functions, rate limiting. Tests are in the repository
 (`packages/backend/convex/demo.test.ts`), and no run is shown.
+
+### 2027-01-01 - f852799
+Every write by a signed-in account keeps the caller's IP address for 30 days: accounts, ratings,
+comments, cooking, recipes, household, photos and the voice and AI counters. The server reads
+the address itself, and an hourly cron deletes addresses past 30 days; deleting the account
+deletes its addresses too. No function returns an address or logs it. Both apps say so before
+sign-in. Convex features: tables, indexes, crons, internal functions. Tests are in the
+repository (`packages/backend/convex/writeAddresses.ts`, `packages/backend/convex/writeAddresses.test.ts`,
+`packages/backend/convex/accounts.ts`, `packages/backend/convex/http.ts`, `packages/backend/convex/schema.ts`,
+`packages/backend/convex/crons.ts`), and no run is shown.

@@ -166,24 +166,32 @@ nicht helfen kann.
 
 ## Datenmodell
 
-| Tabelle       | Felder                                                                                                                                                                                                                                                                                                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recipes`     | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, language?, translations?, translationRevision?, translationFailedAt?, parentId?, imageId? (Rohbild), imageVariants?, imageSourceId?, imageIsAi?, ratings? (count, sum) |
-| `cookings`    | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                                                                                                                                |
-| `notes`       | owner, recipeId, text                                                                                                                                                                                                                                                                                                      |
-| `transcripts` | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                                                                                                                                           |
-| `talks`       | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                                                                                                                                       |
-| `households`  | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                                                                                                                                            |
-| `ratings`     | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                                                                                                                                            |
-| `comments`    | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                                                                                                                                  |
-| `tagNames`    | tag, de: wie ein Tag auf Deutsch heißt                                                                                                                                                                                                                                                                                     |
+| Tabelle          | Felder                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipes`        | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, language?, translations?, translationRevision?, translationFailedAt?, parentId?, imageId? (Rohbild), imageVariants?, imageSourceId?, imageIsAi?, ratings? (count, sum) |
+| `cookings`       | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                                                                                                                                |
+| `notes`          | owner, recipeId, text                                                                                                                                                                                                                                                                                                      |
+| `transcripts`    | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                                                                                                                                           |
+| `talks`          | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                                                                                                                                       |
+| `households`     | owner, about, reading{portions, cookingDays, vegetarian, points[]}, showName: die Einstellungen                                                                                                                                                                                                                            |
+| `ratings`        | recipeId, author, stars: eine Bewertung je Besucher und Version                                                                                                                                                                                                                                                            |
+| `comments`       | recipeId, author, name, text: öffentlich bis auf `author`                                                                                                                                                                                                                                                                  |
+| `writeAddresses` | userId, kind, ip: von wo ein Konto geschrieben hat, nach 30 Tagen gelöscht                                                                                                                                                                                                                                                 |
+| `tagNames`       | tag, de: wie ein Tag auf Deutsch heißt                                                                                                                                                                                                                                                                                     |
 
-Öffentlich sind nur Rezepte. `cookings`, `notes`, `talks`, `households` und `transcripts` sind immer privat. Die Demo speichert keine Transkripte.
+Öffentlich sind nur Rezepte. `cookings`, `notes`, `talks`, `households`, `transcripts` und `writeAddresses` sind immer privat. Die Demo speichert keine Transkripte.
 
 ## Datenschutz
 
 Persönliches (Profil, Haushalt, Ernährung) steht nur in der Datenbank, nie im Repo, auf öffentlichen Seiten,
 in Screenshots oder im Demo-Video.
+
+**IP-Adressen:** Schreibt ein Konto etwas in die Datenbank (Konto, Bewertung, Kommentar, Kochen, Rezept, Haushalt,
+Foto, auch die Zähler für Sprache und KI), wird die IP-Adresse mit Konto, Zeit und Art des Schreibens gespeichert, um
+Missbrauch nachgehen zu können. Reines Lesen wird nicht erfasst. Die Adresse kommt vom Server, nie vom Browser.
+Keine Funktion gibt sie zurück, sie steht in keinem Log und geht nicht an Sentry. Nach 30 Tagen und beim Löschen
+des Kontos wird sie gelöscht. Beide Apps sagen das vor dem Anmelden. Sperren, Auswertungen und eine Oberfläche
+dafür gibt es nicht.
 
 ## Reihenfolge
 

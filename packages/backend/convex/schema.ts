@@ -100,6 +100,19 @@ export const householdFields = {
   showName: v.boolean(),
 };
 
+/** What an account wrote when its IP address was stored. */
+export const writeKindValidator = v.union(
+  v.literal("account"),
+  v.literal("rating"),
+  v.literal("comment"),
+  v.literal("cooking"),
+  v.literal("recipe"),
+  v.literal("household"),
+  v.literal("photo"),
+  /** The counters of voice and AI requests. */
+  v.literal("usage"),
+);
+
 export default defineSchema({
   /** Canonical ingredient entities in the cookbook's ingredient database. */
   ingredients: defineTable({
@@ -259,4 +272,14 @@ export default defineSchema({
   })
     .index("by_recipe", ["recipeId"])
     .index("by_author", ["author"]),
+
+  /**
+   * Where writes came from, see writeAddresses.ts. Never public, deleted after
+   * 30 days and with the account. The time is `_creationTime`.
+   */
+  writeAddresses: defineTable({
+    userId: v.string(),
+    kind: writeKindValidator,
+    ip: v.string(),
+  }).index("by_user", ["userId"]),
 });

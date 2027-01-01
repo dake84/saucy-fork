@@ -20,6 +20,7 @@ import {
 import { COMMENT_LENGTH } from "./reviewLimits";
 import { getPublished } from "./site";
 import { visitorMessage } from "./visitorMessages";
+import { recordWrite } from "./writeAddresses";
 
 const limiter = new RateLimiter(components.rateLimiter, {
   comment: { kind: "token bucket", rate: 10, period: HOUR, capacity: 3 },
@@ -104,6 +105,7 @@ export const rate = mutation({
         sum: sum + stars - (earlier?.stars ?? 0),
       },
     });
+    await recordWrite(ctx, author, "rating");
     return null;
   },
 });
@@ -171,6 +173,7 @@ export const addComment = mutation({
     if (!all.ok) throw tooFast(all.retryAfter);
     const { name } = profile;
     await ctx.db.insert("comments", { recipeId, author, name, text });
+    await recordWrite(ctx, author, "comment");
     return null;
   },
 });
@@ -188,6 +191,7 @@ export const removeComment = mutation({
       throw new ConvexError(visitorMessage("notYourComment"));
     }
     await ctx.db.delete("comments", commentId);
+    await recordWrite(ctx, visitor.author, "comment");
     return null;
   },
 });

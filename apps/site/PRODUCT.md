@@ -36,6 +36,7 @@ Unlike generic static recipe blogs, every recipe says so if nobody has cooked it
 - **Privacy and security constraints:**
   - Public queries return only published recipes and only the fields the page needs—never owner identifiers, drafts, cooking logs (`cookings`), private `notes`, `messages`, or `profile` data.
   - Public repository: never commit secrets, deployment names, passcodes, or personal data.
+  - When an account writes something, its IP address is kept for 30 days (and until the account is deleted) to look into abuse. No page or query shows it. The site says so before sign-in, at the sign-in buttons and in the footer while signed out.
 - **Decided:**
   - A rating belongs to one version, not to the recipe family. The index ranks the forks of a dish by it.
   - "Cook this" on a recipe page opens that version's dish in the kitchen app (`/kitchen/?read=<id>`), where "Step by step" and "Talk" start cooking.
