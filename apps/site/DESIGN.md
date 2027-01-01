@@ -260,7 +260,7 @@ The area behind a photo or poster takes one of four pairs in a fixed cycle: yolk
 - **Poster lines** are sized one by one, `min(var(--cap), 158cqi / var(--length))`, and never wrap.
 - **Soft hyphens.** Words of 25 letters or more get soft hyphens from `breakable()`, placed before the consonants that start a syllable, for browsers without a hyphenation dictionary.
 - **The `words` utility** allows automatic hyphenation from 13 letters, with at least 5 before and 4 after the break, and breaks anywhere as a last resort.
-- **Language.** Recipes have no language field. `guessLanguage()` sets `lang` to German or English, or leaves it empty. English interface text inside a tile is marked `lang="en"`.
+- **Language.** `lang` is the recipe's `language`. Where a recipe has none yet, `guessLanguage()` sets it to German or English, or leaves it empty. English interface text inside a tile is marked `lang="en"`.
 - **Headings** are balanced (`text-wrap: balance`). Amounts keep number and unit on one line.
 
 ### Named Rules

@@ -12,6 +12,7 @@ import { changesValidator, describeChanges } from "./lineage";
 import { deleteImages, OWNER, requestPhoto } from "./recipes";
 import { recipeFields, talkFields } from "./schema";
 import { ratingOf } from "./site";
+import { requestTranslation } from "./translate";
 
 // Only the owner reaches this, through the routes in http.ts.
 
@@ -175,6 +176,7 @@ async function publishOnce(
   if (talk.length > 0) {
     await ctx.db.insert("talks", { owner: OWNER, recipeId, lines: talk });
   }
+  await requestTranslation(ctx, recipeId);
   // A variant shows the photo of its original.
   if (!parentId) await requestPhoto(ctx, recipeId);
   return recipeId;
@@ -398,6 +400,7 @@ export const publishDrafts = internalMutation({
         .first();
       if (parentId && !cooking) continue;
       await ctx.db.patch("recipes", _id, { visibility: "public" });
+      await requestTranslation(ctx, _id);
       published++;
     }
     if (drafts.length === BATCH && published > 0) {

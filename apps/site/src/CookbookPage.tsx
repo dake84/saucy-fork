@@ -87,7 +87,9 @@ function Tile({
 }) {
   const forks = dish.topForks.slice(0, wide ? 3 : 2);
   const more = dish.forkCount - forks.length;
-  const facts = [count(dish.servings, "serving"), ...dish.tags.slice(0, 2)];
+  const labels = dish.tags.map(
+    (name, index) => dish.tagLabels?.[index] ?? name,
+  );
   return (
     <article
       className={`tile ${wide ? "tile-wide" : ""}`}
@@ -128,8 +130,14 @@ function Tile({
             <span className="contents text-chilli">
               <RatingSummary rating={dish.rating} withCount />
             </span>
-            {facts.map((fact) => (
-              <span key={fact}>{fact}</span>
+            <span>{count(dish.servings, "serving")}</span>
+            {labels.slice(0, 2).map((label, index) => (
+              <span
+                key={dish.tags[index]}
+                lang={label === dish.tags[index] ? undefined : "de"}
+              >
+                {label}
+              </span>
             ))}
           </p>
         </div>

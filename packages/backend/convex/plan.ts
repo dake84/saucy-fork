@@ -35,19 +35,22 @@ import type { CookRecipe } from "./cooking";
 
 type Schema = Record<string, unknown>;
 
-const object = (properties: Record<string, Schema>): Schema => ({
+export const object = (properties: Record<string, Schema>): Schema => ({
   type: "object",
   properties,
   required: Object.keys(properties),
   additionalProperties: false,
 });
-const list = (items: Schema): Schema => ({ type: "array", items });
-const text = (description: string): Schema => ({ type: "string", description });
+export const list = (items: Schema): Schema => ({ type: "array", items });
+export const text = (description: string): Schema => ({
+  type: "string",
+  description,
+});
 const integer = (description: string): Schema => ({
   type: "integer",
   description,
 });
-const orNull = (schema: Schema): Schema => ({
+export const orNull = (schema: Schema): Schema => ({
   anyOf: [schema, { type: "null" }],
 });
 
@@ -151,7 +154,7 @@ const recipeOf = (value: unknown): Suggestion | null => {
 };
 
 /** Asks for one JSON answer. An unusable one is asked for once more. */
-async function ask<T>(
+export async function ask<T>(
   apiKey: string,
   system: string,
   content: Anthropic.Beta.BetaContentBlockParam[],
@@ -191,7 +194,7 @@ async function ask<T>(
   throw new Error("Claude gave no usable answer");
 }
 
-const tagged = (tag: string, value: unknown) => ({
+export const tagged = (tag: string, value: unknown) => ({
   type: "text" as const,
   text: `<${tag}>\n${typeof value === "string" ? value : JSON.stringify(value)}\n</${tag}>`,
 });

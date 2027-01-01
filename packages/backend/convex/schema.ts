@@ -128,6 +128,13 @@ export default defineSchema({
     language: v.optional(v.string()),
     /** Additional languages keyed by BCP-47 code (e.g. "en", "fr", "es"). */
     translations: v.optional(v.record(v.string(), recipeTranslationValidator)),
+    /**
+     * The `REVISION` of `translate.ts` that wrote the translations. 0 while a
+     * version waits to take over the new words of its original.
+     */
+    translationRevision: v.optional(v.number()),
+    /** When translating last failed, so that others are tried first. */
+    translationFailedAt: v.optional(v.number()),
     /** The original this one is a version of. Never a version itself. */
     parentId: v.optional(v.id("recipes")),
     /** The photo as it was uploaded or generated. Never delivered. */
@@ -159,6 +166,11 @@ export default defineSchema({
     .index("by_visibility_and_parent", ["visibility", "parentId"])
     .index("by_owner_and_title", ["owner", "title"])
     .index("by_copiedFrom", ["copiedFrom"]),
+
+  /** What a recipe tag is called in German. The tag itself is English. */
+  tagNames: defineTable({ tag: v.string(), de: v.string() }).index("by_tag", [
+    "tag",
+  ]),
 
   /** Join table linking recipes to canonical ingredient entities. */
   recipeIngredients: defineTable({

@@ -11,9 +11,11 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { syncRecipeIngredients, upsertIngredient } from "./ingredients";
+import { sameRecipe } from "./cooking";
 import { publicUrl } from "./photoStore";
 import { OWNER, hasPhoto } from "./recipes";
 import { ingredientCategoryValidator, ingredientRoleValidator } from "./schema";
+import { requestTranslation, untranslated } from "./translate";
 
 const PAGE_SIZE = 20;
 const MAX_LINKS = 120;
@@ -282,11 +284,17 @@ async function plan(ctx: QueryCtx, copy: Copy) {
   if (existing && !existing.copiedFrom) parentId = existing.parentId;
 
   const parentMissing = !!parentOrigin && !found;
+  const here = existing && (await contentOf(ctx, existing));
+  // A source without translations takes none away from an unchanged text.
+  const keepsTranslations =
+    !!here && !content.translations && sameRecipe(here, content);
+  if (keepsTranslations) {
+    here.translations = undefined;
+    here.language = content.language;
+  }
   const action = !existing
     ? ("create" as const)
-    : parentMissing ||
-        existing.parentId !== parentId ||
-        !same(await contentOf(ctx, existing), content)
+    : parentMissing || existing.parentId !== parentId || !same(here, content)
       ? ("update" as const)
       : ("unchanged" as const);
 
@@ -301,7 +309,14 @@ async function plan(ctx: QueryCtx, copy: Copy) {
         ? ("replace" as const)
         : ("add" as const);
 
-  return { existing, parentId, parentMissing, action, photoAction };
+  return {
+    existing,
+    parentId,
+    parentMissing,
+    keepsTranslations,
+    action,
+    photoAction,
+  };
 }
 
 export const compare = internalQuery({
@@ -326,8 +341,8 @@ export const save = internalMutation({
     photo: photoActionValidator,
   }),
   handler: async (ctx, { recipe }) => {
-    const { existing, parentId, parentMissing, action, photoAction } =
-      await plan(ctx, recipe);
+    const found = await plan(ctx, recipe);
+    const { existing, parentId, parentMissing, action, photoAction } = found;
     if (parentMissing) {
       throw new Error("The dish of this version has not been copied yet");
     }
@@ -351,8 +366,11 @@ export const save = internalMutation({
       steps: recipe.steps,
       tags: recipe.tags,
       minutes: recipe.minutes,
-      language: recipe.language,
-      translations: recipe.translations,
+      ...(!found.keepsTranslations && {
+        ...untranslated,
+        language: recipe.language,
+        translations: recipe.translations,
+      }),
       parentId,
     };
     let recipeId: Id<"recipes">;
@@ -385,6 +403,7 @@ export const save = internalMutation({
     }
 
     await syncRecipeIngredients(ctx, recipeId, links);
+    await requestTranslation(ctx, recipeId);
     return { recipeId, action, photo: photoAction };
   },
 });
