@@ -12,8 +12,10 @@ import { internalMutation } from "./_generated/server";
 import {
   addRecipe,
   EDITED,
+  fastForward,
   files,
   GENERATED,
+  gptImageAnswers,
   NO_NOTE,
   noteOf,
   load,
@@ -244,30 +246,12 @@ describe("raw photos", () => {
   it("are kept, the generated one and the cook's own", async () => {
     const t = setup();
     vi.stubEnv("TREG_TOKEN", "token");
-    const generated = Buffer.from(await phonePhoto(1024, 1024));
-    vi.stubGlobal("fetch", async () =>
-      Response.json({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: "image/jpeg",
-                    data: generated.toString("base64"),
-                  },
-                },
-              ],
-            },
-          },
-        ],
-      }),
-    );
+    const generated = await phonePhoto(1024, 1024);
+    vi.stubGlobal("fetch", gptImageAnswers(generated));
     const recipeId = await addRecipe(t);
     const own = await phonePhoto(800, 800);
-    const response = await t
-      .withIdentity({ subject: "user_owner" })
-      .fetch("/product-photo", {
+    const response = await fastForward(() =>
+      t.withIdentity({ subject: "user_owner" }).fetch("/product-photo", {
         method: "POST",
         body: JSON.stringify({
           recipeId,
@@ -277,7 +261,8 @@ describe("raw photos", () => {
             data: Buffer.from(own).toString("base64"),
           },
         }),
-      });
+      }),
+    );
     expect(response.status).toBe(200);
 
     const { imageId, imageSourceId, imageIsAi } = await load(t, recipeId);

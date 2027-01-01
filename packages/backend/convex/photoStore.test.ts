@@ -26,6 +26,8 @@ import {
   phonePhoto,
   upload,
   withPhoto,
+  fastForward,
+  gptImageAnswers,
 } from "./photos.test-helpers";
 import schema from "./schema";
 
@@ -276,26 +278,17 @@ describe("a photo with R2", () => {
 
   it("goes to R2 when it is generated", async () => {
     vi.stubEnv("TREG_TOKEN", "token");
-    const data = Buffer.from(await phonePhoto(1024, 1024)).toString("base64");
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-      Response.json({
-        candidates: [
-          {
-            content: {
-              parts: [{ inlineData: { mimeType: "image/jpeg", data } }],
-            },
-          },
-        ],
-      }),
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      gptImageAnswers(await phonePhoto(1024, 1024)),
     );
     const t = setup();
     const recipeId = await addRecipe(t);
-    const response = await t
-      .withIdentity({ subject: "user_owner" })
-      .fetch("/product-photo", {
+    const response = await fastForward(() =>
+      t.withIdentity({ subject: "user_owner" }).fetch("/product-photo", {
         method: "POST",
         body: JSON.stringify({ recipeId, ingredients: ["leek"] }),
-      });
+      }),
+    );
 
     expect(response.status).toBe(200);
     expect((await load(t, recipeId)).r2Image?.variants).toHaveLength(3);

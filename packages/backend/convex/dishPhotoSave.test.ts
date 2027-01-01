@@ -8,8 +8,10 @@ import type { Id } from "./_generated/dataModel";
 import {
   addRecipe,
   files,
+  gptImageAnswers,
   load,
   phonePhoto,
+  runClock,
   upload,
 } from "./photos.test-helpers";
 import schema from "./schema";
@@ -34,19 +36,24 @@ const save = (t: Test, recipe = dish) =>
   t.mutation(internal.kitchen.saveRecipe, { recipe, minutes: 10, talk: [] });
 
 /** Runs what was scheduled, and what that schedules. */
-const settle = (t: Test) => t.finishAllScheduledFunctions(vi.runAllTimers);
+const settle = (t: Test) =>
+  runClock(
+    () => t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1)),
+    // The photo that arrives meanwhile takes a while to attach.
+    100,
+  );
 
 /** The image service, replaced. `during` runs while it "paints". */
 async function fakePainter(during?: () => Promise<unknown>) {
-  const data = Buffer.from(await phonePhoto(600, 600)).toString("base64");
-  const inlineData = { mimeType: "image/jpeg", data };
+  const answer = gptImageAnswers(await phonePhoto(600, 600));
+  /** Called once per picture that is asked for. */
   const painter = vi.fn(async () => {
     await during?.();
-    return Response.json({
-      candidates: [{ content: { parts: [{ inlineData }] } }],
-    });
   });
-  vi.stubGlobal("fetch", painter);
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes("reapi.image-gen")) await painter();
+    return await answer(url);
+  });
   return painter;
 }
 
@@ -214,7 +221,7 @@ describe("what happens while the photo is painted", () => {
 
 describe("the photos of older recipes", () => {
   const generate = (t: Test, args: { dryRun?: boolean; limit?: number } = {}) =>
-    t.action(internal.dishPhoto.generateMissing, args);
+    runClock(() => t.action(internal.dishPhoto.generateMissing, args));
 
   it("counts first, then makes one each, within the limit", async () => {
     const t = setup();
@@ -255,7 +262,7 @@ describe("the photos of older recipes", () => {
 
 describe("generateMissing, run again", () => {
   const generate = (t: Test, limit?: number) =>
-    t.action(internal.dishPhoto.generateMissing, { limit });
+    runClock(() => t.action(internal.dishPhoto.generateMissing, { limit }));
 
   it("tries the recipes the service refused last", async () => {
     const t = setup();

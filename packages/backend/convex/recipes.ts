@@ -7,6 +7,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { isPremium } from "./accounts";
 import { parseRecipe } from "./cooking";
 import { internal } from "./_generated/api";
 import { deleteObjects, keysOf } from "./photoStore";
@@ -71,8 +72,11 @@ export const hasPhoto = ({ imageId, imageVariants, r2Image }: Doc<"recipes">) =>
  */
 export async function requestPhoto(ctx: MutationCtx, recipeId: Id<"recipes">) {
   if (!env.TREG_TOKEN) return;
+  // Decided now: the scheduled action does not know who is signed in.
+  const identity = await ctx.auth.getUserIdentity();
   await ctx.scheduler.runAfter(0, internal.dishPhoto.generateForRecipe, {
     recipeId,
+    premium: !!identity && isPremium(identity.subject),
   });
 }
 

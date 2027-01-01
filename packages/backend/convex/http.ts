@@ -1,5 +1,5 @@
 import { httpRouter } from "convex/server";
-import { isOwner, isTestCook } from "./accounts";
+import { isOwner, isPremium, isTestCook } from "./accounts";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -500,7 +500,7 @@ function parseSourceImage(
 
 /**
  * Generates a Saucy Fork studio product photo from an ingredient list and an
- * optional cooked-dish photo (adapted into the unified look by Nano Banana).
+ * optional cooked-dish photo (adapted into the unified look by the image model).
  */
 const productPhoto = httpAction(async (ctx, request) => {
   const denied = await guard(ctx, "productPhoto");
@@ -524,6 +524,9 @@ const productPhoto = httpAction(async (ctx, request) => {
   );
   if (!recipeId) return fail(404, "There is no such recipe");
 
+  const identity = await ctx.auth.getUserIdentity();
+  const premium = isPremium(identity!.subject);
+
   let sourceId: Id<"_storage"> | undefined;
   try {
     if (sourceImage) {
@@ -538,6 +541,7 @@ const productPhoto = httpAction(async (ctx, request) => {
         ingredients: parsed.ingredients,
         ...(parsed.ground !== undefined ? { ground: parsed.ground } : {}),
         recipeId,
+        premium,
         ...(sourceId !== undefined ? { sourceImageId: sourceId } : {}),
       },
     );

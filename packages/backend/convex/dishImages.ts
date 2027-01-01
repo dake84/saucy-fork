@@ -13,6 +13,7 @@ import {
   aiNoteOf,
   hasAiNote,
   makeVariants,
+  withoutMetadata,
   type AiNote,
 } from "./imageVariants";
 import { r2Buckets, type R2Image } from "./photoStore";
@@ -113,6 +114,22 @@ async function storeVariants(
   }
   return variants;
 }
+
+/**
+ * Stores a copy of a cook's photo that says nothing about where, when or with
+ * what it was taken, for a provider that reads it from its public address.
+ */
+export const providerCopy = internalAction({
+  args: { sourceId: v.id("_storage") },
+  returns: v.id("_storage"),
+  handler: async (ctx, { sourceId }): Promise<Id<"_storage">> => {
+    const source = await loadImage(ctx, sourceId);
+    const { data, type } = await withoutMetadata(
+      new Uint8Array(await source.arrayBuffer()),
+    );
+    return await ctx.storage.store(new Blob([data], { type }));
+  },
+});
 
 /**
  * Makes an uploaded or generated file the photo of a recipe, replacing the one
