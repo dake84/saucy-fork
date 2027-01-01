@@ -27,6 +27,7 @@ import {
   longestWord,
   markIngredients,
   unbroken,
+  unbrokenAmount,
 } from "./text";
 import { useLatest } from "./useLatest";
 
@@ -321,11 +322,16 @@ function Ingredients({ recipe, lang }: { recipe: Recipe; lang: string }) {
         {ingredients.map(({ name, amount }) => (
           <li
             key={name}
-            className="flex items-baseline justify-between gap-4 px-[min(1rem,5vw)] py-2.5 text-xl leading-tight @max-[18rem]/page:flex-wrap"
+            className="flex flex-wrap items-baseline gap-x-4 px-[min(1rem,5vw)] py-2.5 text-xl leading-tight"
           >
-            <span className="words min-w-0">{name}</span>
-            <span className="max-w-[50%] text-right font-extrabold @max-[18rem]/page:ml-auto @max-[18rem]/page:max-w-full">
-              {amount}
+            {/* The name keeps a readable width, and its words stay whole. An amount
+                too long to stand beside it goes below, and breaks only if wider
+                than the list. */}
+            <span className="words max-w-full flex-1 basis-[min(8rem,100%)] wrap-break-word!">
+              {name}
+            </span>
+            <span className="ml-auto max-w-full text-right font-extrabold wrap-break-word">
+              {unbrokenAmount(amount)}
             </span>
           </li>
         ))}

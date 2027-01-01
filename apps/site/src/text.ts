@@ -84,8 +84,27 @@ export const breakable = (title: string) =>
     ),
   );
 
+const digit = "[\\d½¼¾⅓⅔⅛]";
+const closedRange = new RegExp(`(?<=${digit})([-‐–—])(?=${digit})`, "g");
+const spacedRange = new RegExp(`(?<=${digit}) ([-‐–—]) (?=${digit})`, "g");
+
+/** Keeps "2–3" and "2 – 3" whole: a line may otherwise end at the dash. */
+const unbrokenRanges = (text: string) =>
+  text
+    .replace(spacedRange, "\u00a0$1\u00a0")
+    // Word joiners: no break before or after the dash.
+    .replace(closedRange, "\u2060$1\u2060");
+
 /** Keeps an amount and its unit on one line. */
-export const unbroken = (text: string) => text.replaceAll(" ", "\u00a0");
+export const unbroken = (text: string) =>
+  unbrokenRanges(text).replaceAll(" ", "\u00a0");
+
+/**
+ * Keeps each number in an amount on the line of the word after it, mostly its
+ * unit. The other spaces can break: "1 Kopf | (ca. | 1 kg)".
+ */
+export const unbrokenAmount = (amount: string) =>
+  unbrokenRanges(amount).replace(/[\d½¼¾⅓⅔⅛][^ ]* /g, unbroken);
 
 /** A timer's length: "45 min", "1 h 30 min", "24 h". */
 export function duration(minutes: number) {
