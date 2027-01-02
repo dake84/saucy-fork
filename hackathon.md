@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-02T00:27:30Z
+- **Last updated:** 2027-01-02T01:05:35Z
 
 ## Partner evidence
 
@@ -361,3 +361,14 @@ stays German. Convex features: none; the sample is plain TypeScript shared by bo
 `apps/kitchen/src/cook/useRecipe.ts`, `apps/kitchen/src/home/StartScreen.tsx`,
 `apps/kitchen/src/home/Home.tsx`). Tests are in the repository (`packages/backend/convex/sampleRecipe.test.ts`,
 `e2e/tests/sample.spec.ts`), and no run is shown.
+
+### 2027-01-02 - 21cd561
+English guests now get English answers from Claude, not only English speech. The app sends
+the language of the person cooking with each request (cook, household and planner), not the
+language of the recipe on screen. Photo reading and link import answer in English too, and
+English recipes get English units and examples in the prompts. German requests behave as
+before (`packages/backend/convex/cook.ts`, `packages/backend/convex/planning.ts`,
+`packages/backend/convex/plan.ts`, `packages/backend/convex/http.ts`,
+`apps/kitchen/src/CookMode.tsx`, `apps/kitchen/src/home/usePlanner.ts`). Convex features:
+none new. Tests are in the repository (`packages/backend/convex/language.test.ts`,
+`e2e/tests/language.spec.ts`), and no run is shown.
