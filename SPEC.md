@@ -124,9 +124,11 @@ Die Oberfläche der Koch-App ist Englisch. Gesprochen und getippt wird in belieb
 - **Besitzer und deutsche Browser:** Rezepte in der Sprache, in der sie geschrieben sind; Stimme, Erkennungsvorzug,
   feste Ansagen, Einheiten und die Standardsprache von Claude sind Deutsch.
 - **Alle anderen** (angemeldet oder nicht): veröffentlichte Rezepte auf Englisch, wenn es eine Übersetzung gibt,
-  sonst im Original. Stimme, Erkennungsvorzug (`en`), Ansagen, Einheiten und Claudes Standardsprache folgen dem
-  gezeigten Rezept: Deutsch nur bei einem deutschen Original ohne Übersetzung, sonst Englisch. Im Planer gilt
-  dasselbe; ohne gezeigtes Rezept ist es Englisch.
+  sonst im Original. Stimme, Erkennungsvorzug (`en`), feste Ansagen und deren Einheiten folgen dem gezeigten
+  Rezept: Deutsch nur bei einem deutschen Original ohne Übersetzung, sonst Englisch. Im Planer gilt dasselbe; ohne
+  gezeigtes Rezept ist es Englisch. Claude richtet sich dagegen nach dem Gast: Was er tippt oder sagt, wird in seiner
+  Sprache beantwortet; ohne eigene Worte (Foto, Link ohne Zusatz) auf Englisch mit englischen Einheiten, auch wenn
+  Etiketten, Seite oder Haushalt deutsch sind.
 - Das Beispielrezept gibt es fest im Code auf Deutsch und Englisch, ohne KI-Aufruf. Es folgt derselben Regel:
   Besitzer und deutsche Browser deutsch, alle anderen englisch. Steht das Gericht schon unter den
   veröffentlichten Rezepten, wird es nicht zusätzlich als Beispiel gelistet.

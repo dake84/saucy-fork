@@ -48,7 +48,7 @@ import { OwnPhoto } from "./home/OwnPhoto";
 import { usePhotos } from "./home/usePhotos";
 import { keepNotes, keepRecipe, localId, NotKept, removeRecipe } from "./here";
 import type { Start } from "./route";
-import { useRecipeSpeech } from "./useViewerSpeech";
+import { useRecipeSpeech, useViewerSpeech } from "./useViewerSpeech";
 import { useVoiceLeft } from "./voice/allowance";
 import { HttpError, post } from "./voice/api";
 import { matchCommand } from "./voice/commands";
@@ -76,6 +76,8 @@ export default function CookMode({
   const { timers, notes, draft } = session;
   const changed = isChanged(session);
   const speech = useRecipeSpeech(session.language);
+  /** Claude hears who cooks; the voice speaks the language of the recipe. */
+  const viewer = useViewerSpeech();
   const lines = LINES[speech];
   const [typing, setTyping] = useState(false);
   const [backwards, setBackwards] = useState(false);
@@ -100,7 +102,7 @@ export default function CookMode({
         recipe: now.recipe,
         changed: isChanged(now),
         proposal: now.proposal,
-        ...languageExtra(speech),
+        ...languageExtra(viewer),
         timers: now.timers.map(({ label, endsAt }) => ({
           label,
           secondsLeft: Math.round((endsAt - Date.now()) / 1000),
@@ -232,10 +234,10 @@ export default function CookMode({
       // The changes were taken back after the version had been saved.
       else removeRecipe(version);
       if (notes.length > 0) keepNotes(changed ? version : recipeId, notes);
-      // Claude writes an idea in the language it speaks.
+      // Claude writes an idea in the language of who cooks.
       if (draft) {
         const id = `${version}_idea`;
-        keepRecipe(draft, null, null, id, undefined, languageCode(speech));
+        keepRecipe(draft, null, null, id, undefined, languageCode(viewer));
       }
     } catch (cause) {
       if (!(cause instanceof NotKept)) throw cause;

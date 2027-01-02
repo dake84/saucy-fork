@@ -726,7 +726,8 @@ const household = httpAction(async (ctx) => {
 const saveHousehold = httpAction(async (ctx, request) => {
   const cook = await signedIn(ctx);
   if (cook instanceof Response) return cook;
-  const input = parseHousehold(await request.json().catch(() => null));
+  const body: unknown = await request.json().catch(() => null);
+  const input = parseHousehold(body);
   if (!input) return fail(400, "Invalid request");
   const { about } = input;
   const before = cook.owner
@@ -746,7 +747,7 @@ const saveHousehold = httpAction(async (ctx, request) => {
     try {
       reading = await readHousehold(claudeFor(ctx, cook, apiKey), about);
     } catch (error) {
-      return failedCall(error, request);
+      return failedCall(error, request, body);
     }
   }
   const settings = { ...input, reading };

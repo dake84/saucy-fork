@@ -1,8 +1,10 @@
 import { api } from "@saucy-fork/backend/api";
+import { languageExtra } from "@saucy-fork/backend/speech";
 import type { Household } from "@saucy-fork/backend/planning";
 import { useAccount } from "../account";
 import { keepHousehold, readHere, useHere } from "../here";
 import { useOwn } from "../useOwn";
+import { useViewerSpeech } from "../useViewerSpeech";
 import { post } from "../voice/api";
 
 export type Kitchen = {
@@ -15,6 +17,7 @@ export type Kitchen = {
 export function useHousehold() {
   const { role } = useAccount();
   const owns = role === "owner";
+  const viewer = useViewerSpeech();
   const here = useHere().household;
   const own = useOwn<Kitchen>(
     api.owner.household,
@@ -34,7 +37,11 @@ export function useHousehold() {
       if (about === readHere().household?.about) return;
     }
     const signal = AbortSignal.timeout(60_000);
-    const response = await post("/household/save", input, signal);
+    const response = await post(
+      "/household/save",
+      { ...input, ...languageExtra(viewer) },
+      signal,
+    );
     const settings = (await response.json()) as Household;
     if (!owns) {
       const { about, reading } = settings;
