@@ -32,6 +32,12 @@ export const isOwner = (userId: string) =>
   env.OWNER_WORKOS_USER_ID !== "" &&
   env.OWNER_WORKOS_USER_ID === userId;
 
+/** The caller's user id if it is the owner, else null. */
+export async function findOwner(ctx: QueryCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  return identity && isOwner(identity.subject) ? identity.subject : null;
+}
+
 /** Whose dish photos fall back to Nano Banana, see dishPhoto.ts. */
 export const isPremium = (userId: string) =>
   (env.PREMIUM_WORKOS_USER_IDS ?? "")

@@ -239,6 +239,7 @@ describe("addresses of writes", () => {
       "owner:recipe": () => owner.query(api.owner.recipe, { recipeId }),
       "owner:details": () => owner.query(api.owner.details, { recipeId }),
       "owner:household": () => owner.query(api.owner.household, {}),
+      "liveCooking:current": () => owner.query(api.liveCooking.current, {}),
     };
     // A new public query has to be added above.
     const found: string[] = [];

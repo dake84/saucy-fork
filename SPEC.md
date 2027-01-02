@@ -136,6 +136,24 @@ und ist immer sichtbar. Beim ersten Besuch entscheidet die Sprache des Browsers 
 Englisch), danach die Wahl, gespeichert auf dem Gerät und im Konto. Kommentare und Namen bleiben, wie sie
 geschrieben wurden.
 
+### Live-Kochsitzung (Handy und Tablet)
+
+Am Herd ist das Handy das Mikrofon und das Tablet die Anzeige, oder man wechselt mitten im Kochen das Gerät. Das gibt
+es nur für den Besitzer; was ein Gast kocht, bleibt in seinem Browser (siehe „Demo“).
+
+- Je Besitzer läuft eine Sitzung: Rezept samt übernommenen und vorgeschlagenen Änderungen, Phase, Schritt, Timer,
+  Notizen und ein Reste-Entwurf. Sie ist immer privat, in der Größe begrenzt und wird 24 Stunden nach der letzten
+  Änderung gelöscht.
+- Ein zweites angemeldetes Gerät zeigt auf der Startseite „Continue cooking“ und seine Timer; auch wer dasselbe Rezept
+  öffnet, steigt ein. Wer ein anderes öffnet, wird wie bisher gefragt, ob die laufende Sitzung verworfen werden soll.
+  Ein Rezept nur anzusehen ersetzt sie nicht.
+- Schritt, Timer und Änderungen ändern sich auf beiden sofort. Ein Timer klingelt auf jedem Gerät, das die Sitzung
+  zeigt, mit derselben Endzeit; Stoppen stoppt ihn überall. Ändern beide dasselbe, gilt die letzte Änderung.
+  Timer gehören zum Herd: Sie bleiben, wenn eine andere Sitzung den Platz einnimmt, und werden einzeln
+  zusammengeführt, sodass auch ohne Netz gestartete nicht verloren gehen.
+- Das Mikrofon geht auf keinem Gerät von selbst an. Verlässt ein Gerät die Schritte, geht es auch auf den anderen aus.
+- Ohne Netz kocht jedes Gerät lokal weiter und schickt seine Änderungen, sobald es wieder verbunden ist.
+
 ## Demo
 
 - **Ohne Anmeldung:** Startseite, Rezeptansicht, Schritte und Timer. „Cook this“ führt ohne Umweg dorthin. Sprache
@@ -196,6 +214,7 @@ nicht helfen kann.
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `recipes`        | owner, title, ingredients[] (name, amount), steps[] (text, uses[], timer?), servings, tags[], visibility (`public`, früher auch `draft`), minutes?, sourceUrl?, language?, translations?, translationRevision?, translationFailedAt?, parentId?, imageId? (Rohbild), imageVariants?, imageSourceId?, imageIsAi?, ratings? (count, sum) |
 | `cookings`       | owner, sessionId, recipeId: ein Eintrag je beendetem Kochen                                                                                                                                                                                                                                                                            |
+| `liveCookings`   | owner, session (die laufende Kochsitzung), updatedAt: höchstens eine, nach 24 Stunden gelöscht                                                                                                                                                                                                                                         |
 | `notes`          | owner, recipeId, text                                                                                                                                                                                                                                                                                                                  |
 | `transcripts`    | owner, sessionId, at, role, text, outcome: Gesagtes beim Kochen als Text, nach 30 Tagen gelöscht                                                                                                                                                                                                                                       |
 | `talks`          | owner, recipeId, lines[] (role, text): das Gespräch zu einer Version                                                                                                                                                                                                                                                                   |
@@ -205,7 +224,7 @@ nicht helfen kann.
 | `writeAddresses` | userId, kind, ip: von wo ein Konto geschrieben hat, nach 30 Tagen gelöscht                                                                                                                                                                                                                                                             |
 | `tagNames`       | tag, de: wie ein Tag auf Deutsch heißt                                                                                                                                                                                                                                                                                                 |
 
-Öffentlich sind nur Rezepte. `cookings`, `notes`, `talks`, `households`, `transcripts` und `writeAddresses` sind immer privat. Die Demo speichert keine Transkripte.
+Öffentlich sind nur Rezepte. `cookings`, `liveCookings`, `notes`, `talks`, `households`, `transcripts` und `writeAddresses` sind immer privat. Die Demo speichert keine Transkripte.
 
 ## Datenschutz
 

@@ -11,7 +11,7 @@ import {
   LINES,
   type Speech,
 } from "@saucy-fork/backend/speech";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SignInFor } from "./AccountGate";
 import { useAccount, type Role } from "./account";
 import {
@@ -81,7 +81,7 @@ export default function CookMode({
   const [backwards, setBackwards] = useState(false);
   const [pressing, setPressing] = useState(false);
   const [askedLeftovers, setAskedLeftovers] = useState(false);
-  const [proposedAt, setProposedAt] = useState(0);
+  const proposedAt = useRef(0);
   const [saving, setSaving] = useState<
     "no" | "yes" | "failed" | "refused" | "notKept"
   >("no");
@@ -303,7 +303,6 @@ export default function CookMode({
     } else if (event.type === "note") addNote(event.text);
     else if (event.type === "proposal") {
       update({ proposal: event.change });
-      setProposedAt(Date.now());
     } else if (event.type === "answer") settleProposal(event.accept);
     else if (event.type === "draft") update({ draft: event.recipe });
     else if (event.type === "finish") {
@@ -371,6 +370,17 @@ export default function CookMode({
     update({ timers: withTimer(latest.current.timers, label, minutes) });
   };
 
+  // Also for a proposal that came up on another device.
+  useEffect(() => {
+    proposedAt.current = Date.now();
+  }, [proposal]);
+
+  // Another device may leave the steps; without their buttons nothing listens.
+  const { stop } = conversation;
+  useEffect(() => {
+    if (phase === "ingredients" || phase === "saved") stop();
+  }, [phase, stop]);
+
   // A phone that sleeps does not ring.
   useWakeLock(phase === "cooking" || phase === "closing" || timers.length > 0);
 
@@ -409,7 +419,7 @@ export default function CookMode({
     if (asking) {
       const answer = (accept: boolean) => {
         // A tap meant for Next must not accept a change that just came up.
-        if (Date.now() - proposedAt < 800) return;
+        if (Date.now() - proposedAt.current < 800) return;
         answerProposal(accept, accept ? lines.yes : lines.no, listening);
       };
       return {

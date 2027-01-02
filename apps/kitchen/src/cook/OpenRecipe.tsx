@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { Button, Notice } from "./Notice";
 import { RecipeProblemNotice } from "./RecipeProblemNotice";
-import { isUnderway, startSession, type Session } from "./session";
+import { isUnderway, startSession, useSession, type Session } from "./session";
 import { useRecipe } from "./useRecipe";
 
 /** Loads the recipe to cook, null for the sample. Asks before it replaces a cooking. */
 export function OpenRecipe({
   recipeId,
-  running,
+  running: stored,
   onOpen,
   onHome,
   onSignIn,
@@ -21,6 +21,8 @@ export function OpenRecipe({
   const { recipe, problem, retry, published, language } = useRecipe(recipeId);
   // Missing for the owner, and from a backend that imports no links.
   const sourceUrl = published?.sourceUrl;
+  // What another device cooks counts too.
+  const { session: running } = useSession(stored, true);
   const busy = isUnderway(running);
 
   useEffect(() => {

@@ -36,8 +36,8 @@ npx convex env set WORKOS_CLIENT_ID none   # in packages/backend
 The kitchen app, ratings and comments need [WorkOS AuthKit](https://workos.com/docs/authkit). Anyone can
 create an account to rate and comment. In the kitchen app, everyone can read and cook recipes. With an
 account, others try voice and AI as a demo within daily limits (`packages/backend/convex/demoLimits.ts`);
-what they save stays in their browser. Only the owner's notes and settings are stored on the server, and only
-the owner saves to the recipe site.
+what they save stays in their browser. Only the owner's notes, settings and running cooking are stored on the server, and
+only the owner saves to the recipe site.
 
 1. In WorkOS, add the redirect URI `<site>/callback`, the sign-out URI `<site>` and the site's origin
    (CORS), each for `http://localhost:3000` and the hosted site. Set the Initiate login URI to the

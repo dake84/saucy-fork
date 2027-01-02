@@ -318,6 +318,11 @@ const Status = () => (
           <ul>
             <li>Foto und Text zusammen, dann Richtungen</li>
             <li>
+              Die Kochsitzung des Besitzers läuft live auf Handy und Tablet:
+              Schritt, Timer und Änderungen; noch nicht mit echtem Backend und
+              zwei Geräten geprüft
+            </li>
+            <li>
               Öffentliche Demo: ohne Anmeldung Rezepte, Schritte und Timer; mit
               eigenem Konto Sprache und KI mit Tagesgrenzen, Gespeichertes
               bleibt im Browser; noch nicht mit echtem AssemblyAI und Claude und
@@ -448,6 +453,10 @@ const Status = () => (
 
 const decisions = [
   ["Notizen und Gespräche", "Bleiben privat. Öffentlich sind nur Rezepte."],
+  [
+    "Kochen auf zwei Geräten",
+    "Nur für den Besitzer. Die laufende Sitzung ist privat und wird 24 Stunden nach der letzten Änderung gelöscht. Bei gleichzeitigen Änderungen gilt die letzte, das Mikrofon geht nie von selbst an. Ohne Netz kocht jedes Gerät lokal weiter.",
+  ],
   [
     "Sprache der Koch-App",
     "Besitzer und deutsche Browser wie geschrieben, mit deutscher Stimme. Alle anderen auf Englisch, wenn übersetzt, sonst im Original.",

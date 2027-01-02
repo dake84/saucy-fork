@@ -43,7 +43,7 @@ function Cook({
   // "Cooked it" is a step, not a place to come back to with a reload.
   useEffect(() => {
     if (!cooked || !session) return;
-    storeSession(session, role);
+    storeSession(session, role, ["phase", "step", "proposal"]);
     go({ at: "cook", recipeId, cooked: false, start }, true);
   }, [cooked, go, recipeId, role, session, start]);
   const home = () => go({ at: "home" });
