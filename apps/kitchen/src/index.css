@@ -172,6 +172,22 @@
     border-radius: 8px 0 0 0;
     clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 100%, 0 100%);
   }
+
+  /* Sunlit off-white studio backdrop behind transparent AI dish cutouts. */
+  .studio-white {
+    background:
+      radial-gradient(
+        circle at 20% 15%,
+        rgb(255 255 255 / 0.22),
+        rgb(0 0 0 / 0.05) 78%
+      ),
+      linear-gradient(
+        135deg,
+        #fbfaf8 0%,
+        var(--color-ground) 50%,
+        #e0ddd6 100%
+      );
+  }
 }
 
 .sticker {

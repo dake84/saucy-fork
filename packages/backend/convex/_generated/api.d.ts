@@ -41,6 +41,7 @@ import type * as reviewLimits from "../reviewLimits.js";
 import type * as reviews from "../reviews.js";
 import type * as sampleRecipe from "../sampleRecipe.js";
 import type * as site from "../site.js";
+import type * as studioBackdrop from "../studioBackdrop.js";
 import type * as talks from "../talks.js";
 import type * as transcripts from "../transcripts.js";
 import type * as translate from "../translate.js";
@@ -88,6 +89,7 @@ declare const fullApi: ApiFromModules<{
   reviews: typeof reviews;
   sampleRecipe: typeof sampleRecipe;
   site: typeof site;
+  studioBackdrop: typeof studioBackdrop;
   talks: typeof talks;
   transcripts: typeof transcripts;
   translate: typeof translate;

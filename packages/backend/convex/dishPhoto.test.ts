@@ -152,9 +152,11 @@ describe("a dish photo", () => {
         model: "gpt-image-2.5-flare-official",
         size: "1024x1024",
         quality: "medium",
+        background: "transparent",
         n: 1,
       });
       expect(prompt).toContain("leek");
+      expect(prompt).toContain("completely transparent background");
       if (own) {
         expect(image_urls).toHaveLength(1);
       } else {
@@ -254,7 +256,11 @@ describe("a dish photo", () => {
     expect(made.recipe.imageId).toBeDefined();
     expect(nanoBanana()).toHaveLength(1);
     const [text, photo] = JSON.parse(nanoBanana()[0].body).contents[0].parts;
-    expect(text.text).toBe(JSON.parse(started()[0].body).prompt);
+    expect(JSON.parse(started()[0].body).prompt).toContain(
+      "completely transparent background",
+    );
+    expect(text.text).not.toContain("completely transparent background");
+    expect(text.text).toContain("#00D4FF");
     expect(photo.inlineData.mimeType).toBe("image/jpeg");
     await expectNoCopy(made);
   });

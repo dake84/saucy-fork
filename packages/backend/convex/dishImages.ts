@@ -23,6 +23,7 @@ import {
 } from "./imageVariants";
 import { keysOf, r2Buckets, type Bucket, type R2Image } from "./photoStore";
 import { reportError } from "./monitoring";
+import { extractCyanCutout } from "./studioBackdrop";
 
 type Variant = { id: Id<"_storage">; width: number };
 
@@ -187,6 +188,11 @@ export const attach = internalAction({
     isAi: v.boolean(),
     /** A copy of an AI edit: the cook's photo stayed where it was copied from. */
     isEdit: v.optional(v.boolean()),
+    /**
+     * Set for Nano Banana fallback images painted on a flat #00D4FF cyan
+     * background so the server keys out the cyan into a transparent PNG cutout.
+     */
+    chromaKey: v.optional(v.boolean()),
     /** For `recipeCopy`, kept with the photo. */
     copiedImage: v.optional(v.string()),
     /**
@@ -197,22 +203,49 @@ export const attach = internalAction({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { recipeId, imageId, sourceId, isAi, isEdit, copiedImage } = args;
+    const {
+      recipeId,
+      imageId,
+      sourceId,
+      isAi,
+      isEdit,
+      chromaKey,
+      copiedImage,
+    } = args;
     const { onlyIfNone } = args;
     const sources = sourceId === undefined ? [] : [sourceId];
     let variants: Variant[] = [];
+    let cutoutId: Id<"_storage"> | undefined;
     let r2Image: R2Image | undefined;
     const note = aiNoteOf(isAi, sourceId !== undefined || isEdit === true);
     const discard = () =>
       ctx.runMutation(internal.recipes.discardImage, {
         recipeId,
-        ids: [imageId, ...sources, ...variants.map(({ id }) => id)],
+        ids: [
+          imageId,
+          ...(cutoutId ? [cutoutId] : []),
+          ...sources,
+          ...variants.map(({ id }) => id),
+        ],
         ...(r2Image ? { r2Image } : {}),
       });
     try {
       // In here, so that the uploads are deleted if R2 is set up wrongly.
       const buckets = r2Buckets();
-      const raw = await loadImage(ctx, imageId);
+      let raw = await loadImage(ctx, imageId);
+      let storedRawId = imageId;
+      if (chromaKey) {
+        const extracted = await extractCyanCutout(
+          new Uint8Array(await raw.arrayBuffer()),
+        );
+        if (extracted) {
+          raw = new Blob([extracted], { type: "image/png" });
+          if (!buckets) {
+            cutoutId = await ctx.storage.store(raw);
+            storedRawId = cutoutId;
+          }
+        }
+      }
       let photo;
       if (buckets) {
         const source =
@@ -228,7 +261,7 @@ export const attach = internalAction({
       } else {
         variants = await storeVariants(ctx, raw, note);
         photo = {
-          imageId,
+          imageId: storedRawId,
           ...(sourceId === undefined ? {} : { imageSourceId: sourceId }),
           imageVariants: variants,
         };
@@ -238,8 +271,12 @@ export const attach = internalAction({
         {
           recipeId,
           photo,
-          // In R2 now, so the files in Convex storage are done with.
-          uploads: buckets ? [imageId, ...sources] : [],
+          // In R2 now (or replaced by extracted cutout), drop old upload(s).
+          uploads: buckets
+            ? [imageId, ...sources]
+            : cutoutId
+              ? [imageId]
+              : [],
           isAi,
           isEdit,
           copiedImage,

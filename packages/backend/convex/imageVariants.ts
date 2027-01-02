@@ -1,10 +1,12 @@
 "use node";
 /** Turns a raw photo into the files the pages show. */
 import sharp from "sharp";
+import { renderStudioCutout } from "./studioBackdrop";
 
 /** A phone shows a tile about 800 pixels wide, the recipe header up to 1200. */
 const VARIANT_WIDTHS = [480, 800, 1200];
 const QUALITY = 78;
+const ALPHA_QUALITY = 88;
 /** Far beyond a phone photo, small enough for the memory of an action. */
 const MAX_PIXELS = 50_000_000;
 const RAW_FORMATS = new Set(["jpeg", "png", "webp"]);
@@ -83,22 +85,25 @@ export async function withoutMetadata(
 
 /**
  * WebP in several widths, narrowest first, never wider than the raw photo. The
- * photo is turned as its EXIF says, then all its metadata is left out. With a
- * `note`, each file says in XMP that AI made it.
+ * photo is turned as its EXIF says, then all its metadata is left out. For a
+ * transparent AI cutout (`note` set and alpha present), a grounded tabletop
+ * shadow is composited into the alpha channel so the site renders the studio
+ * backdrop color in CSS. With a `note`, each file says in XMP that AI made it.
  */
 export async function makeVariants(
   raw: Uint8Array,
   note?: AiNote,
 ): Promise<{ width: number; data: Uint8Array<ArrayBuffer> }[]> {
-  const image = openRaw(raw);
-  await formatOf(image);
+  await formatOf(openRaw(raw));
+  const cutout = note ? await renderStudioCutout(raw) : null;
+  const image = openRaw(cutout ?? raw);
   const variants: { width: number; data: Uint8Array<ArrayBuffer> }[] = [];
   for (const wanted of VARIANT_WIDTHS) {
     const resized = image
       .clone()
       .autoOrient()
       .resize({ width: wanted, withoutEnlargement: true })
-      .webp({ quality: QUALITY });
+      .webp({ quality: QUALITY, alphaQuality: ALPHA_QUALITY });
     if (note) resized.withXmp(xmpOf(note));
     const { data, info } = await resized.toBuffer({ resolveWithObject: true });
     // A small photo gives the same file for every width beyond its own.

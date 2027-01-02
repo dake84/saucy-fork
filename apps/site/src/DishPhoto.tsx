@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Dish, Ground } from "./dishes";
+import type { Dish, Ground, PhotoGround } from "./dishes";
 import { useText } from "./language";
 
 const colors: Record<Ground, string> = {
@@ -9,11 +9,18 @@ const colors: Record<Ground, string> = {
   white: "bg-white text-ink",
 };
 
+const studioColors: Record<PhotoGround, string> = {
+  yolk: "studio-yolk text-ink",
+  chilli: "studio-chilli text-white",
+  white: "studio-white text-ink",
+};
+
 /** The photo of a dish, or its first ingredients in large print. */
 export function DishPhoto({
   image,
   ingredients,
   ground,
+  photoGround,
   alt = "",
   lang,
   sizes,
@@ -25,6 +32,8 @@ export function DishPhoto({
   image: Dish["image"];
   ingredients: string[];
   ground: Ground;
+  /** Sunlit studio backdrop behind transparent AI cutouts. Never black. */
+  photoGround?: PhotoGround;
   alt?: string;
   /** The language of the dish, for `alt` and the ingredients. */
   lang: string;
@@ -38,9 +47,12 @@ export function DishPhoto({
   className?: string;
 }) {
   const t = useText();
+  const surface = image
+    ? studioColors[photoGround ?? (ground === "ink" ? "white" : ground)]
+    : colors[ground];
   return (
     <div
-      className={`photo relative overflow-hidden ${colors[ground]} ${className}`}
+      className={`photo relative overflow-hidden ${surface} ${className}`}
       style={moves ? { viewTransitionName: "dish-photo" } : undefined}
     >
       {image ? (

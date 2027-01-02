@@ -25,7 +25,7 @@ export function DishPhoto({
   if (!photo || broken === photo.url) return null;
   return (
     <span
-      className={`relative block overflow-hidden rounded-xl border-ink bg-ground ${small ? "border-2" : "border-3"} ${className}`}
+      className={`studio-white relative block overflow-hidden rounded-xl border-ink ${small ? "border-2" : "border-3"} ${className}`}
     >
       {/* `src` comes last, so that no browser loads it beside `srcSet`. */}
       <img
