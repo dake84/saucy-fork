@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** claude-haiku-5-5, gpt-image-2.5-flare-official (via treg), gemini-3-1-flash-image (via treg, premium fallback), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-30T18:43:32Z
-- **Last updated:** 2027-01-02T00:17:15Z
+- **Last updated:** 2027-01-02T00:27:30Z
 
 ## Partner evidence
 
@@ -350,3 +350,14 @@ scheduled functions (`packages/backend/convex/liveCooking.ts`, `packages/backend
 `packages/backend/convex/schema.ts`, `apps/kitchen/src/cook/live.ts`, `apps/kitchen/src/cook/session.ts`).
 Tests are in the repository (`packages/backend/convex/liveCooking.test.ts`, `e2e/tests/live.spec.ts`),
 and no run is shown; the two-device check is not shown in the repository.
+
+### 2027-01-02 - 0c7f9c0
+The sample recipe has a fixed English version, with no AI call. English-speaking guests without a
+German browser see, cook and hear it in English; the owner and German browsers keep German. The start
+screen no longer lists the sample twice when a published dish is the same recipe under a translated
+title, and an unchanged cooking of the sample kept in the browser continues in English. A changed one
+stays German. Convex features: none; the sample is plain TypeScript shared by both apps
+(`packages/backend/convex/sampleRecipe.ts`, `apps/kitchen/src/cook/session.ts`,
+`apps/kitchen/src/cook/useRecipe.ts`, `apps/kitchen/src/home/StartScreen.tsx`,
+`apps/kitchen/src/home/Home.tsx`). Tests are in the repository (`packages/backend/convex/sampleRecipe.test.ts`,
+`e2e/tests/sample.spec.ts`), and no run is shown.
