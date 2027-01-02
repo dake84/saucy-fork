@@ -302,7 +302,7 @@ Dishes in a box under a tab, divided by 2px rules. The whole row is the button: 
 
 ### Dish Photos
 
-A 3px ink outline, no edge. Large on the recipe page, above everything else, 4:3 on a phone and 16:9 from there up. In a dish row a square thumbnail with a 2px outline to the right of the words. A generated one carries "AI image", white on ink, bottom left. Without a photo there is no frame and no placeholder. The cook's own photo carries no label. It is offered in a topic box "Your photo", below the photo on the recipe page and on the saved screen: one line that says it becomes public, then two white printed buttons, take a photo and choose a picture.
+A 3px ink outline, no edge. Large on the recipe page, above everything else, 4:3 on a phone and 16:9 from there up. In a dish row a square thumbnail with a 2px outline to the right of the words. A generated one carries "AI image", white on ink, bottom left. Without a photo there is no frame and no placeholder. The cook's own photo carries no label. It is offered in a topic box "Your photo", below the photo on the recipe page and on the saved screen: one line that says it becomes public, then one white printed button: on a phone it takes a photo with the camera, on a computer it chooses a picture.
 
 ### Switch
 

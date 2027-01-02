@@ -80,6 +80,8 @@ export function OwnPhoto({
   const input = {
     type: "file",
     accept: "image/*",
+    // Android's picker for images offers no camera, so ask for it.
+    capture: "environment" as const,
     className: "sr-only",
     // Not `disabled`, which would drop the focus while the photo is saved.
     "aria-disabled": state === "saving" || undefined,
@@ -98,15 +100,13 @@ export function OwnPhoto({
         Cooked it? Your photo becomes the picture of this recipe and is public
         with it on the recipe site.
       </p>
-      <div className="grid grid-cols-2 gap-3 pr-1 pb-1">
-        <label className={choice}>
-          <input {...input} capture="environment" />
-          <Camera className="size-6" />
-          Take photo
-        </label>
+      <div className="grid pr-1 pb-1">
         <label className={choice}>
           <input {...input} ref={chooser} />
-          Choose picture
+          <Camera className="size-6" />
+          {/* As `capture` does: the camera on a phone, files on a computer. */}
+          <span className="pointer-fine:hidden">Take photo</span>
+          <span className="hidden pointer-fine:inline">Choose picture</span>
         </label>
       </div>
       {state !== "ready" && (
