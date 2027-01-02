@@ -3,6 +3,7 @@ import type { Dish } from "@saucy-fork/backend/planning";
 import { useQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useMemo } from "react";
+import { isSampleDish } from "@saucy-fork/backend/sampleRecipe";
 import { useAccount } from "../account";
 import { useViewerSpeech } from "../useViewerSpeech";
 import { isHere } from "../here";
@@ -33,7 +34,7 @@ export function Home({
 }) {
   const { role } = useAccount();
   const owns = role === "owner";
-  const { published, unavailable } = usePublished(!owns);
+  const { published, sampleListed, unavailable } = usePublished(!owns);
   const stove = useStove();
   const store = usePlan();
   const household = useHousehold();
@@ -138,6 +139,7 @@ export function Home({
       household={household.kitchen?.settings ?? null}
       dishes={dishes}
       photos={photos}
+      sampleListed={sampleListed}
       dishesFailed={
         dishes !== null ? null : unavailable ? "connection" : failed
       }
@@ -201,5 +203,8 @@ function usePublished(wanted: boolean) {
       rating: dish.rating,
     }));
   }, [all]);
-  return { published, unavailable: all instanceof Error };
+  // Under whatever title it is listed, the sample's own one is among its words.
+  const sampleListed =
+    Array.isArray(all) && all.some(({ words }) => isSampleDish(words ?? []));
+  return { published, sampleListed, unavailable: all instanceof Error };
 }

@@ -5,8 +5,17 @@ import {
   type Change,
   type CookRecipe,
 } from "@saucy-fork/backend/cooking";
-import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
+import {
+  inSampleLanguage,
+  sampleFor,
+  sampleRecipe,
+} from "@saucy-fork/backend/sampleRecipe";
 import type { LiveField } from "@saucy-fork/backend/liveMerge";
+import {
+  languageCode,
+  viewerSpeech,
+  type Speech,
+} from "@saucy-fork/backend/speech";
 import { useConvex, useConvexAuth } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { storageKey, useAccount, type Role } from "../account";
@@ -76,7 +85,7 @@ export const startSession = (
   original: CookRecipe,
   timers: Timer[] = [],
   sourceUrl?: string,
-  // The sample is written in German.
+  // The sample is written in German, unless another language is given.
   language = recipeId === null ? "de" : undefined,
 ): Session => ({
   sourceUrl,
@@ -102,7 +111,18 @@ type Stored = Session & { storedAt: number };
 
 /** A phone may drop the page in the middle of cooking, so pick it up again. */
 export function loadSession(role: Role): Session {
-  const sample = startSession(null, sampleRecipe);
+  const speech = viewerSpeech(role === "owner", navigator.language);
+  return inSampleLanguage(readSession(role, speech), speech);
+}
+
+function readSession(role: Role, speech: Speech): Session {
+  const sample = startSession(
+    null,
+    sampleFor(speech),
+    [],
+    undefined,
+    languageCode(speech),
+  );
   try {
     const stored = JSON.parse(
       localStorage.getItem(storageKey(KEY, role)) ?? "",
@@ -249,13 +269,16 @@ export function useSession(initial: Session, anyRecipe = false) {
     [role],
   );
 
-  /** Starts the same recipe anew. */
+  /** Starts the same recipe anew, the sample in the cook's language. */
   const reset = useCallback(
     () =>
       update(({ recipeId, original, timers, sourceUrl, language }) =>
-        startSession(recipeId, original, timers, sourceUrl, language),
+        inSampleLanguage(
+          startSession(recipeId, original, timers, sourceUrl, language),
+          viewerSpeech(role === "owner", navigator.language),
+        ),
       ),
-    [update],
+    [role, update],
   );
   return { session, latest, update, reset };
 }
