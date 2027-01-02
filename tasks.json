@@ -1,0 +1,325 @@
+[
+ {
+  "id": "SF-001",
+  "title": "CI und öffentliche Spec-Seite einrichten",
+  "state": "done",
+  "after": []
+ },
+ {
+  "id": "SF-026",
+  "title": "Claude auf Haiku 5.5 umstellen",
+  "state": "check",
+  "after": []
+ },
+ {
+  "id": "SF-009",
+  "title": "Kitchen-Startseite (PR #3) auf main bringen",
+  "state": "done",
+  "after": [
+   "SF-001"
+  ]
+ },
+ {
+  "id": "SF-002",
+  "title": "Integrationstest für beide Apps in der CI",
+  "state": "done",
+  "after": [
+   "SF-001",
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-022",
+  "title": "Staging und Produktion je mit eigenem Convex, R2 und WorkOS einrichten",
+  "state": "planned",
+  "after": [
+   "SF-008"
+  ]
+ },
+ {
+  "id": "SF-028",
+  "title": "Maschinenlesbarer KI-Vermerk in den Bilddateien",
+  "state": "check",
+  "after": [
+   "SF-024"
+  ]
+ },
+ {
+  "id": "SF-027",
+  "title": "Veröffentlichte Rezepte in ein anderes Deployment kopieren",
+  "state": "check",
+  "after": [
+   "SF-024"
+  ]
+ },
+ {
+  "id": "SF-018",
+  "title": "Kitchen: Gerichtfotos zeigen und beim Speichern erzeugen",
+  "state": "check",
+  "after": [
+   "SF-024",
+   "SF-028"
+  ]
+ },
+ {
+  "id": "SF-014",
+  "title": "Öffentliche Demo der Kitchen-App",
+  "state": "check",
+  "after": [
+   "SF-009",
+   "SF-018",
+   "SF-026"
+  ]
+ },
+ {
+  "id": "SF-030",
+  "title": "IP-Adressen beim Schreiben speichern",
+  "state": "done",
+  "after": [
+   "SF-014"
+  ]
+ },
+ {
+  "id": "SF-016",
+  "title": "Sprache, Chat und Fotos mit echter KI prüfen",
+  "state": "planned",
+  "after": [
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-008",
+  "title": "Staging automatisch, Produktion per Klick auf Convex bereitstellen",
+  "state": "check",
+  "after": [
+   "SF-002"
+  ]
+ },
+ {
+  "id": "SF-037",
+  "title": "Kitchen: Englisch für Gäste (Rezept, Stimme, Ansagen)",
+  "state": "check",
+  "after": []
+ },
+ {
+  "id": "SF-038",
+  "title": "Kitchen: eigene Küche live über Convex-Queries",
+  "state": "check",
+  "after": []
+ },
+ {
+  "id": "SF-040",
+  "title": "Kitchen: Live-Kochsitzung auf Handy und Tablet",
+  "state": "check",
+  "after": [
+   "SF-038"
+  ]
+ },
+ {
+  "id": "SF-041",
+  "title": "Kitchen: Beispielrezept für englische Gäste",
+  "state": "done",
+  "after": [
+   "SF-040"
+  ]
+ },
+ {
+  "id": "SF-042",
+  "title": "Kitchen: KI antwortet englischen Gästen auf Englisch",
+  "state": "done",
+  "after": []
+ },
+ {
+  "id": "SF-017",
+  "title": "Abhängigkeiten mit bekannten Lücken aktualisieren",
+  "state": "done",
+  "after": [
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-003",
+  "title": "Rezeptseite: Zustände und Bedienung",
+  "state": "done",
+  "after": [
+   "SF-001",
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-004",
+  "title": "Gerichtfotos verkleinern, Rohbilder privat",
+  "state": "done",
+  "after": [
+   "SF-001",
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-005",
+  "title": "Rezeptseite: Größen und 200 % Text",
+  "state": "done",
+  "after": [
+   "SF-003"
+  ]
+ },
+ {
+  "id": "SF-006",
+  "title": "Rezeptseite: lange Timer lesbar",
+  "state": "done",
+  "after": [
+   "SF-005"
+  ]
+ },
+ {
+  "id": "SF-007",
+  "title": "Rezeptseite: Feinschliff und Abnahme",
+  "state": "done",
+  "after": [
+   "SF-004",
+   "SF-006"
+  ]
+ },
+ {
+  "id": "SF-020",
+  "title": "Rezepte immer auf Deutsch und Englisch",
+  "state": "check",
+  "after": [
+   "SF-018"
+  ]
+ },
+ {
+  "id": "SF-021",
+  "title": "Rezeptseite auf Deutsch und Englisch",
+  "state": "check",
+  "after": [
+   "SF-007",
+   "SF-020"
+  ]
+ },
+ {
+  "id": "SF-015",
+  "title": "Sentry für beide Apps und das Backend",
+  "state": "check",
+  "after": [
+   "SF-008"
+  ]
+ },
+ {
+  "id": "SF-019",
+  "title": "Kitchen: eigenes Foto nach dem Kochen",
+  "state": "check",
+  "after": [
+   "SF-018",
+   "SF-020"
+  ]
+ },
+ {
+  "id": "SF-025",
+  "title": "Testkonto darf keine Entwürfe laden",
+  "state": "done",
+  "after": []
+ },
+ {
+  "id": "SF-010",
+  "title": "Kitchen: „+ New recipe“ aus Idee, Text oder altem Chat",
+  "state": "done",
+  "after": [
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-029",
+  "title": "Kitchen: Rezept aus einem Link importieren (Firecrawl)",
+  "state": "check",
+  "after": [
+   "SF-010",
+   "SF-014",
+   "SF-018"
+  ]
+ },
+ {
+  "id": "SF-011",
+  "title": "Kitchen: Gericht als Variante anpassen, Varianten am Gericht",
+  "state": "done",
+  "after": [
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-012",
+  "title": "Kitchen: „Step by step“ und „Talk“ getrennt starten",
+  "state": "check",
+  "after": [
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-024",
+  "title": "Gerichtfotos aus Cloudflare R2 ausliefern",
+  "state": "done",
+  "after": [
+   "SF-004"
+  ]
+ },
+ {
+  "id": "SF-034",
+  "title": "Gerichtfotos mit GPT Image 2.5 Flare erzeugen",
+  "state": "check",
+  "after": [
+   "SF-028"
+  ]
+ },
+ {
+  "id": "SF-035",
+  "title": "Kitchen: Rezept aus TikTok- und Instagram-Links",
+  "state": "check",
+  "after": [
+   "SF-029"
+  ]
+ },
+ {
+  "id": "SF-036",
+  "title": "Versuch: Rezept aus stummen Kochvideos (Videoanalyse)",
+  "state": "planned",
+  "after": [
+   "SF-035"
+  ]
+ },
+ {
+  "id": "SF-013",
+  "title": "Kitchen: Rezept-Bund fürs Vorkochen",
+  "state": "planned",
+  "after": [
+   "SF-009"
+  ]
+ },
+ {
+  "id": "SF-031",
+  "title": "Kitchen: Wochenplan (planen, einkaufen, kochen)",
+  "state": "planned",
+  "after": [
+   "SF-013"
+  ]
+ },
+ {
+  "id": "SF-032",
+  "title": "R2-Objekte mit der Rezept-ID kennzeichnen",
+  "state": "check",
+  "after": [
+   "SF-028"
+  ]
+ },
+ {
+  "id": "SF-033",
+  "title": "Revyl ausprobieren: Tests, Automations, Proof per Label",
+  "state": "planned",
+  "after": []
+ },
+ {
+  "id": "SF-039",
+  "title": "Rezeptseite: Zutatensuche bei sehr vielen Rezepten",
+  "state": "planned",
+  "after": []
+ }
+]
