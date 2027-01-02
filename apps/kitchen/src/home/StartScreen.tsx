@@ -298,6 +298,9 @@ export function StartScreen({
                 <input
                   type="file"
                   accept="image/*"
+                  // A phone opens its camera: Android's picker for images has
+                  // none. A computer ignores this and offers its files.
+                  capture="environment"
                   multiple
                   className="sr-only"
                   onChange={(event) => {
