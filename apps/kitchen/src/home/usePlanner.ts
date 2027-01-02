@@ -248,15 +248,11 @@ export function usePlanner({
   );
 
   const ask = useCallback(
-    async <T>(
-      path: string,
-      body: object,
-      signal: AbortSignal,
-      speech = viewer,
-    ) => {
+    async <T>(path: string, body: object, signal: AbortSignal) => {
+      // Claude hears who is looking, whatever language the dish is in.
       const sent = {
         ...body,
-        ...languageExtra(speech),
+        ...languageExtra(viewer),
         ...householdExtra(role),
       };
       return (await (await post(path, sent, signal)).json()) as T;
@@ -491,7 +487,7 @@ export function usePlanner({
     void run(
       "refine",
       words,
-      (signal) => ask<RefineAnswer>("/refine", body, signal, speechFor(id)),
+      (signal) => ask<RefineAnswer>("/refine", body, signal),
       ({ answer, suggestion: result }) => {
         unsent.current = "";
         change(id, ({ versions, talk }) => ({

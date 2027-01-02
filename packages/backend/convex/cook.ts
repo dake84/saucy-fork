@@ -8,14 +8,14 @@ import {
   type CookEvent,
 } from "./cooking";
 import { CLAUDE_MODEL, COOKING_ONLY, type Caller } from "./model";
-import { LINES } from "./speech";
+import { LINES, type Speech } from "./speech";
 
 const system = (
   language: "German" | "English",
 ) => `You are the sous-chef in a cooking app. The cook stands at the stove and hears your answer read aloud.
 Be terse: one or two short spoken sentences, reasons only when asked, no stories, no praise.
 Answer in the language the cook speaks, ${language} by default. A message in square brackets comes from a button, so keep the language of the conversation.
-Plain text only: no lists, markdown or emojis. Write units as words ("Gramm", "Esslöffel").
+Plain text only: no lists, markdown or emojis. Write units as words (${language === "English" ? '"grams", "tablespoons"' : '"Gramm", "Esslöffel"'}).
 When you move to another step, call goToStep and then say what to do.
 
 Changing the recipe:
@@ -60,7 +60,8 @@ const tool = (
   input_schema: { type: "object", properties, required },
 });
 
-const tools = [
+/** The example of an amount is in the units of who cooks. */
+const toolsFor = (speech: Speech) => [
   tool("goToStep", "Show another recipe step on screen.", { step: stepNumber }),
   tool("startTimer", "Start a kitchen timer.", timerSchema.properties),
   tool("stopTimer", "Stop a running or ringing timer.", {
@@ -86,8 +87,7 @@ const tools = [
             },
             amount: {
               type: ["string", "null"],
-              description:
-                'The new total amount in short form, e.g. "200 g" or "2½ EL". null removes the ingredient.',
+              description: `The new total amount in short form, e.g. "200 g" or "2½ ${speech === "english" ? "tbsp" : "EL"}". null removes the ingredient.`,
             },
           },
           required: ["name", "amount"],
@@ -273,7 +273,7 @@ export async function cookReply(
       output_config: { effort: "low" },
       cache_control: { type: "ephemeral" },
       system: prompt,
-      tools,
+      tools: toolsFor(speech),
       messages,
     });
     stream.on("text", (delta) => emit({ type: "text", delta }));

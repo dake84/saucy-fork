@@ -123,6 +123,8 @@ export type RefineRequest = {
   /** What was asked for before, oldest first. */
   wishes: string[];
   wish: string;
+  /** English: the answer to a wish without a hint, and the units. */
+  language?: Speech;
 };
 /** Without a suggestion the recipe stays as it is. */
 export type RefineAnswer = { answer: string; suggestion: Suggestion | null };
@@ -475,5 +477,8 @@ export function parseRefineRequest(value: unknown): RefineRequest | null {
   if (!isTexts([wish], 1, WISH_LENGTH)) return null;
   const parsed = parseSuggestion(suggestion);
   if (!parsed) return null;
-  return { items, diet, suggestion: parsed, wishes, wish: wish as string };
+  return {
+    ...{ items, diet, suggestion: parsed, wishes, wish: wish as string },
+    ...englishOf(value),
+  };
 }
