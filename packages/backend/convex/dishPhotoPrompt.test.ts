@@ -41,11 +41,27 @@ describe("dishPhotoPrompt", () => {
     expect(prompt).toContain("Rindfleisch, Räuchertofu");
   });
 
+  it("builds a transparent cutout prompt for server-side studio compositing", () => {
+    const prompt = buildDishPhotoPrompt({
+      title: "Shakshuka",
+      ingredients: [{ name: "Tomaten" }, { name: "Eier", amount: "3" }],
+      ground: "yolk",
+      hasUserPhoto: false,
+      transparent: true,
+    });
+
+    expect(prompt).toContain("45-degree");
+    expect(prompt).toContain("completely transparent background");
+    expect(prompt).toContain("NO cast shadow on the background");
+    expect(prompt).not.toContain("EGG YOLK YELLOW (#ffc629)");
+    expect(prompt).toContain("Shakshuka");
+  });
+
   it("picks a deterministic Saucy Fork ground from a seed", () => {
     const a = pickPhotoGround("Protein-Waffeln");
     const b = pickPhotoGround("Protein-Waffeln");
     expect(a).toBe(b);
-    expect(["yolk", "chilli", "ink", "white"]).toContain(a);
+    expect(["yolk", "chilli", "white"]).toContain(a);
   });
 
   it("validates and bounds product photo inputs", () => {
@@ -53,7 +69,7 @@ describe("dishPhotoPrompt", () => {
       parseProductPhotoInput({
         title: "  Moussaka  ",
         ingredients: ["Auberginen", { name: "Kartoffeln", amount: "500 g" }],
-        ground: "ink",
+        ground: "white",
         recipeId: "soup1",
       }),
     ).toEqual({
@@ -62,7 +78,7 @@ describe("dishPhotoPrompt", () => {
         { name: "Auberginen" },
         { name: "Kartoffeln", amount: "500 g" },
       ],
-      ground: "ink",
+      ground: "white",
       recipeId: "soup1",
     });
 
@@ -77,6 +93,13 @@ describe("dishPhotoPrompt", () => {
         ingredients: Array.from({ length: MAX_INGREDIENTS + 1 }, (_, i) => ({
           name: `Zutat ${i}`,
         })),
+        recipeId: "soup1",
+      }),
+    ).toBeNull();
+    expect(
+      parseProductPhotoInput({
+        ingredients: [{ name: "Eier" }],
+        ground: "ink",
         recipeId: "soup1",
       }),
     ).toBeNull();

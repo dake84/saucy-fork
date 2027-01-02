@@ -177,6 +177,7 @@ async function generateWithGptImage(
           prompt,
           size: "1024x1024",
           quality: "medium",
+          background: "transparent",
           n: 1,
           ...(imageUrls ? { image_urls: imageUrls } : {}),
         }),
@@ -350,20 +351,35 @@ async function makePhoto(
   const seed = title?.trim() || ingredients.map((i) => i.name.trim()).join(",");
   const chosenGround = ground ?? pickPhotoGround(seed);
 
-  const prompt = buildDishPhotoPrompt({
+  const cutoutPrompt = buildDishPhotoPrompt({
     title,
     ingredients,
     ground: chosenGround,
     hasUserPhoto: usedSourcePhoto,
+    transparent: true,
   });
   let image: Blob;
+  let needsBackdrop = true;
   try {
-    image = await generateWithGptImage(ctx, tregToken, prompt, sourceImageId);
+    image = await generateWithGptImage(
+      ctx,
+      tregToken,
+      cutoutPrompt,
+      sourceImageId,
+    );
   } catch (error) {
     if (!premium) throw error;
     console.error(error);
     await reportError(error, "dishPhoto:gptImage");
-    image = await generateWithNanoBanana(tregToken, prompt, source);
+    needsBackdrop = false;
+    const fallbackPrompt = buildDishPhotoPrompt({
+      title,
+      ingredients,
+      ground: chosenGround,
+      hasUserPhoto: usedSourcePhoto,
+      transparent: false,
+    });
+    image = await generateWithNanoBanana(tregToken, fallbackPrompt, source);
   }
 
   const imageId = await ctx.storage.store(image);
@@ -374,6 +390,7 @@ async function makePhoto(
     imageId,
     ...(sourceImageId ? { sourceId: sourceImageId } : {}),
     isAi: true,
+    ...(needsBackdrop ? { ground: chosenGround } : {}),
     ...(onlyIfNone ? { onlyIfNone } : {}),
   });
 

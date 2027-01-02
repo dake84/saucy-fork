@@ -145,6 +145,7 @@ describe("a dish photo", () => {
 
       expect(made.response.status).toBe(200);
       expect(made.recipe.imageIsAi).toBe(true);
+      expect(["yolk", "chilli", "white"]).toContain(made.recipe.imageGround);
       expect(nanoBanana()).toEqual([]);
       expect(started()).toHaveLength(1);
       const { image_urls, prompt, ...rest } = JSON.parse(started()[0].body);
@@ -152,9 +153,11 @@ describe("a dish photo", () => {
         model: "gpt-image-2.5-flare-official",
         size: "1024x1024",
         quality: "medium",
+        background: "transparent",
         n: 1,
       });
       expect(prompt).toContain("leek");
+      expect(prompt).toContain("completely transparent background");
       if (own) {
         expect(image_urls).toHaveLength(1);
       } else {
@@ -252,9 +255,14 @@ describe("a dish photo", () => {
 
     expect(made.response.status).toBe(200);
     expect(made.recipe.imageId).toBeDefined();
+    expect(made.recipe.imageGround).toBeUndefined();
     expect(nanoBanana()).toHaveLength(1);
     const [text, photo] = JSON.parse(nanoBanana()[0].body).contents[0].parts;
-    expect(text.text).toBe(JSON.parse(started()[0].body).prompt);
+    expect(JSON.parse(started()[0].body).prompt).toContain(
+      "completely transparent background",
+    );
+    expect(text.text).not.toContain("completely transparent background");
+    expect(text.text).toContain("studio surface");
     expect(photo.inlineData.mimeType).toBe("image/jpeg");
     await expectNoCopy(made);
   });

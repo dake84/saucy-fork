@@ -1,6 +1,8 @@
 "use node";
 /** Turns a raw photo into the files the pages show. */
 import sharp from "sharp";
+import type { PhotoGround } from "./dishPhotoPrompt";
+import { composeStudioDish } from "./studioBackdrop";
 
 /** A phone shows a tile about 800 pixels wide, the recipe header up to 1200. */
 const VARIANT_WIDTHS = [480, 800, 1200];
@@ -84,14 +86,18 @@ export async function withoutMetadata(
 /**
  * WebP in several widths, narrowest first, never wider than the raw photo. The
  * photo is turned as its EXIF says, then all its metadata is left out. With a
- * `note`, each file says in XMP that AI made it.
+ * `ground`, a transparent cutout is first composited onto that Saucy Fork
+ * studio backdrop with directional lighting and a cast shadow. With a `note`,
+ * each file says in XMP that AI made it.
  */
 export async function makeVariants(
   raw: Uint8Array,
   note?: AiNote,
+  ground?: PhotoGround,
 ): Promise<{ width: number; data: Uint8Array<ArrayBuffer> }[]> {
-  const image = openRaw(raw);
-  await formatOf(image);
+  await formatOf(openRaw(raw));
+  const composited = ground ? await composeStudioDish(raw, ground) : null;
+  const image = openRaw(composited ?? raw);
   const variants: { width: number; data: Uint8Array<ArrayBuffer> }[] = [];
   for (const wanted of VARIANT_WIDTHS) {
     const resized = image

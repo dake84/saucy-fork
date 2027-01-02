@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import { isPremium } from "./accounts";
 import { parseRecipe } from "./cooking";
+import { photoGroundValidator } from "./dishPhotoPrompt";
 import { internal } from "./_generated/api";
 import { deleteObjects, keysOf } from "./photoStore";
 import {
@@ -153,12 +154,21 @@ export const setImage = internalMutation({
     uploads: v.array(v.id("_storage")),
     isAi: v.boolean(),
     isEdit: v.optional(v.boolean()),
+    imageGround: v.optional(photoGroundValidator),
     copiedImage: v.optional(v.string()),
     onlyIfNone: v.optional(v.boolean()),
   },
   returns: v.boolean(),
   handler: async (ctx, args) => {
-    const { recipeId, photo, uploads, isAi, isEdit, copiedImage } = args;
+    const {
+      recipeId,
+      photo,
+      uploads,
+      isAi,
+      isEdit,
+      imageGround,
+      copiedImage,
+    } = args;
     const recipe = await ctx.db.get("recipes", recipeId);
     if (!recipe || (args.onlyIfNone && hasPhoto(recipe))) return false;
     await deleteFiles(
@@ -176,6 +186,7 @@ export const setImage = internalMutation({
       ...photo,
       imageIsAi: isAi,
       imageIsAiEdit: isEdit,
+      imageGround,
       copiedImage,
     });
     return true;
@@ -215,6 +226,7 @@ export const inStorage = internalQuery({
         imageSourceId: v.optional(v.id("_storage")),
         imageVariants: v.optional(imageVariantsValidator),
         imageIsAi: v.optional(v.boolean()),
+        imageGround: v.optional(photoGroundValidator),
       }),
     ),
     cursor: v.string(),
@@ -226,8 +238,14 @@ export const inStorage = internalQuery({
       .paginate({ cursor, numItems: 100 });
     return {
       found: page.flatMap((recipe) => {
-        const { _id, imageId, imageSourceId, imageVariants, imageIsAi } =
-          recipe;
+        const {
+          _id,
+          imageId,
+          imageSourceId,
+          imageVariants,
+          imageIsAi,
+          imageGround,
+        } = recipe;
         return imageId
           ? [
               {
@@ -236,6 +254,7 @@ export const inStorage = internalQuery({
                 imageSourceId,
                 imageVariants,
                 imageIsAi,
+                imageGround,
               },
             ]
           : [];
@@ -355,6 +374,7 @@ export const aiPhotos = internalQuery({
         imageVariants: v.optional(imageVariantsValidator),
         r2Image: v.optional(r2ImageValidator),
         imageIsAiEdit: v.optional(v.boolean()),
+        imageGround: v.optional(photoGroundValidator),
       }),
     ),
     cursor: v.string(),
@@ -374,6 +394,7 @@ export const aiPhotos = internalQuery({
           imageVariants: recipe.imageVariants,
           r2Image: recipe.r2Image,
           imageIsAiEdit: recipe.imageIsAiEdit,
+          imageGround: recipe.imageGround,
         })),
       cursor: continueCursor,
       isDone,

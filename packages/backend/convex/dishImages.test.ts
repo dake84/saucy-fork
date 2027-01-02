@@ -428,6 +428,136 @@ describe("the backfill", () => {
   });
 });
 
+describe("studio backdrop compositing", () => {
+  /** A centered opaque white disc (bowl) on a fully transparent RGBA canvas. */
+  async function transparentCutout(size = 800) {
+    const buf = Buffer.alloc(size * size * 4);
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = size * 0.3;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (Math.hypot(x - cx, y - cy) <= r) {
+          const i = (y * size + x) * 4;
+          buf[i] = 240;
+          buf[i + 1] = 238;
+          buf[i + 2] = 234;
+          buf[i + 3] = 255;
+        }
+      }
+    }
+    return new Uint8Array(
+      await sharp(buf, { raw: { width: size, height: size, channels: 4 } })
+        .png()
+        .toBuffer(),
+    );
+  }
+
+  /** RGB at (x, y) of an encoded image buffer. */
+  async function pixelAt(file: Uint8Array, x: number, y: number) {
+    const { data, info } = await sharp(file)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const i = (y * info.width + x) * info.channels;
+    return [data[i], data[i + 1], data[i + 2]] as const;
+  }
+
+  it("renders the studio backdrop and directional cast shadow from a transparent cutout", async () => {
+    const t = setup();
+    const raw = await transparentCutout(800);
+    const recipeId = await addRecipe(t);
+    const imageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([raw], { type: "image/png" })),
+    );
+    await t.action(internal.dishImages.attach, {
+      recipeId,
+      imageId,
+      isAi: true,
+      ground: "yolk",
+    });
+
+    const recipe = await load(t, recipeId);
+    expect(recipe.imageGround).toBe("yolk");
+    // Raw cutout stays untouched in private storage.
+    expect(await bytesOf(t, recipe.imageId!)).toEqual(raw);
+
+    const largest = recipe.imageVariants!.at(-1)!;
+    expect(largest.width).toBe(800);
+    const webp = await bytesOf(t, largest.id);
+    const meta = await sharp(webp).metadata();
+    expect(meta.format).toBe("webp");
+    expect(meta.hasAlpha).toBe(false);
+
+    // Top-left corner is sunlit egg-yolk yellow (high R & G, low B).
+    const [lr, lg, lb] = await pixelAt(webp, 10, 10);
+    expect(lr).toBeGreaterThan(240);
+    expect(lg).toBeGreaterThan(195);
+    expect(lb).toBeLessThan(110);
+
+    // Just outside the right-bottom edge of the centered disc sits the darker
+    // warm cast shadow, while the mirrored top-left edge stays bright yellow.
+    const [sr, sg] = await pixelAt(webp, 690, 460);
+    const [br, bg] = await pixelAt(webp, 100, 340);
+    expect(sr).toBeLessThan(br - 25);
+    expect(sg).toBeLessThan(bg - 25);
+  });
+
+  it("keeps the backdrop when addAiNotes remakes variants, and clears imageGround on own photo", async () => {
+    const t = setup();
+    const raw = await transparentCutout(480);
+    const recipeId = await addRecipe(t);
+    const imageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([raw], { type: "image/png" })),
+    );
+    await t.action(internal.dishImages.attach, {
+      recipeId,
+      imageId,
+      isAi: false,
+      ground: "chilli",
+    });
+    await t.run((ctx) => ctx.db.patch("recipes", recipeId, { imageIsAi: true }));
+
+    expect(await t.action(internal.dishImages.addAiNotes, {})).toEqual({
+      remade: 1,
+      failed: 0,
+    });
+    const after = await load(t, recipeId);
+    const webp = await bytesOf(t, after.imageVariants![0].id);
+    // Still chilli red at the corner after re-rendering from raw.
+    const [r, g, b] = await pixelAt(webp, 10, 10);
+    expect(r).toBeGreaterThan(190);
+    expect(g).toBeLessThan(80);
+    expect(b).toBeLessThan(80);
+
+    // Replacing with the cook's own photo drops imageGround.
+    await t.action(internal.dishImages.attach, {
+      recipeId,
+      imageId: await upload(t, await phonePhoto(600, 600)),
+      isAi: false,
+    });
+    expect((await load(t, recipeId)).imageGround).toBeUndefined();
+  });
+
+  it("leaves opaque photos untouched even if ground is provided", async () => {
+    const t = setup();
+    const opaque = await phonePhoto(600, 600);
+    const recipeId = await addRecipe(t);
+    await t.action(internal.dishImages.attach, {
+      recipeId,
+      imageId: await upload(t, opaque),
+      isAi: true,
+      ground: "yolk",
+    });
+    const recipe = await load(t, recipeId);
+    const webp = await bytesOf(t, recipe.imageVariants![0].id);
+    // phonePhoto is solid chilli red (#c81d1f); yellow backdrop was NOT applied.
+    const [r, g, b] = await pixelAt(webp, 10, 10);
+    expect(r).toBeGreaterThan(180);
+    expect(g).toBeLessThan(60);
+    expect(b).toBeLessThan(60);
+  });
+});
+
 describe("the push to Convex", () => {
   // Without that, sharp is bundled and the backend does not load.
   it("finds its external packages beside package.json", () => {

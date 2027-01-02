@@ -3,7 +3,6 @@ import { v, type Infer } from "convex/values";
 export const photoGroundValidator = v.union(
   v.literal("yolk"),
   v.literal("chilli"),
-  v.literal("ink"),
   v.literal("white"),
 );
 
@@ -12,7 +11,6 @@ export type PhotoGround = Infer<typeof photoGroundValidator>;
 export const PHOTO_GROUNDS: readonly PhotoGround[] = [
   "yolk",
   "chilli",
-  "ink",
   "white",
 ] as const;
 
@@ -32,12 +30,6 @@ export const GROUND_DESCRIPTIONS: Record<
     vesselHint:
       "a modern matte white ceramic bowl/plate or a matte black stoneware baking dish",
   },
-  ink: {
-    hex: "#14110f",
-    backdrop: "DEEP CHARCOAL BLACK (#14110f)",
-    vesselHint:
-      "a bold matte white ceramic bowl or plate for crisp high contrast",
-  },
   white: {
     hex: "#f4f3f0",
     backdrop: "WARM OFF-WHITE (#f4f3f0)",
@@ -56,6 +48,12 @@ export interface ProductPhotoPromptInput {
   ingredients: PhotoIngredient[];
   ground: PhotoGround;
   hasUserPhoto: boolean;
+  /**
+   * When true, asks the image model for an isolated dish+vessel on a fully
+   * transparent background (no backdrop or cast shadow), so the server renders
+   * the studio backdrop color, lighting gradient, and cast shadow consistently.
+   */
+  transparent?: boolean;
 }
 
 export const ALLOWED_IMAGE_MIME_TYPES = new Set([
@@ -71,7 +69,7 @@ export const MAX_INGREDIENT_AMOUNT_LENGTH = 40;
 /** Max decoded bytes for an uploaded reference dish photo (6 MB). */
 export const MAX_SOURCE_IMAGE_BYTES = 6 * 1024 * 1024;
 
-/** Deterministically picks one of the four Saucy Fork backdrop colors. */
+/** Deterministically picks one of the three Saucy Fork backdrop colors. */
 export function pickPhotoGround(seed: string): PhotoGround {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {
@@ -98,27 +96,42 @@ function formatIngredients(ingredients: PhotoIngredient[]): string {
  * - With a user photo: preserves the user's real cooked dish from the attached reference
  *   image and restyles the environment, lighting, framing, and backdrop into the exact
  *   Saucy Fork studio look.
+ * - With `transparent: true`: isolates the dish and its vessel on a fully transparent
+ *   background (no table, props, or cast shadow) so the server can composite the exact
+ *   Saucy Fork backdrop and directional shadow consistently.
  */
 export function buildDishPhotoPrompt({
   title,
   ingredients,
   ground,
   hasUserPhoto,
+  transparent = false,
 }: ProductPhotoPromptInput): string {
   const { backdrop, vesselHint } = GROUND_DESCRIPTIONS[ground];
   const cleanTitle = title?.trim();
   const ingredientList = formatIngredients(ingredients);
 
-  const styleBlock = [
-    "Unified Saucy Fork studio style (CRITICAL):",
-    "- Authentic commercial editorial food photography shot on a full-frame camera with an 85mm lens, crisp focus, rich natural colors, mouth-watering realism (NOT CGI, NOT plastic, NOT illustration).",
-    "- Hard, directional sunlit editorial studio lighting from the top-left casting crisp, punchy graphic shadows down and to the right (modern cookbook aesthetic like Mob Kitchen / Bon Appétit).",
-    "- Camera angle: consistent 3/4 overhead 45-degree editorial angle.",
-    "- Composition: centered hero dish with generous clean colored margin around the vessel so it crops cleanly into both 1:1 square and 4:3/16:9 frames.",
-    `- Backdrop: solid matte seamless ${backdrop} studio surface.`,
-    `- Vessel & styling: serve in ${vesselHint}, with natural authentic homemade-at-its-best textures (glistening sauces, golden sear, fresh herbs, subtle crumbs or utensils resting naturally).`,
-    "- NO text, NO logos, NO watermarks, NO borders, NO frames.",
-  ].join("\n");
+  const styleBlock = transparent
+    ? [
+        "Unified Saucy Fork studio style (CRITICAL):",
+        "- Authentic commercial editorial food photography shot on a full-frame camera with an 85mm lens, crisp focus, rich natural colors, mouth-watering realism (NOT CGI, NOT plastic, NOT illustration).",
+        "- Hard, directional sunlit editorial studio lighting from the top-left illuminating the food and the vessel (brighter top-left rim, natural shading along the lower-right outer side of the vessel).",
+        "- Camera angle: consistent 3/4 overhead 45-degree editorial angle showing both the outer side/depth of the vessel and the finished dish inside.",
+        "- Framing: the ENTIRE vessel (including any skillet handle, rims, and full base) must fit comfortably inside the 1:1 square frame with generous empty transparent margin on all four sides (never cropped at the edges).",
+        "- Background (CRITICAL): completely transparent background everywhere outside the single vessel. NO cast shadow on the background, NO table surface, NO horizon line, NO loose crumbs, NO utensils, napkins, or props outside the vessel.",
+        `- Vessel & styling: serve in ${vesselHint}, with natural authentic homemade-at-its-best textures (glistening sauces, golden sear, fresh herbs).`,
+        "- NO text, NO logos, NO watermarks, NO borders, NO frames.",
+      ].join("\n")
+    : [
+        "Unified Saucy Fork studio style (CRITICAL):",
+        "- Authentic commercial editorial food photography shot on a full-frame camera with an 85mm lens, crisp focus, rich natural colors, mouth-watering realism (NOT CGI, NOT plastic, NOT illustration).",
+        "- Hard, directional sunlit editorial studio lighting from the top-left casting crisp, punchy graphic shadows down and to the right (modern cookbook aesthetic like Mob Kitchen / Bon Appétit).",
+        "- Camera angle: consistent 3/4 overhead 45-degree editorial angle.",
+        "- Composition: centered hero dish with generous clean colored margin around the vessel so it crops cleanly into both 1:1 square and 4:3/16:9 frames.",
+        `- Backdrop: solid matte seamless ${backdrop} studio surface.`,
+        `- Vessel & styling: serve in ${vesselHint}, with natural authentic homemade-at-its-best textures (glistening sauces, golden sear, fresh herbs, subtle crumbs or utensils resting naturally).`,
+        "- NO text, NO logos, NO watermarks, NO borders, NO frames.",
+      ].join("\n");
 
   const dishContext = [
     cleanTitle ? `Dish name: "${cleanTitle}".` : null,
