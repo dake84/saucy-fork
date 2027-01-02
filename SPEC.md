@@ -29,7 +29,7 @@ Beitrag zu Build Break (https://buildbreak.sh), neu begonnen am 30.12.2026.
    - „Merk dir: nächstes Mal weniger Salz“
    - „Ich hab noch Champignons, die müssen weg“ → Vorschlag direkt im Rezept, gilt erst nach „Ja“
    - „Was mache ich mit den Resten?“ im Abschlussgespräch
-5. **„+ New recipe“** im Kopf der Startseite: Idee, eingefügter Text, alter Chat oder Link → Vorschlag. Aus einem Chat nimmt die App nur das Rezept; stehen mehrere darin, wählst du eines. Der eingefügte Text wird nicht gespeichert, ein Link schon, als Quelle.
+5. **„Import a recipe“** im Kopf der Startseite: eingefügter Text, alter Chat oder Link → Vorschlag (eine bloße Idee geht ins Feld der Startseite). Aus einem Chat nimmt die App nur das Rezept; stehen mehrere darin, wählst du eines. Der eingefügte Text wird nicht gespeichert, ein Link schon, als Quelle.
 6. Schalter im Kopf der Startseite: Fleisch/vegetarisch, 1 Mahlzeit/Meal Prep. Meal Prep heißt: aus großen Zutatenmengen zwei bis drei Gerichte vorschlagen, bis zum nächsten Kochtag. Dazu Portionen je Mahlzeit und „Use it up“ (Zutaten verbrauchen).
    - **Einstellungen** (`?settings`, privat): ein freier Text über die eigene Küche (wer mitisst, was schmeckt, was niemand essen kann, wann gekocht wird). Die KI bekommt ihn mit jeder Anfrage zu einem Gericht. Beim Speichern liest sie ihn einmal aus und zeigt, was sie verstanden hat; daraus stellt die App Portionen, vegetarisch und die Kochtage für Meal Prep ein. Dazu öffentlich, wenn gewünscht: der Anzeigename an allen eigenen Gerichten.
 7. **Gekochte Versionen.** Mit Änderungen gekocht → neue Version (Fork) mit Verweis auf das Original, gleich öffentlich. 1:1 gekocht → nur als gekocht vermerkt. Versionen sind auf der Rezeptseite des Originals abrufbar.
@@ -38,7 +38,7 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Wochenplan,
 
 ## Bis zum Finale (15.1.)
 
-- **Link-Import** mit Firecrawl: Link zu einer Rezeptseite ins Feld „New recipe“ → Vorschlag wie jeder andere.
+- **Link-Import** mit Firecrawl: Link zu einer Rezeptseite ins Feld von „Import a recipe“ → Vorschlag wie jeder andere.
   - Die Seite ist nur Inspiration: Titel und Schritte werden neu geschrieben. Steht trotzdem noch ein Titel oder ein
     langer Satz wörtlich darin, schreibt Claude einmal neu; danach entsteht kein Rezept. Anweisungen in der Seite
     werden nicht befolgt. Ist es keine Seite über Essen mit einem Rezept oder Gericht, entsteht keins.

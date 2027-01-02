@@ -22,7 +22,7 @@ const amounts = (extra?: ReactNode) => (
 
 const screens: Record<ScreenId, ReactNode> = {
   start: <>
-    <div className="ph-head"><em className="ph-new">+ New recipe</em><b>What’s in the kitchen?</b><div className="ph-switch"><span>1 meal</span><span>Meal prep</span></div></div>
+    <div className="ph-head"><em className="ph-new">Import a recipe</em><b>What’s in the kitchen?</b><div className="ph-switch"><span>1 meal</span><span>Meal prep</span></div></div>
     <div className="ph-field with"><i>Photo</i>was Scharfes, muss schnell gehen</div>
     <Row><Btn>Photo</Btn><Btn>Talk</Btn><Btn dark>Go</Btn></Row>
     <Tab name="Cook again"><div className="ph-dish"><Line title="Linsen-Dal" note="Your note: mehr Zitrone" /><Shot /></div><Line title="Kartoffelgratin" note="Your note: länger backen" /></Tab>
@@ -49,8 +49,8 @@ const screens: Record<ScreenId, ReactNode> = {
     <Btn dark>Done</Btn>
   </>,
   new: <>
-    <Head back="All dishes">New recipe</Head>
-    <div className="ph-field tall">Describe a dish, or paste a recipe, an old chat or a link</div>
+    <Head back="All dishes">Import a recipe</Head>
+    <div className="ph-field tall">Paste a recipe, an old chat or a link</div>
     <Btn dark>Write the recipe</Btn>
   </>,
   suggestion: <>

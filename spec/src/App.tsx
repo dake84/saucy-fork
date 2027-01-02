@@ -181,12 +181,12 @@ const Create = () => (
           </li>
           <li>
             <b>Idee</b>
-            <span>„+ New recipe“: „Etwas Scharfes mit Kichererbsen“.</span>
+            <span>Feld der Startseite: „Etwas Scharfes mit Kichererbsen“.</span>
           </li>
           <li>
             <b>Text, alter Chat oder Link</b>
             <span>
-              „+ New recipe“: einfügen, die App nimmt nur das Rezept. Eine
+              „Import a recipe“: einfügen, die App nimmt nur das Rezept. Eine
               verlinkte Seite schreibt sie neu.
             </span>
           </li>
@@ -333,7 +333,7 @@ const Status = () => (
               Prüfskript gegen das echte Claude lief noch nicht
             </li>
             <li>
-              „+ New recipe“: Idee, Text oder alter Chat wird ein Vorschlag
+              „Import a recipe“: Text oder alter Chat wird ein Vorschlag
             </li>
             <li>
               Link zu einer Rezeptseite, einem TikTok oder Instagram-Beitrag

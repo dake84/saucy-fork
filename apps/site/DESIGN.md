@@ -351,7 +351,7 @@ White with a 3px ink line below, sticky. On a viewport up to 480px high (a phone
 
 - **Cookbook:** mascot and wordmark, search, language, "New recipe", "Kitchen", "Sign in" or the account button. From 1024px in one row. Below that the first row scrolls away and the search row stays. The tags are never in the bar: they are white chips on the ground color below it, scroll sideways and leave with the page.
 - **Recipe:** mascot and wordmark (hidden below 768px), "All dishes" with a back arrow, language, "New recipe" (from 640px, except between 768px and 832px, where it would break the bar), "Kitchen", "Sign in" or the account button. At least 68px high, 56px on short viewports.
-- **New recipe:** only when signed in. White on ink, no edge, opens the kitchen app where a recipe is written. Below 1200px only its plus is visible.
+- **New recipe:** only when signed in. White on ink, no edge, opens the start page of the kitchen app. Below 1200px only its plus is visible.
 - **Account button:** the person icon, without the name, which the menu shows. The chevron from 928px.
 - **On phones** (below 640px) "Kitchen" shows only its pan, the language shows its code ("EN") and sits beside the search in the cookbook. Signed in, the cookbook's wordmark gives way below 416px. Below 352px the wordmark and "All dishes" give way to the mascot and the arrow.
 - **Language:** a white, ink-outlined control with a globe, always shown: Deutsch or English, for the site and the recipes.
