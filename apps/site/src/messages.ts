@@ -38,6 +38,7 @@ const en = {
 
   language: "Language",
   kitchen: "Kitchen",
+  newRecipe: "New recipe",
   allDishes: "All dishes",
   seeAllDishes: "See all dishes",
   searchLabel: "Search dishes or ingredients",
@@ -214,6 +215,7 @@ const de: Messages = {
 
   language: "Sprache",
   kitchen: "Küche",
+  newRecipe: "Neues Rezept",
   allDishes: "Alle Gerichte",
   seeAllDishes: "Alle Gerichte ansehen",
   searchLabel: "Gerichte oder Zutaten suchen",

@@ -6,7 +6,7 @@ import { AccountMenu } from "./AccountMenu";
 import { AccountPage } from "./AccountPage";
 import { CookbookPage } from "./CookbookPage";
 import { arrange, tagLabels, tagLanguage, topTags, type Dish } from "./dishes";
-import { Back, Close, Pan, Search } from "./icons";
+import { Back, Close, Pan, Plus, Search } from "./icons";
 import { kitchenUrl } from "./kitchen";
 import { useLanguage, useText } from "./language";
 import { LanguageSelect } from "./LanguageSelect";
@@ -18,13 +18,21 @@ import { useLatest } from "./useLatest";
 const chef = `${import.meta.env.BASE_URL}sous-chef-hero.webp`;
 
 function Brand() {
+  // Signed in, a phone has one button more in the first row.
+  const signedIn = useAccount().status === "signed-in";
   return (
     <Link
       to="/"
       className="flex shrink-0 items-center gap-2.5 text-2xl leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap uppercase sm:text-[1.625rem]"
     >
       <img src={chef} alt="" width={44} height={44} className="size-11" />
-      <span className="@max-[22rem]/page:sr-only">Saucy Fork</span>
+      <span
+        className={
+          signedIn ? "@max-[26rem]/page:sr-only" : "@max-[22rem]/page:sr-only"
+        }
+      >
+        Saucy Fork
+      </span>
     </Link>
   );
 }
@@ -39,6 +47,23 @@ function KitchenLink() {
       <Pan className="size-5.5" />
       <span className="whitespace-nowrap @max-[40rem]/page:sr-only">
         {t.kitchen}
+      </span>
+    </a>
+  );
+}
+
+/** Only for an account: the kitchen writes no recipe without one. */
+function NewRecipeLink({ className = "" }: { className?: string }) {
+  const t = useText();
+  if (useAccount().status !== "signed-in") return null;
+  return (
+    <a
+      href={`${kitchenUrl}?write`}
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border-3 border-ink bg-ink px-2 text-lg leading-none font-extrabold text-white hover:bg-white hover:text-ink ${className}`}
+    >
+      <Plus className="size-5.5" />
+      <span className="whitespace-nowrap @max-[75rem]/page:sr-only">
+        {t.newRecipe}
       </span>
     </a>
   );
@@ -81,13 +106,10 @@ function Tags({
   dishes,
   search,
   tag,
-  onPaper = false,
 }: {
   dishes: Dish[];
   search: string;
   tag: string;
-  /** Below the bar, on the ground color, instead of inside it. */
-  onPaper?: boolean;
 }) {
   const t = useText();
   const language = useLanguage();
@@ -102,7 +124,7 @@ function Tags({
       aria-label={t.filterByTag}
       // A row that scrolls clips what reaches out of it: the padding holds the
       // focus ring (3px wide, 3px off the tag).
-      className={`flex gap-2 ${onPaper ? "-mx-gutter -my-0.5 scroll-px-gutter overflow-x-auto px-gutter py-1.5 [scrollbar-width:none]" : "flex-wrap py-1"}`}
+      className="-mx-gutter -my-0.5 flex scroll-px-gutter gap-2 overflow-x-auto px-gutter py-1.5 [scrollbar-width:none]"
     >
       {["", ...shown].map((name) => (
         <button
@@ -112,7 +134,7 @@ function Tags({
             name === tag
               ? // Forced colors drop the background, so a frame marks it too.
                 "bg-chilli text-white forced-colors:border-3 forced-colors:px-[0.6875rem]"
-              : `${onPaper ? "bg-white" : "bg-ground"} text-soft hover:bg-rule hover:text-ink`
+              : "bg-white text-soft hover:bg-rule hover:text-ink"
           }`}
           onClick={() => filterCookbook(search, name)}
           // Focus alone leaves a tag that is half outside the row where it is.
@@ -144,42 +166,29 @@ const inner = "mx-auto w-full max-w-[90rem] px-gutter md:px-8 lg:px-12";
 /** As wide as the recipe below it. */
 const narrow = "mx-auto w-full max-w-[76rem] px-gutter md:px-8 lg:px-12";
 
-function CookbookBar({
-  dishes,
-  search,
-  tag,
-}: {
-  dishes: Dish[];
-  search: string;
-  tag: string;
-}) {
+function CookbookBar({ search, tag }: { search: string; tag: string }) {
   // Where the bar has two rows, only the one with the search stays in view.
   // Where large text leaves no room for it, the whole bar scrolls away.
   return (
     <header
-      className={`${bar} -top-[3.625rem] @min-[18rem]/page:sticky @min-[88rem]/page:top-0`}
+      className={`${bar} -top-[3.625rem] @min-[18rem]/page:sticky @min-[64rem]/page:top-0`}
     >
       <div
-        className={`${inner} flex flex-wrap items-center gap-x-5 pb-2.5 short:pb-1.5 @min-[88rem]/page:flex-nowrap @min-[88rem]/page:py-3`}
+        className={`${inner} flex flex-wrap items-center gap-x-5 @max-[64rem]/page:pb-2.5 short:@max-[64rem]/page:pb-1.5 @min-[64rem]/page:flex-nowrap @min-[64rem]/page:py-3 short:@min-[64rem]/page:py-1.5`}
       >
-        <div className="flex min-h-16 w-full flex-wrap items-center gap-2.5 @min-[40rem]/page:gap-3 @min-[88rem]/page:contents">
-          <h1 className="contents">
-            <Brand />
-          </h1>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 @min-[40rem]/page:gap-3 @min-[88rem]/page:order-last">
-            <LanguageSelect className="@max-[40rem]/page:hidden" />
-            <KitchenLink />
-            <AccountMenu />
-          </div>
+        <h1 className="contents">
+          <Brand />
+        </h1>
+        {/* Before the buttons, as one row shows it; two rows put it below. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[64rem]/page:order-last @max-[64rem]/page:w-full @min-[64rem]/page:max-w-md @min-[64rem]/page:flex-1">
+          <SearchField search={search} tag={tag} />
+          <LanguageSelect className="h-12 short:h-11 @min-[40rem]/page:hidden" />
         </div>
-        <div className="flex min-w-0 flex-1 items-center gap-x-5">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 @min-[48rem]/page:max-w-md">
-            <SearchField search={search} tag={tag} />
-            <LanguageSelect className="h-12 short:h-11 @min-[40rem]/page:hidden" />
-          </div>
-          <div className="min-w-0 @max-[48rem]/page:hidden">
-            <Tags dishes={dishes} search={search} tag={tag} />
-          </div>
+        <div className="ml-auto flex min-h-16 flex-wrap items-center justify-end gap-2 @min-[40rem]/page:gap-3 @min-[64rem]/page:min-h-0">
+          <LanguageSelect className="@max-[40rem]/page:hidden" />
+          <NewRecipeLink />
+          <KitchenLink />
+          <AccountMenu />
         </div>
       </div>
     </header>
@@ -205,6 +214,7 @@ function RecipeBar() {
         </Link>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2 @min-[40rem]/page:gap-3">
           <LanguageSelect />
+          <NewRecipeLink className="@max-[40rem]/page:hidden @min-[48rem]/page:@max-[52rem]/page:hidden" />
           <KitchenLink />
           <AccountMenu />
         </div>
@@ -324,11 +334,7 @@ export default function App() {
   return (
     <div className="@container/page flex min-h-dvh flex-col">
       {page.name === "cookbook" ? (
-        <CookbookBar
-          dishes={published ?? []}
-          search={page.search}
-          tag={page.tag}
-        />
+        <CookbookBar search={page.search} tag={page.tag} />
       ) : (
         <RecipeBar />
       )}
@@ -340,12 +346,11 @@ export default function App() {
             data-page-start
             tabIndex={-1}
           >
-            <div className="-mt-2 mb-4 @min-[48rem]/page:hidden">
+            <div className="-mt-2 mb-4">
               <Tags
                 dishes={published ?? []}
                 search={page.search}
                 tag={page.tag}
-                onPaper
               />
             </div>
             <CookbookPage

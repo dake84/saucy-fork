@@ -55,9 +55,6 @@ export function AccountMenu() {
         onClick={() => setOpen(!open)}
       >
         <Person className="size-5.5" />
-        <span className="max-w-40 truncate @max-[58rem]/page:hidden" lang="">
-          {name}
-        </span>
         <Down className="size-4 @max-[58rem]/page:hidden" />
       </button>
       {open && (

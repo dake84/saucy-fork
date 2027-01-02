@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-30T20:21:47.243Z",
+  "generatedAt": "2027-01-02T14:50:01.000Z",
   "title": "Design System: Saucy Fork Kitchen",
   "extensions": {
     "colorMeta": {
@@ -291,11 +291,18 @@
       "description": "Sits on the edge between two regions when content continues below.",
       "html": "<div class=\"ds-edge\"><button class=\"ds-cue\" aria-label=\"Scroll down\"><svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 9l7 7 7-7\"/></svg></button></div>",
       "css": ".ds-edge { position: relative; height: 32px; } .ds-edge::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; background: var(--color-ink); translate: 0 -50%; } .ds-cue { position: absolute; left: 50%; top: 0; display: grid; place-items: center; width: 64px; height: 32px; padding: 0; color: #fff; background: var(--color-ink); border: 0; border-radius: 999px; translate: -50% 0; cursor: pointer; } .ds-cue:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Path",
+      "kind": "nav",
+      "description": "One chip per message; the current one is filled, earlier ones lead back, other attempts are dashed. Shown on the ground.",
+      "html": "<nav class=\"ds-path\" aria-label=\"Your way here\"><ol class=\"ds-path-row\"><li><button class=\"ds-chip\">Tofu noodles</button></li><li class=\"ds-chip-item\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 5l7 7-7 7\"/></svg><span class=\"ds-chip ds-chip-current\" aria-current=\"step\">Spicier</span></li></ol><div class=\"ds-path-row ds-path-others\"><span class=\"ds-path-lead\">Also tried:</span><button class=\"ds-chip ds-chip-other\">Without tofu</button></div></nav>",
+      "css": ".ds-path { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; font-size: 1.125rem; font-weight: 700; color: var(--color-ink); } .ds-path-row { display: flex; align-items: center; gap: 4px; margin: 0; padding: 4px; list-style: none; overflow-x: auto; scrollbar-width: none; } .ds-path-others { gap: 8px; } .ds-path-lead { flex-shrink: 0; } .ds-chip-item { display: flex; flex-shrink: 0; align-items: center; gap: 4px; } .ds-chip { display: block; flex-shrink: 0; min-height: 48px; max-width: 14rem; padding: 0 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit; color: var(--color-ink); background: #fff; border: 2px solid var(--color-ink); border-radius: 12px; cursor: pointer; } .ds-chip-current { line-height: 44px; color: #fff; background: var(--color-ink); cursor: default; } .ds-chip-other { border-style: dashed; } .ds-chip:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
     }
   ],
   "narrative": {
     "northStar": "The Live Noodle Packet",
-    "overview": "The recipe looks like the cooking instructions on a noodle packet: a chilli red field, white boxes with thick black outlines, ruled amounts, one heavy condensed sans. The conversation is live on top of that print. A change lands as a yellow sticker on the words it changes, and the old words stay readable, struck through.\n\nThe screen is read from about 1 m away with busy hands. So text is large, controls are tall, and each state has a word or a shape as well as a color.\n\n**Scope.** This file is derived from cook mode, the first surface built. Entries marked *Cook mode only* are not defaults for other surfaces. Everything else is shared by the whole kitchen app.",
+    "overview": "The recipe looks like the cooking instructions on a noodle packet: a chilli red field, white boxes with thick black outlines, ruled amounts, one heavy condensed sans. The conversation is live on top of that print. A change lands as a yellow sticker on the words it changes, and the old words stay readable, struck through.\n\nThe screen is read from about 1 m away with busy hands. So text is large, controls are tall, and each state has a word or a shape as well as a color.\n\n**Scope.** This file is derived from cook mode, the start page, the suggestion and the recipe page. Entries marked _Cook mode only_ are not defaults for other surfaces. The suggestion borrows cook mode's dock, conversation and compact timers. Everything else is shared by the whole kitchen app.",
     "keyCharacteristics": [
       "Chilli red header fields, with white boxes overlapping their lower edge",
       "3px black outlines and a solid, unblurred offset edge",
@@ -316,7 +323,7 @@
       },
       {
         "name": "The One Metre Rule",
-        "body": "In cook mode the step text never goes below 1.5rem. Across the app no text is smaller than 1.125rem.",
+        "body": "In cook mode and on the recipe page the step text never goes below 1.5rem. Across the app no text is smaller than 1.125rem.",
         "section": "typography"
       },
       {
@@ -361,6 +368,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "18d5c54d835b3a5e3a46623ce151bbcfc58f78072b844b47eec161cdac8958f3"
+    "digest": "1d79f848460ca88ba397e7aa883e932b13612b1e4e3b8be14c5c35653da5fd64"
   }
 }

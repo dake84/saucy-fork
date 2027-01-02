@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-30T21:27:18.570Z",
+  "generatedAt": "2027-01-02T14:50:03.000Z",
   "title": "Design System: Saucy Fork Recipe Site",
   "extensions": {
     "colorMeta": {
@@ -213,8 +213,16 @@
     ],
     "breakpoints": [
       {
-        "name": "kitchen-label",
-        "value": "23rem"
+        "name": "bar-sticky",
+        "value": "18rem"
+      },
+      {
+        "name": "wordmark",
+        "value": "22rem"
+      },
+      {
+        "name": "wordmark-signed-in",
+        "value": "26rem"
       },
       {
         "name": "sm",
@@ -229,6 +237,14 @@
         "value": "48rem"
       },
       {
+        "name": "new-recipe-recipe-bar",
+        "value": "52rem"
+      },
+      {
+        "name": "account-chevron",
+        "value": "58rem"
+      },
+      {
         "name": "lg",
         "value": "64rem"
       },
@@ -237,8 +253,8 @@
         "value": "66rem"
       },
       {
-        "name": "xl",
-        "value": "80rem"
+        "name": "new-recipe-label",
+        "value": "75rem"
       }
     ]
   },
@@ -276,6 +292,13 @@
       "css": ".ds-kitchen { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; font-size: 1.125rem; font-weight: 800; line-height: 1; color: var(--color-ink); background: var(--color-yolk); border: 3px solid var(--color-ink); border-radius: 12px; text-decoration: none; } .ds-kitchen:hover, .ds-kitchen:active { color: var(--color-yolk); background: var(--color-ink); } .ds-kitchen:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
     },
     {
+      "name": "Signed-in Bar Actions",
+      "kind": "nav",
+      "description": "Top bar for an account: \"New recipe\" (plus only below 1200px) and the account button without the name (chevron from 928px).",
+      "html": "<div class=\"ds-actions\"><a class=\"ds-new-recipe\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><path d=\"M12 5v14M5 12h14\"/></svg><span class=\"ds-new-recipe-label\">New recipe</span></a><button class=\"ds-account\" aria-expanded=\"false\" aria-label=\"Account\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6\"/></svg><span class=\"ds-account-chevron\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" style=\"flex-shrink:0\"><path d=\"M5 9l7 7 7-7\"/></svg></span></button></div>",
+      "css": ".ds-actions { display: flex; align-items: center; gap: 12px; font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; } .ds-new-recipe, .ds-account { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; font: inherit; font-size: 1.125rem; font-weight: 800; line-height: 1; border: 3px solid var(--color-ink); border-radius: 12px; cursor: pointer; } .ds-new-recipe { gap: 8px; padding: 0 8px; color: #fff; background: var(--color-ink); text-decoration: none; white-space: nowrap; } .ds-new-recipe:hover, .ds-new-recipe:active { color: var(--color-ink); background: #fff; } .ds-account { gap: 6px; padding: 0 10px; color: var(--color-ink); background: #fff; } .ds-account:hover, .ds-account:active { background: var(--color-ground); } .ds-account-chevron { display: flex; } .ds-new-recipe:focus-visible, .ds-account:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+    },
+    {
       "name": "Search Field",
       "kind": "input",
       "refersTo": "field",
@@ -287,9 +310,9 @@
       "name": "Tag Filters",
       "kind": "chip",
       "refersTo": "tag-filter",
-      "description": "One selected tag, the others quiet.",
+      "description": "Below the bar, on the ground color: one selected tag, the others white. The row scrolls sideways.",
       "html": "<div class=\"ds-tags\" role=\"group\" aria-label=\"Filter by tag\"><button class=\"ds-tag\" aria-pressed=\"true\">All</button><button class=\"ds-tag\" aria-pressed=\"false\">Soup</button><button class=\"ds-tag\" aria-pressed=\"false\">Oven</button></div>",
-      "css": ".ds-tags { display: flex; flex-wrap: wrap; gap: 8px; } .ds-tag { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; min-height: 44px; padding: 0 14px; font-size: 1.125rem; font-weight: 700; color: var(--color-soft); background: var(--color-ground); border: 0; border-radius: 8px; cursor: pointer; } .ds-tag:hover, .ds-tag:active { color: var(--color-ink); background: var(--color-rule); } .ds-tag[aria-pressed=\"true\"] { color: #fff; background: var(--color-chilli); } .ds-tag:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
+      "css": ".ds-tags { display: flex; gap: 8px; overflow-x: auto; padding: 6px 20px; scroll-padding-inline: 20px; scrollbar-width: none; background: var(--color-ground); } .ds-tag { flex-shrink: 0; } .ds-tag { font-family: \"Encode Sans Condensed\", \"Arial Narrow\", sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; min-height: 44px; padding: 0 14px; font-size: 1.125rem; font-weight: 700; color: var(--color-soft); background: #fff; border: 0; border-radius: 8px; cursor: pointer; } .ds-tag:hover, .ds-tag:active { color: var(--color-ink); background: var(--color-rule); } .ds-tag[aria-pressed=\"true\"] { color: #fff; background: var(--color-chilli); } .ds-tag:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }"
     },
     {
       "name": "Dish Tile",
@@ -366,7 +389,7 @@
       "Do use the ingredient poster when there is no photo.",
       "Do label every generated picture \"AI image\".",
       "Do size titles by their longest word, and test them with long compounds and hyphenated names.",
-      "Do set `lang` on recipe text and `lang=\"en\"` on interface text inside it.",
+      "Do set `lang` on recipe text, and the site's `lang` on its own words inside it.",
       "Do put `.on-chilli` on a chilli area with controls, so the focus outline is white.",
       "Do keep text at 1.125rem or larger; 1rem only for bold marks, pills and the image label.",
       "Do give every new animation a reduced-motion version.",
@@ -384,6 +407,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "3f62e461b8e40413e9a51ed243e12d27b8429360eb37f9d4e0a4be5d407ba502"
+    "digest": "b9038d2e1535d1d1ab81747d1ba502199fe81415e58952fd1e3ba00676772b36"
   }
 }

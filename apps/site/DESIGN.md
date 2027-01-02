@@ -117,7 +117,7 @@ components:
     rounded: "{rounded.box}"
     padding: "12px 14px"
   tag-filter:
-    backgroundColor: "{colors.ground}"
+    backgroundColor: "{colors.white}"
     textColor: "{colors.soft}"
     rounded: "{rounded.row}"
     height: "44px"
@@ -349,10 +349,11 @@ Printed blocks, as in the kitchen. All use `printed-button`: 3px outline, 12px r
 
 White with a 3px ink line below, sticky. On a viewport up to 480px high (a phone held sideways) the bar and the search field are slimmer.
 
-- **Cookbook:** mascot and wordmark, search, tags, language, "Kitchen", "Sign in" or "Sign out". From 1408px in one row. Below that the first row scrolls away and the rest stays. Below 768px only the search row stays; the tags are white chips on the ground color below the bar, scroll sideways and leave with the page.
-- **Recipe:** mascot and wordmark (hidden below 768px), "All dishes" with a back arrow, language, "Kitchen", "Sign in" or "Sign out". At least 68px high, 56px on short viewports.
-- **Account name:** shown on the account button from 928px; below that only the person icon.
-- **On phones** (below 640px) "Kitchen" shows only its pan, the language shows its code ("EN") and sits beside the search in the cookbook. Below 352px the wordmark and "All dishes" give way to the mascot and the arrow.
+- **Cookbook:** mascot and wordmark, search, language, "New recipe", "Kitchen", "Sign in" or the account button. From 1024px in one row. Below that the first row scrolls away and the search row stays. The tags are never in the bar: they are white chips on the ground color below it, scroll sideways and leave with the page.
+- **Recipe:** mascot and wordmark (hidden below 768px), "All dishes" with a back arrow, language, "New recipe" (from 640px, except between 768px and 832px, where it would break the bar), "Kitchen", "Sign in" or the account button. At least 68px high, 56px on short viewports.
+- **New recipe:** only when signed in. White on ink, no edge, opens the kitchen app where a recipe is written. Below 1200px only its plus is visible.
+- **Account button:** the person icon, without the name, which the menu shows. The chevron from 928px.
+- **On phones** (below 640px) "Kitchen" shows only its pan, the language shows its code ("EN") and sits beside the search in the cookbook. Signed in, the cookbook's wordmark gives way below 416px. Below 352px the wordmark and "All dishes" give way to the mascot and the arrow.
 - **Language:** a white, ink-outlined control with a globe, always shown: Deutsch or English, for the site and the recipes.
 - **Words.** Names in quotes on this page are the English ones; `src/messages.ts` holds both languages.
 - **Account link:** plain bold text at the far right. Absent while accounts are not configured.
@@ -361,7 +362,7 @@ White with a 3px ink line below, sticky. On a viewport up to 480px high (a phone
 ### Search and Tag Filters
 
 - **Search:** a 48px field (44px on short viewports) with the search icon inside at the left and a clear button at the right. It filters while typing.
-- **Tags:** "All" and up to five tags, the most used first. A tag chosen elsewhere takes the first place. Selected is white on chilli; the others are soft ink on ground, and on white below 768px, where they sit on the ground color below the bar.
+- **Tags:** "All" and up to five tags, the most used first. A tag chosen elsewhere takes the first place. Selected is white on chilli; the others are soft ink on white, on the ground color below the bar.
 - A line above the grid says how many dishes are left, with "Show all".
 
 ### Tile

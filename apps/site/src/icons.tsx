@@ -41,6 +41,7 @@ export const Search = icon(
     <path d="M15.5 15.5L21 21" />
   </>,
 );
+export const Plus = icon(<path d="M12 5v14M5 12h14" />);
 export const Close = icon(<path d="M5 5l14 14M19 5L5 19" />);
 export const CopyLink = icon(
   <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />,
