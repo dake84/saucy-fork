@@ -43,17 +43,19 @@ export interface PhotoIngredient {
   amount?: string;
 }
 
+export type PhotoPromptMode = "transparent" | "chromakey" | "backdrop";
+
 export interface ProductPhotoPromptInput {
   title?: string;
   ingredients: PhotoIngredient[];
   ground: PhotoGround;
   hasUserPhoto: boolean;
   /**
-   * When true, asks the image model for an isolated dish+vessel on a fully
-   * transparent background (no backdrop or cast shadow), so the server renders
-   * the studio backdrop color, lighting gradient, and cast shadow consistently.
+   * - `"transparent"`: isolated dish+vessel on transparent background (GPT Image).
+   * - `"chromakey"`: isolated dish+vessel on flat solid #00D4FF cyan (Nano Banana).
+   * - `"backdrop"`: full painted Saucy Fork studio backdrop (default).
    */
-  transparent?: boolean;
+  mode?: PhotoPromptMode;
 }
 
 export const ALLOWED_IMAGE_MIME_TYPES = new Set([
@@ -96,42 +98,57 @@ function formatIngredients(ingredients: PhotoIngredient[]): string {
  * - With a user photo: preserves the user's real cooked dish from the attached reference
  *   image and restyles the environment, lighting, framing, and backdrop into the exact
  *   Saucy Fork studio look.
- * - With `transparent: true`: isolates the dish and its vessel on a fully transparent
- *   background (no table, props, or cast shadow) so the server can composite the exact
- *   Saucy Fork backdrop and directional shadow consistently.
+ * - With `mode: "transparent"` or `"chromakey"`: isolates the dish and its vessel
+ *   (no table, props, or cast shadow) so the server renders a consistent studio shadow
+ *   into a transparent WebP and the site applies the colored studio backdrop in CSS.
  */
 export function buildDishPhotoPrompt({
   title,
   ingredients,
   ground,
   hasUserPhoto,
-  transparent = false,
+  mode = "backdrop",
 }: ProductPhotoPromptInput): string {
   const { backdrop, vesselHint } = GROUND_DESCRIPTIONS[ground];
   const cleanTitle = title?.trim();
   const ingredientList = formatIngredients(ingredients);
 
-  const styleBlock = transparent
-    ? [
-        "Unified Saucy Fork studio style (CRITICAL):",
-        "- Authentic commercial editorial food photography shot on a full-frame camera with an 85mm lens, crisp focus, rich natural colors, mouth-watering realism (NOT CGI, NOT plastic, NOT illustration).",
-        "- Hard, directional sunlit editorial studio lighting from the top-left illuminating the food and the vessel (brighter top-left rim, natural shading along the lower-right outer side of the vessel).",
-        "- Camera angle: consistent 3/4 overhead 45-degree editorial angle showing both the outer side/depth of the vessel and the finished dish inside.",
-        "- Framing: the ENTIRE vessel (including any skillet handle, rims, and full base) must fit comfortably inside the 1:1 square frame with generous empty transparent margin on all four sides (never cropped at the edges).",
-        "- Background (CRITICAL): completely transparent background everywhere outside the single vessel. NO cast shadow on the background, NO table surface, NO horizon line, NO loose crumbs, NO utensils, napkins, or props outside the vessel.",
-        `- Vessel & styling: serve in ${vesselHint}, with natural authentic homemade-at-its-best textures (glistening sauces, golden sear, fresh herbs).`,
-        "- NO text, NO logos, NO watermarks, NO borders, NO frames.",
-      ].join("\n")
-    : [
-        "Unified Saucy Fork studio style (CRITICAL):",
-        "- Authentic commercial editorial food photography shot on a full-frame camera with an 85mm lens, crisp focus, rich natural colors, mouth-watering realism (NOT CGI, NOT plastic, NOT illustration).",
-        "- Hard, directional sunlit editorial studio lighting from the top-left casting crisp, punchy graphic shadows down and to the right (modern cookbook aesthetic like Mob Kitchen / Bon Appétit).",
-        "- Camera angle: consistent 3/4 overhead 45-degree editorial angle.",
-        "- Composition: centered hero dish with generous clean colored margin around the vessel so it crops cleanly into both 1:1 square and 4:3/16:9 frames.",
-        `- Backdrop: solid matte seamless ${backdrop} studio surface.`,
-        `- Vessel & styling: serve in ${vesselHint}, with natural authentic homemade-at-its-best textures (glistening sauces, golden sear, fresh herbs, subtle crumbs or utensils resting naturally).`,
-        "- NO text, NO logos, NO watermarks, NO borders, NO frames.",
-      ].join("\n");
+  const cameraLine =
+    "- Camera angle: high three-quarter angle (~55-60 degrees above the table, viewed slightly diagonally from the front-side) shot with an 85mm telephoto lens so bowls and plates keep natural, undistorted round proportions (NOT low front-on, NOT wide-angle distortion).";
+
+  const styleBlock =
+    mode === "transparent"
+      ? [
+          "Unified Saucy Fork studio style (CRITICAL):",
+          "- Authentic commercial editorial food photography shot on a full-frame camera with an 85mm lens, crisp focus, rich natural colors, mouth-watering realism (NOT CGI, NOT plastic, NOT illustration).",
+          "- Soft directional overhead studio lighting from the top-left illuminating the food and the vessel (brighter top-left rim, gentle natural shading along the lower-right side of the vessel).",
+          cameraLine,
+          "- Framing: the ENTIRE vessel (including any skillet handle, rims, and full base) must fit comfortably inside the 1:1 square frame with generous empty transparent margin on all four sides (never cropped at the edges).",
+          "- Background (CRITICAL): completely transparent background everywhere outside the single vessel. NO cast shadow on the background, NO table surface, NO horizon line, NO loose crumbs, NO utensils, napkins, or props outside the vessel.",
+          `- Vessel & styling: serve in ${vesselHint}, with natural authentic homemade-at-its-best textures (glistening sauces, golden sear, fresh herbs).`,
+          "- NO text, NO logos, NO watermarks, NO borders, NO frames.",
+        ].join("\n")
+      : mode === "chromakey"
+        ? [
+            "Unified Saucy Fork studio style (CRITICAL):",
+            "- Authentic commercial editorial food photography shot on a full-frame camera with an 85mm lens, crisp focus, rich natural colors, mouth-watering realism (NOT CGI, NOT plastic, NOT illustration).",
+            "- Soft directional overhead studio lighting from the top-left illuminating the food and the vessel (brighter top-left rim, gentle natural shading along the lower-right side of the vessel).",
+            cameraLine,
+            "- Framing: the ENTIRE vessel (including any skillet handle, rims, and full base) must fit comfortably inside the 1:1 square frame with generous empty margin on all four sides (never cropped at the edges).",
+            "- Background (CRITICAL): completely flat, uniform, shadowless solid bright cyan chroma-key color (#00D4FF) everywhere outside the single vessel. NO cast shadow on the cyan background, NO gradients, NO table surface, NO horizon line, NO loose crumbs, NO utensils, napkins, or props outside the vessel.",
+            `- Vessel & styling: serve in ${vesselHint}, with natural authentic homemade-at-its-best textures (glistening sauces, golden sear, fresh herbs).`,
+            "- NO text, NO logos, NO watermarks, NO borders, NO frames.",
+          ].join("\n")
+        : [
+            "Unified Saucy Fork studio style (CRITICAL):",
+            "- Authentic commercial editorial food photography shot on a full-frame camera with an 85mm lens, crisp focus, rich natural colors, mouth-watering realism (NOT CGI, NOT plastic, NOT illustration).",
+            "- Hard, directional sunlit editorial studio lighting from the top-left casting crisp, punchy graphic shadows down and to the right (modern cookbook aesthetic like Mob Kitchen / Bon Appétit).",
+            cameraLine,
+            "- Composition: centered hero dish with generous clean colored margin around the vessel so it crops cleanly into both 1:1 square and 4:3/16:9 frames.",
+            `- Backdrop: solid matte seamless ${backdrop} studio surface.`,
+            `- Vessel & styling: serve in ${vesselHint}, with natural authentic homemade-at-its-best textures (glistening sauces, golden sear, fresh herbs, subtle crumbs or utensils resting naturally).`,
+            "- NO text, NO logos, NO watermarks, NO borders, NO frames.",
+          ].join("\n");
 
   const dishContext = [
     cleanTitle ? `Dish name: "${cleanTitle}".` : null,

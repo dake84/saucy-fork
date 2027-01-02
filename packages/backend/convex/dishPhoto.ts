@@ -356,10 +356,10 @@ async function makePhoto(
     ingredients,
     ground: chosenGround,
     hasUserPhoto: usedSourcePhoto,
-    transparent: true,
+    mode: "transparent",
   });
   let image: Blob;
-  let needsBackdrop = true;
+  let chromaKey = false;
   try {
     image = await generateWithGptImage(
       ctx,
@@ -371,13 +371,13 @@ async function makePhoto(
     if (!premium) throw error;
     console.error(error);
     await reportError(error, "dishPhoto:gptImage");
-    needsBackdrop = false;
+    chromaKey = true;
     const fallbackPrompt = buildDishPhotoPrompt({
       title,
       ingredients,
       ground: chosenGround,
       hasUserPhoto: usedSourcePhoto,
-      transparent: false,
+      mode: "chromakey",
     });
     image = await generateWithNanoBanana(tregToken, fallbackPrompt, source);
   }
@@ -390,7 +390,7 @@ async function makePhoto(
     imageId,
     ...(sourceImageId ? { sourceId: sourceImageId } : {}),
     isAi: true,
-    ...(needsBackdrop ? { ground: chosenGround } : {}),
+    ...(chromaKey ? { chromaKey } : {}),
     ...(onlyIfNone ? { onlyIfNone } : {}),
   });
 

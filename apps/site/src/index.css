@@ -184,6 +184,47 @@
   .photo {
     --cap: 3rem;
   }
+
+  /* Sunlit seamless studio surfaces behind transparent AI dish WebPs. */
+  .studio-yolk {
+    background:
+      radial-gradient(
+        circle at 20% 15%,
+        rgb(255 255 255 / 0.14),
+        rgb(0 0 0 / 0.06) 78%
+      ),
+      linear-gradient(135deg, #ffd452 0%, var(--color-yolk) 50%, #e5a60d 100%);
+  }
+
+  .studio-chilli {
+    background:
+      radial-gradient(
+        circle at 20% 15%,
+        rgb(255 255 255 / 0.13),
+        rgb(0 0 0 / 0.07) 78%
+      ),
+      linear-gradient(
+        135deg,
+        #dc2e30 0%,
+        var(--color-chilli) 50%,
+        #9e1113 100%
+      );
+  }
+
+  .studio-white {
+    background:
+      radial-gradient(
+        circle at 20% 15%,
+        rgb(255 255 255 / 0.22),
+        rgb(0 0 0 / 0.05) 78%
+      ),
+      linear-gradient(
+        135deg,
+        #fbfaf8 0%,
+        var(--color-ground) 50%,
+        #e0ddd6 100%
+      );
+  }
 }
 
 .poster {

@@ -1,6 +1,5 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v, type GenericValidator } from "convex/values";
-import { photoGroundValidator } from "./dishPhotoPrompt";
 import type { LiveField } from "./liveMerge";
 
 export const ingredientCategoryValidator = v.union(
@@ -212,11 +211,6 @@ export default defineSchema({
     imageIsAi: v.optional(v.boolean()),
     /** AI made it from a photo of the cook that is not here. See recipeCopy.ts. */
     imageIsAiEdit: v.optional(v.boolean()),
-    /**
-     * Studio backdrop color rendered on the server around a transparent AI
-     * cutout. Kept so variants can be re-rendered from the raw cutout later.
-     */
-    imageGround: v.optional(photoGroundValidator),
     /** The id of the recipe in the deployment it was first written in. */
     copiedFrom: v.optional(v.string()),
     /** Names the source's file the photo was copied from. Gone with a new one. */

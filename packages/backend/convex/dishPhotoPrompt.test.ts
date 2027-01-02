@@ -20,7 +20,7 @@ describe("dishPhotoPrompt", () => {
     });
 
     expect(prompt).toContain("EGG YOLK YELLOW (#ffc629)");
-    expect(prompt).toContain("45-degree");
+    expect(prompt).toContain("55-60 degrees");
     expect(prompt).toContain("Protein-Waffeln");
     expect(prompt).toContain("3 Stück Eier, 250 g Skyr, 100 g Haferflocken");
     expect(prompt).toContain("NO text, NO logos, NO watermarks");
@@ -41,20 +41,33 @@ describe("dishPhotoPrompt", () => {
     expect(prompt).toContain("Rindfleisch, Räuchertofu");
   });
 
-  it("builds a transparent cutout prompt for server-side studio compositing", () => {
-    const prompt = buildDishPhotoPrompt({
+  it("builds a transparent cutout prompt for GPT Image and a cyan chroma-key prompt for Nano Banana", () => {
+    const transparent = buildDishPhotoPrompt({
       title: "Shakshuka",
       ingredients: [{ name: "Tomaten" }, { name: "Eier", amount: "3" }],
       ground: "yolk",
       hasUserPhoto: false,
-      transparent: true,
+      mode: "transparent",
     });
 
-    expect(prompt).toContain("45-degree");
-    expect(prompt).toContain("completely transparent background");
-    expect(prompt).toContain("NO cast shadow on the background");
-    expect(prompt).not.toContain("EGG YOLK YELLOW (#ffc629)");
-    expect(prompt).toContain("Shakshuka");
+    expect(transparent).toContain("55-60 degrees");
+    expect(transparent).toContain("completely transparent background");
+    expect(transparent).toContain("NO cast shadow on the background");
+    expect(transparent).not.toContain("EGG YOLK YELLOW (#ffc629)");
+    expect(transparent).toContain("Shakshuka");
+
+    const chromakey = buildDishPhotoPrompt({
+      title: "Shakshuka",
+      ingredients: [{ name: "Tomaten" }, { name: "Eier", amount: "3" }],
+      ground: "yolk",
+      hasUserPhoto: false,
+      mode: "chromakey",
+    });
+
+    expect(chromakey).toContain("55-60 degrees");
+    expect(chromakey).toContain("#00D4FF");
+    expect(chromakey).toContain("NO cast shadow on the cyan background");
+    expect(chromakey).not.toContain("EGG YOLK YELLOW (#ffc629)");
   });
 
   it("picks a deterministic Saucy Fork ground from a seed", () => {

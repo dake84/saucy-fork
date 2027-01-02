@@ -11,9 +11,16 @@ export type Rating = Dish["rating"];
 const grounds = ["yolk", "chilli", "ink", "white"] as const;
 export type Ground = (typeof grounds)[number];
 
-/** The color behind a photo. In the full cookbook, tiles in a row differ. */
+/** The color behind a text poster. In the full cookbook, tiles in a row differ. */
 export const groundAt = (index: number): Ground =>
   grounds[Math.max(0, index) % grounds.length];
+
+const photoGrounds = ["yolk", "chilli", "white"] as const;
+export type PhotoGround = (typeof photoGrounds)[number];
+
+/** The sunlit studio color behind a dish photo: alternates without black. */
+export const photoGroundAt = (index: number): PhotoGround =>
+  photoGrounds[Math.max(0, index) % photoGrounds.length];
 
 /** The most forked dish leads, the others follow with the newest first. */
 export function arrange(dishes: Dish[]): Dish[] {

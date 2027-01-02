@@ -7,9 +7,11 @@ import { DishPhoto } from "./DishPhoto";
 import {
   groundAt,
   leadingIngredients,
+  photoGroundAt,
   tagLanguage,
   type Dish,
   type Ground,
+  type PhotoGround,
   type Recipe,
   type Version,
 } from "./dishes";
@@ -86,11 +88,13 @@ function RecipeHeader({
   heading,
   recipe,
   ground,
+  photoGround,
   lang,
 }: {
   heading: Heading;
   recipe: Recipe | undefined;
   ground: Ground;
+  photoGround: PhotoGround;
   lang: string;
 }) {
   const t = useText();
@@ -217,6 +221,7 @@ function RecipeHeader({
           image={heading.image}
           ingredients={heading.firstIngredients}
           ground={ground}
+          photoGround={photoGround}
           alt={title}
           lang={lang}
           sizes="(width >= 64rem) 27rem, (width >= 48rem) 20rem, calc(100vw - 2.875rem)"
@@ -522,12 +527,14 @@ export function RecipePage({
     );
   // Chilli would vanish in the header.
   const ground = groundAt(at);
+  const photoGround = photoGroundAt(at);
   return (
     <article>
       <RecipeHeader
         heading={heading}
         recipe={recipe}
         ground={ground === "chilli" ? "yolk" : ground}
+        photoGround={photoGround === "chilli" ? "yolk" : photoGround}
         lang={lang}
       />
       <div

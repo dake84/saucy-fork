@@ -5,6 +5,7 @@ import {
   arrange,
   findDishes,
   groundAt,
+  photoGroundAt,
   tagLabels,
   tagLanguage,
   wideTiles,
@@ -94,12 +95,15 @@ function ForkPills({ forks, lang }: { forks: Version[]; lang: string }) {
 function Tile({
   dish,
   index,
+  position,
   wide,
   moves,
   first,
 }: {
   dish: Dish;
   index: number;
+  /** Visible slot in the current grid, so adjacent photos never share a ground. */
+  position: number;
   wide: boolean;
   moves: boolean;
   /** Has the first photo on the page. */
@@ -119,6 +123,7 @@ function Tile({
         image={dish.image}
         ingredients={dish.firstIngredients}
         ground={groundAt(index)}
+        photoGround={photoGroundAt(position)}
         sizes={wide ? photoSizes.wide : photoSizes.narrow}
         eager={index < 3}
         priority={first}
@@ -286,11 +291,12 @@ export function CookbookPage({
         </section>
       ) : (
         <div className="bento">
-          {found.map((dish) => (
+          {found.map((dish, position) => (
             <Tile
               key={dish._id}
               dish={dish}
               index={all.indexOf(dish)}
+              position={position}
               wide={wide.has(dish)}
               moves={opened === dish._id}
               first={dish === firstPhoto}

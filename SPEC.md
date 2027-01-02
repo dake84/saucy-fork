@@ -62,17 +62,19 @@ Nicht in v1: Slots und Diff-Ansicht, Makro-Datenbank, Einkaufsliste, Wochenplan,
     Bilder und andere Formate rechnet die App vorher in JPEG um. Schlägt das Hochladen fehl, bleibt das alte Foto.
     Nicht in Version 1: mehrere Fotos je Gericht, Bildbearbeitung, Fotos von Besuchern.
   - Modell: GPT Image 2.5 Flare (`reapi.image-gen.gpt-image-2-5`, `gpt-image-2.5-flare-official`, 1024×1024,
-    Qualität medium, `background: "transparent"`). Das Modell liefert das freigestellte Gericht samt Gefäß im
-    45°-Winkel; der Server rendert den Studio-Hintergrund (Lichtverlauf + perspektivischen Schlagschatten aus
-    der Alpha-Maske) in Chilirot, Eidottergelb oder Weiß selbst und behält den transparenten Roh-Ausschnitt
-    samt gewählter Hintergrundfarbe für spätere Varianten-Neuerzeugung. Ein eigenes Foto geht als kurzlebige
-    öffentliche Kopie ohne Metadaten (kein Standort, keine Gerätedaten) an den Anbieter; sie wird nach der
-    Erzeugung gelöscht, auch bei Fehler oder Zeitüberschreitung, und spätestens nach 10 Minuten.
+    Qualität medium, `background: "transparent"`). Das Modell liefert das freigestellte Gericht samt Gefäß in
+    hoher Dreiviertel-Draufsicht (55–60°, 85-mm-Look); der Server zentriert den Ausschnitt, legt einen weichen
+    Tischschatten im Alpha-Kanal darunter und liefert transparente WebPs aus. Die Website und Koch-App legen
+    den beleuchteten Studio-Hintergrund per CSS dahinter (Eidottergelb, Chilirot, warmes Weiß – ohne Schwarz),
+    sodass benachbarte Kacheln sich nie wiederholen. Ein eigenes Foto geht als kurzlebige öffentliche Kopie
+    ohne Metadaten (kein Standort, keine Gerätedaten) an den Anbieter; sie wird nach der Erzeugung gelöscht,
+    auch bei Fehler oder Zeitüberschreitung, und spätestens nach 10 Minuten.
   - Rückfall nur für Premium-Nutzer (WorkOS-User-IDs in `PREMIUM_WORKOS_USER_IDS`): Scheitert GPT Image
     (Fehler oder Zeitüberschreitung), erzeugt Nano Banana (`google-ai.image-gen.gemini-3-1-flash-image`) das
-    fertige Bild samt Studio-Hintergrund und Vorlagenfoto. Für alle anderen gibt es dann kein neues Bild.
-  - Fester Stil im Prompt passend zum Saucy-Fork-Look: 45°-Draufsicht, Licht von oben links, Hintergrund in
-    Chilirot, Eidottergelb oder Weiß (ohne Schwarz).
+    Gericht auf flachem Cyan-Chroma-Key (`#00D4FF`); der Server stellt es auf demselben Weg zu einem
+    transparenten PNG frei. Für alle anderen gibt es dann kein neues Bild.
+  - Fester Stil im Prompt passend zum Saucy-Fork-Look: hohe Dreiviertel-Draufsicht (55–60°), Licht von oben
+    links, Studio-Hintergrund auf der Site in Eidottergelb, Chilirot oder warmem Weiß (ohne Schwarz).
   - Wann erzeugt wird: Wird ein neues Gericht gespeichert, entsteht sein Foto im Hintergrund; Speichern und
     Kochen warten nie darauf, auch nicht bei einem Fehler. Pro Gericht höchstens ein erzeugtes Foto, innerhalb
     des Tageslimits (`productPhoto` in `kitchenLimits.ts`); ein vorhandenes Foto wird nie überschrieben. Ohne

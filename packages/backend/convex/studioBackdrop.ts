@@ -1,126 +1,239 @@
 "use node";
 /**
- * Composites a transparent dish cutout (RGBA PNG) onto a Saucy Fork sunlit
- * studio backdrop with a 45-degree directional cast shadow and tight contact
- * shadow derived directly from the vessel's alpha mask.
+ * Turns transparent AI dish cutouts (or #00D4FF chroma-keyed Nano Banana
+ * fallbacks) into normalized transparent PNGs with a soft, grounded tabletop
+ * shadow in the alpha channel, so the web apps can render dynamic Saucy Fork
+ * studio backdrops behind every tile in CSS.
  */
 import sharp from "sharp";
-import type { PhotoGround } from "./dishPhotoPrompt";
-
-type Rgb = readonly [number, number, number];
-
-interface StudioPalette {
-  hex: Rgb;
-  light: Rgb;
-  dark: Rgb;
-  shadow: Rgb;
-  castOpacity: number;
-  contactOpacity: number;
-}
-
-const STUDIO_PALETTES: Record<PhotoGround, StudioPalette> = {
-  yolk: {
-    hex: [255, 198, 41],
-    light: [255, 212, 82],
-    dark: [229, 166, 13],
-    // Warm amber-brown shadow avoids muddy olive tones on yellow.
-    shadow: [92, 50, 0],
-    castOpacity: 0.44,
-    contactOpacity: 0.54,
-  },
-  chilli: {
-    hex: [200, 29, 31],
-    light: [220, 46, 48],
-    dark: [158, 17, 19],
-    // Deep crimson shadow keeps the red backdrop rich.
-    shadow: [52, 4, 6],
-    castOpacity: 0.5,
-    contactOpacity: 0.58,
-  },
-  white: {
-    hex: [244, 243, 240],
-    light: [251, 250, 248],
-    dark: [224, 221, 214],
-    // Warm studio charcoal shadow on off-white.
-    shadow: [40, 35, 30],
-    castOpacity: 0.25,
-    contactOpacity: 0.38,
-  },
-};
 
 /** Same pixel bound as `imageVariants.ts`. */
 const MAX_PIXELS = 50_000_000;
 const MAX_CANVAS = 1200;
-const EXTRUSION_STEPS = 28;
+const EXTRUSION_STEPS = 20;
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Warm dark shadow RGB that stays rich on yolk, chilli, and off-white. */
+const SHADOW_RGB = [42, 18, 4] as const;
+
+/** Preset C: grounded diffuse tabletop shadow directly beneath the vessel base. */
+const SHADOW = {
+  baseScaleY: 0.62,
+  maxDx: 16,
+  maxDy: 22,
+  falloff: 0.55,
+  castBlur: 4.8,
+  cDx: 1,
+  cDy: 7,
+  contactBlur: 6.0,
+  castOpacity: 0.26,
+  contactOpacity: 0.46,
+  shiftX: 0.004,
+  shiftY: 0.012,
+};
+
 const clampByte = (value: number) =>
   value < 0 ? 0 : value > 255 ? 255 : Math.round(value);
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
 
+const isCyanPixel = (r: number, g: number, b: number) =>
+  Math.min(g, b) - r > 70 && b > 140 && g > 120 && r < 110;
+
 /**
- * Generates a sunlit seamless studio backdrop directly into an RGB buffer
- * (diagonal top-left to bottom-right gradient plus a soft top-left spotlight)
- * without relying on SVG/librsvg rendering.
+ * Extracts a transparent RGBA PNG from an opaque dish photo shot on a flat
+ * `#00D4FF` cyan chroma-key background (used for the Nano Banana fallback).
+ * Returns `null` if the four corners are not cyan, leaving the image untouched.
  */
-function buildBackdropRgb(size: number, palette: StudioPalette): Buffer {
-  const buf = Buffer.allocUnsafe(size * size * 3);
-  const denom = Math.max(1, 2 * (size - 1));
-  const spotX = size * 0.2;
-  const spotY = size * 0.15;
-  const spotR = size * 0.78;
-  const { light, hex, dark } = palette;
+export async function extractCyanCutout(
+  raw: Uint8Array,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const { data, info } = await sharp(raw, { limitInputPixels: MAX_PIXELS })
+    .autoOrient()
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
 
-  for (let y = 0; y < size; y++) {
-    const dy = y - spotY;
-    const rowOff = y * size * 3;
-    for (let x = 0; x < size; x++) {
-      const t = (x + y) / denom;
-      let r: number;
-      let g: number;
-      let b: number;
-      if (t <= 0.5) {
-        const u = t * 2;
-        r = lerp(light[0], hex[0], u);
-        g = lerp(light[1], hex[1], u);
-        b = lerp(light[2], hex[2], u);
-      } else {
-        const u = (t - 0.5) * 2;
-        r = lerp(hex[0], dark[0], u);
-        g = lerp(hex[1], dark[1], u);
-        b = lerp(hex[2], dark[2], u);
+  const { width, height } = info;
+  if (width < 32 || height < 32) return null;
+  const rgba = new Uint8Array(data);
+
+  const patch = Math.min(16, Math.floor(Math.min(width, height) / 4));
+  const corners = [
+    [0, 0],
+    [width - patch, 0],
+    [0, height - patch],
+    [width - patch, height - patch],
+  ];
+
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let total = 0;
+  for (const [cx, cy] of corners) {
+    let cR = 0;
+    let cG = 0;
+    let cB = 0;
+    const n = patch * patch;
+    for (let y = cy; y < cy + patch; y++) {
+      for (let x = cx; x < cx + patch; x++) {
+        const i = (y * width + x) * 4;
+        cR += rgba[i];
+        cG += rgba[i + 1];
+        cB += rgba[i + 2];
       }
+    }
+    // Safety check: every corner must actually be bright cyan.
+    if (!isCyanPixel(cR / n, cG / n, cB / n)) return null;
+    sumR += cR;
+    sumG += cG;
+    sumB += cB;
+    total += n;
+  }
 
-      const dx = x - spotX;
-      const dist = Math.min(1, Math.hypot(dx, dy) / spotR);
-      // Soft top-left studio highlight fading to a subtle bottom-right falloff.
-      const lift = (1 - dist) * 0.11;
-      const shade = dist * 0.06;
-      r = r * (1 - lift) + 255 * lift;
-      g = g * (1 - lift) + 255 * lift;
-      b = b * (1 - lift) + 255 * lift;
-      r *= 1 - shade;
-      g *= 1 - shade;
-      b *= 1 - shade;
+  const bgR = sumR / total;
+  const bgG = sumG / total;
+  const bgB = sumB / total;
 
-      const idx = rowOff + x * 3;
-      buf[idx] = clampByte(r);
-      buf[idx + 1] = clampByte(g);
-      buf[idx + 2] = clampByte(b);
+  const bgDist = (idx: number) =>
+    Math.hypot(rgba[idx] - bgR, rgba[idx + 1] - bgG, rgba[idx + 2] - bgB);
+  const isBgLike = (idx: number, thresh: number) =>
+    bgDist(idx) < thresh ||
+    isCyanPixel(rgba[idx], rgba[idx + 1], rgba[idx + 2]);
+
+  // Flood fill from all four edges so interior highlights are never touched.
+  const pixels = width * height;
+  const visited = new Uint8Array(pixels);
+  const bgMask = new Uint8Array(pixels);
+  const queue = new Int32Array(pixels);
+  let head = 0;
+  let tail = 0;
+
+  const enqueue = (x: number, y: number) => {
+    const p = y * width + x;
+    if (visited[p]) return;
+    visited[p] = 1;
+    if (isBgLike(p * 4, 75)) {
+      bgMask[p] = 1;
+      queue[tail++] = p;
+    }
+  };
+
+  for (let x = 0; x < width; x++) {
+    enqueue(x, 0);
+    enqueue(x, height - 1);
+  }
+  for (let y = 0; y < height; y++) {
+    enqueue(0, y);
+    enqueue(width - 1, y);
+  }
+
+  while (head < tail) {
+    const p = queue[head++];
+    const x = p % width;
+    const y = (p - x) / width;
+    if (x > 0) enqueue(x - 1, y);
+    if (x + 1 < width) enqueue(x + 1, y);
+    if (y > 0) enqueue(x, y - 1);
+    if (y + 1 < height) enqueue(x, y + 1);
+  }
+
+  // Clear pure-cyan enclosed holes (e.g. a cast-iron skillet handle loop).
+  for (let p = 0; p < pixels; p++) {
+    if (!bgMask[p] && bgDist(p * 4) < 55) bgMask[p] = 1;
+  }
+
+  // Measure distance from background for edge feathering and cyan despill.
+  const distToBg = new Uint8Array(pixels);
+  distToBg.fill(255);
+  const dQueue = new Int32Array(pixels);
+  let dHead = 0;
+  let dTail = 0;
+  for (let p = 0; p < pixels; p++) {
+    if (bgMask[p]) {
+      distToBg[p] = 0;
+      dQueue[dTail++] = p;
     }
   }
-  return buf;
+  while (dHead < dTail) {
+    const p = dQueue[dHead++];
+    const d = distToBg[p];
+    if (d >= 8) continue;
+    const x = p % width;
+    const y = (p - x) / width;
+    if (x > 0 && distToBg[p - 1] > d + 1) {
+      distToBg[p - 1] = d + 1;
+      dQueue[dTail++] = p - 1;
+    }
+    if (x + 1 < width && distToBg[p + 1] > d + 1) {
+      distToBg[p + 1] = d + 1;
+      dQueue[dTail++] = p + 1;
+    }
+    if (y > 0 && distToBg[p - width] > d + 1) {
+      distToBg[p - width] = d + 1;
+      dQueue[dTail++] = p - width;
+    }
+    if (y + 1 < height && distToBg[p + width] > d + 1) {
+      distToBg[p + width] = d + 1;
+      dQueue[dTail++] = p + width;
+    }
+  }
+
+  for (let p = 0; p < pixels; p++) {
+    const i = p * 4;
+    if (bgMask[p]) {
+      rgba[i + 3] = 0;
+      continue;
+    }
+    const d = distToBg[p];
+    if (d <= 6) {
+      const r = rgba[i];
+      const g = rgba[i + 1];
+      const b = rgba[i + 2];
+      const cyanSpill = Math.max(0, Math.min(g, b) - r);
+      if (d <= 2 && cyanSpill > 20) {
+        rgba[i + 3] = Math.round(255 * Math.max(0, 1 - cyanSpill / 110));
+      }
+      if (cyanSpill > 6) {
+        const neutral = Math.round(0.35 * r + 0.45 * g + 0.2 * b);
+        const strength = Math.min(1, (7 - d) / 6) * Math.min(1, cyanSpill / 50);
+        rgba[i] = Math.round(r * (1 - strength) + neutral * strength);
+        rgba[i + 1] = Math.round(g * (1 - strength) + neutral * strength);
+        rgba[i + 2] = Math.round(b * (1 - strength) + neutral * strength);
+      }
+    }
+  }
+
+  const alphaOnly = Buffer.allocUnsafe(pixels);
+  for (let p = 0; p < pixels; p++) alphaOnly[p] = rgba[p * 4 + 3];
+  const { data: smoothAlpha, info: sInfo } = await sharp(alphaOnly, {
+    raw: { width, height, channels: 1 },
+  })
+    .blur(0.8)
+    .toColourspace("b-w")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const sStride = sInfo.channels;
+  for (let p = 0; p < pixels; p++) {
+    const a = smoothAlpha[p * sStride];
+    rgba[p * 4 + 3] =
+      a < 28 ? 0 : Math.min(255, Math.round(((a - 28) / 227) * 255));
+  }
+
+  const out = await sharp(rgba, { raw: { width, height, channels: 4 } })
+    .png()
+    .toBuffer();
+  return new Uint8Array(out);
 }
 
 /**
- * Composites a transparent RGBA dish cutout onto a Saucy Fork studio backdrop.
- * Returns `null` when the input has no usable transparency (e.g. an opaque JPEG
- * from a fallback model or a cook's own photo), leaving the caller to use it as-is.
+ * Centers a transparent RGBA dish cutout and places a soft, grounded tabletop
+ * shadow beneath its base in the alpha channel (transparent background, no
+ * baked backdrop color). Returns `null` for opaque images so legacy photos and
+ * cook uploads pass through unchanged.
  */
-export async function composeStudioDish(
+export async function renderStudioCutout(
   raw: Uint8Array,
-  ground: PhotoGround,
 ): Promise<Uint8Array<ArrayBuffer> | null> {
   const base = sharp(raw, { limitInputPixels: MAX_PIXELS }).autoOrient();
   const meta = await base.metadata();
@@ -128,16 +241,14 @@ export async function composeStudioDish(
 
   const alphaStats = await base.clone().extractChannel(3).stats();
   const alphaChannel = alphaStats.channels[0];
-  // Completely opaque or completely empty: do not attempt cutout compositing.
   if (!alphaChannel || alphaChannel.min >= 250 || alphaChannel.max <= 5) {
     return null;
   }
 
   const size = Math.min(Math.max(meta.width, meta.height), MAX_CANVAS);
   const scaleFactor = size / 1024;
-  const palette = STUDIO_PALETTES[ground];
 
-  // Trim transparent margins so every bowl, plate, or skillet frames consistently.
+  // Trim transparent margins so bowls, plates, and skillets frame uniformly.
   let trimmed: Buffer;
   try {
     trimmed = await base.clone().trim({ threshold: 10 }).png().toBuffer();
@@ -147,8 +258,10 @@ export async function composeStudioDish(
   const trimmedMeta = await sharp(trimmed).metadata();
   if (!trimmedMeta.width || !trimmedMeta.height) return null;
 
-  const maxDishW = Math.round(size * 0.76);
-  const maxDishH = Math.round(size * 0.72);
+  // Sized to stay completely uncropped in phone/desktop 12rem tiles (~1.8:1),
+  // 4:3 cards, 1:1 frames, and portrait wide tiles alike.
+  const maxDishW = Math.round(size * 0.68);
+  const maxDishH = Math.round(size * 0.56);
   const fitScale = Math.min(
     maxDishW / trimmedMeta.width,
     maxDishH / trimmedMeta.height,
@@ -161,14 +274,13 @@ export async function composeStudioDish(
     .png()
     .toBuffer();
 
-  // Offset slightly upper-left to visually balance the right-down cast shadow.
   const dishLeft = clamp(
-    Math.round((size - dishW) / 2 - size * 0.025),
+    Math.round((size - dishW) / 2 - size * SHADOW.shiftX),
     0,
     size - dishW,
   );
   const dishTop = clamp(
-    Math.round((size - dishH) / 2 - size * 0.012),
+    Math.round((size - dishH) / 2 - size * SHADOW.shiftY),
     0,
     size - dishH,
   );
@@ -185,21 +297,51 @@ export async function composeStudioDish(
     .png()
     .toBuffer();
 
-  // Extract the un-squished alpha mask. Shifting strictly along a foreshortened
-  // 45-degree sunlit ray (dx >> dy, ~2.8:1 right:down) tucks every left/top sunlit
-  // edge behind the vessel while letting the shadow emerge cleanly below and right.
-  const dishAlphaObj = await sharp(dishOnCanvas)
-    .extractChannel(3)
-    .toColourspace("b-w")
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const dAlpha = dishAlphaObj.data;
-  const dStride = dishAlphaObj.info.channels;
+  // Ground-plane base mask = intersection of the dish silhouette and a
+  // bottom-anchored compressed silhouette. Drops the elevated upper rim onto
+  // the table plane (no floating wall shadow) without leaking past left edges.
+  const compH = Math.max(1, Math.round(dishH * SHADOW.baseScaleY));
+  const compTop = dishTop + (dishH - compH);
+  const compBuf = await sharp(dishBuf)
+    .resize(dishW, compH, { fit: "fill", kernel: sharp.kernel.linear })
+    .png()
+    .toBuffer();
 
-  // Quarter-res directional extrusion keeps the shadow silky-smooth and fast.
+  const [dishAlphaObj, compAlphaObj] = await Promise.all([
+    sharp(dishOnCanvas)
+      .extractChannel(3)
+      .toColourspace("b-w")
+      .raw()
+      .toBuffer({ resolveWithObject: true }),
+    sharp({
+      create: {
+        width: size,
+        height: size,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{ input: compBuf, left: dishLeft, top: compTop }])
+      .extractChannel(3)
+      .toColourspace("b-w")
+      .raw()
+      .toBuffer({ resolveWithObject: true }),
+  ]);
+
+  const dStride = dishAlphaObj.info.channels;
+  const cStride0 = compAlphaObj.info.channels;
+  const pixels = size * size;
+  const baseAlpha = Buffer.allocUnsafe(pixels);
+  for (let p = 0; p < pixels; p++) {
+    const a = dishAlphaObj.data[p * dStride];
+    const b = compAlphaObj.data[p * cStride0];
+    baseAlpha[p] = a < b ? a : b;
+  }
+
+  // Quarter-res directional extrusion keeps the diffuse tabletop shadow fast.
   const qSize = Math.max(32, Math.round(size / 4));
-  const { data: qAlpha, info: qInfo } = await sharp(dAlpha, {
-    raw: { width: size, height: size, channels: dStride },
+  const { data: qAlpha, info: qInfo } = await sharp(baseAlpha, {
+    raw: { width: size, height: size, channels: 1 },
   })
     .resize(qSize, qSize, { kernel: sharp.kernel.linear })
     .toColourspace("b-w")
@@ -208,13 +350,13 @@ export async function composeStudioDish(
   const qStride = qInfo.channels;
 
   const extruded = Buffer.alloc(qSize * qSize);
-  const maxDx = Math.max(1, Math.round((78 * scaleFactor) / 4));
-  const maxDy = Math.max(1, Math.round((28 * scaleFactor) / 4));
+  const maxDx = Math.round((SHADOW.maxDx * scaleFactor) / 4);
+  const maxDy = Math.round((SHADOW.maxDy * scaleFactor) / 4);
   for (let step = 1; step <= EXTRUSION_STEPS; step++) {
     const t = step / EXTRUSION_STEPS;
     const dx = Math.round(maxDx * t);
     const dy = Math.round(maxDy * t);
-    const weight = 1 - 0.34 * t;
+    const weight = 1 - SHADOW.falloff * t;
     for (let y = dy; y < qSize; y++) {
       const sy = y - dy;
       const rowOff = y * qSize;
@@ -227,42 +369,42 @@ export async function composeStudioDish(
     }
   }
 
-  // Tight contact shadow anchoring the base without leaking past the left wall.
-  const contactShifted = Buffer.alloc(size * size);
-  const cDx = Math.max(1, Math.round(9 * scaleFactor));
-  const cDy = Math.max(1, Math.round(4 * scaleFactor));
+  // Tight base contact shadow directly beneath the vessel foot.
+  const contactShifted = Buffer.alloc(pixels);
+  const cDx = Math.round(SHADOW.cDx * scaleFactor);
+  const cDy = Math.round(SHADOW.cDy * scaleFactor);
   for (let y = cDy; y < size; y++) {
     const sy = y - cDy;
     const rowOff = y * size;
     const srcRowOff = sy * size;
     for (let x = cDx; x < size; x++) {
-      contactShifted[rowOff + x] = dAlpha[(srcRowOff + (x - cDx)) * dStride];
+      contactShifted[rowOff + x] = baseAlpha[srcRowOff + (x - cDx)];
     }
   }
 
   const [castBlur, contactBlur] = await Promise.all([
     sharp(extruded, { raw: { width: qSize, height: qSize, channels: 1 } })
-      .blur(Math.max(0.5, 2.4 * scaleFactor))
+      .blur(Math.max(0.5, SHADOW.castBlur * scaleFactor))
       .resize(size, size, { kernel: sharp.kernel.cubic })
       .toColourspace("b-w")
       .raw()
       .toBuffer({ resolveWithObject: true }),
     sharp(contactShifted, { raw: { width: size, height: size, channels: 1 } })
-      .blur(Math.max(0.5, 4 * scaleFactor))
+      .blur(Math.max(0.5, SHADOW.contactBlur * scaleFactor))
       .toColourspace("b-w")
       .raw()
       .toBuffer({ resolveWithObject: true }),
   ]);
 
-  const shadowRgba = Buffer.allocUnsafe(size * size * 4);
-  const cStride = castBlur.info.channels;
-  const kStride = contactBlur.info.channels;
-  const [sr, sg, sb] = palette.shadow;
-  for (let p = 0; p < size * size; p++) {
-    const castVal = castBlur.data[p * cStride] / 255;
-    const contactVal = contactBlur.data[p * kStride] / 255;
-    const aCast = castVal * palette.castOpacity;
-    const aContact = contactVal * palette.contactOpacity;
+  const shadowRgba = Buffer.allocUnsafe(pixels * 4);
+  const cbStride = castBlur.info.channels;
+  const kbStride = contactBlur.info.channels;
+  const [sr, sg, sb] = SHADOW_RGB;
+  for (let p = 0; p < pixels; p++) {
+    const castVal = castBlur.data[p * cbStride] / 255;
+    const contactVal = contactBlur.data[p * kbStride] / 255;
+    const aCast = castVal * SHADOW.castOpacity;
+    const aContact = contactVal * SHADOW.contactOpacity;
     const combinedAlpha = 1 - (1 - aCast) * (1 - aContact);
 
     const i = p * 4;
@@ -272,22 +414,12 @@ export async function composeStudioDish(
     shadowRgba[i + 3] = clampByte(combinedAlpha * 255);
   }
 
-  const shadowPng = await sharp(shadowRgba, {
+  const out = await sharp(shadowRgba, {
     raw: { width: size, height: size, channels: 4 },
   })
+    .composite([{ input: dishOnCanvas, blend: "over" }])
     .png()
     .toBuffer();
 
-  const backdropRgb = buildBackdropRgb(size, palette);
-  const composited = await sharp(backdropRgb, {
-    raw: { width: size, height: size, channels: 3 },
-  })
-    .composite([
-      { input: shadowPng, blend: "over" },
-      { input: dishOnCanvas, blend: "over" },
-    ])
-    .png()
-    .toBuffer();
-
-  return new Uint8Array(composited);
+  return new Uint8Array(out);
 }

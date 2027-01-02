@@ -145,7 +145,6 @@ describe("a dish photo", () => {
 
       expect(made.response.status).toBe(200);
       expect(made.recipe.imageIsAi).toBe(true);
-      expect(["yolk", "chilli", "white"]).toContain(made.recipe.imageGround);
       expect(nanoBanana()).toEqual([]);
       expect(started()).toHaveLength(1);
       const { image_urls, prompt, ...rest } = JSON.parse(started()[0].body);
@@ -255,14 +254,13 @@ describe("a dish photo", () => {
 
     expect(made.response.status).toBe(200);
     expect(made.recipe.imageId).toBeDefined();
-    expect(made.recipe.imageGround).toBeUndefined();
     expect(nanoBanana()).toHaveLength(1);
     const [text, photo] = JSON.parse(nanoBanana()[0].body).contents[0].parts;
     expect(JSON.parse(started()[0].body).prompt).toContain(
       "completely transparent background",
     );
     expect(text.text).not.toContain("completely transparent background");
-    expect(text.text).toContain("studio surface");
+    expect(text.text).toContain("#00D4FF");
     expect(photo.inlineData.mimeType).toBe("image/jpeg");
     await expectNoCopy(made);
   });
