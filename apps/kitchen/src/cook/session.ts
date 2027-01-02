@@ -6,9 +6,18 @@ import {
   type CookRecipe,
 } from "@saucy-fork/backend/cooking";
 import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
-import { useCallback, useRef, useState } from "react";
+import type { LiveField } from "@saucy-fork/backend/liveMerge";
+import { useConvex, useConvexAuth } from "convex/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { storageKey, useAccount, type Role } from "../account";
 import { newId } from "../id";
+import {
+  changedFields,
+  changedTimers,
+  follow,
+  nextId,
+  noteChanges,
+} from "./live";
 
 export type Timer = {
   id: string;
@@ -47,8 +56,16 @@ export const isChanged = ({ recipe, original }: Session) =>
 export const sameResult = (a: Session, b: Session) =>
   a.recipe === b.recipe && a.notes === b.notes && a.draft === b.draft;
 
-/** Something would be lost if another recipe took its place. */
-export const isUnderway = ({ phase, step, changes, notes }: Session) =>
+/**
+ * Something would be lost if another recipe took its place. A saved cooking is
+ * never underway, and timers do not count: they stay on the stove.
+ */
+export const isUnderway = ({
+  phase,
+  step,
+  changes,
+  notes,
+}: Pick<Session, "phase" | "step" | "changes" | "notes">) =>
   phase === "cooking" ||
   phase === "closing" ||
   (phase === "ingredients" && (step > 0 || changes > 0 || notes.length > 0));
@@ -110,7 +127,7 @@ export function loadSession(role: Role): Session {
     const { language } = stored;
     const fresh = startSession(recipeId, original, timers, sourceUrl, language);
     // Something may still be on the stove after the closing talk.
-    if (stored.phase === "saved") return fresh;
+    if (stored.phase === "saved") return { ...fresh, id: nextId(stored.id) };
     const proposal = parseChange(stored.proposal, recipe);
     return {
       ...fresh,
@@ -125,13 +142,29 @@ export function loadSession(role: Role): Session {
   }
 }
 
-export function storeSession(session: Session, role: Role) {
+/** Keeps it on this device only, for what came from another one. */
+function keepSession(session: Session, role: Role) {
   try {
     const stored: Stored = { ...session, storedAt: Date.now() };
     localStorage.setItem(storageKey(KEY, role), JSON.stringify(stored));
   } catch {
     // Private mode or a full disk: cooking works, only resuming does not.
   }
+}
+
+/**
+ * Keeps what was done on this device. `changed` and `timerIds` are what differs
+ * from the last time, for the other devices.
+ */
+export function storeSession(
+  session: Session,
+  role: Role,
+  changed: LiveField[] = [],
+  timerIds: string[] = [],
+) {
+  // Only the owner's cooking is shared.
+  if (role === "owner") noteChanges(session, changed, timerIds);
+  keepSession(session, role);
 }
 
 const MAX_TIMERS = 20;
@@ -167,19 +200,51 @@ export const toClosing = (session: Session): Session => ({
 
 type Update = Partial<Session> | ((session: Session) => Partial<Session>);
 
-export function useSession(initial: Session) {
+/**
+ * The cooking on this device. The owner's follows their other devices, see
+ * live.ts; `anyRecipe` where no recipe is open in cook mode.
+ */
+export function useSession(initial: Session, anyRecipe = false) {
   const { role } = useAccount();
+  const client = useConvex();
+  const { isAuthenticated } = useConvexAuth();
   const [session, setSession] = useState(initial);
   // Voice callbacks outlive renders, so they read the latest state here.
   const latest = useRef(session);
+  const live = useRef<ReturnType<typeof follow>>(null);
+
+  useEffect(() => {
+    if (role !== "owner" || !isAuthenticated) return;
+    const following = follow(
+      client,
+      () => latest.current,
+      (next) => {
+        latest.current = next;
+        setSession(next);
+        keepSession(next, role);
+      },
+      anyRecipe,
+    );
+    live.current = following;
+    return () => {
+      live.current = null;
+      following.stop();
+    };
+  }, [anyRecipe, client, isAuthenticated, role]);
 
   const update = useCallback(
     (change: Update) => {
-      const patch =
-        typeof change === "function" ? change(latest.current) : change;
-      latest.current = { ...latest.current, ...patch };
+      const before = latest.current;
+      const patch = typeof change === "function" ? change(before) : change;
+      latest.current = { ...before, ...patch };
       setSession(latest.current);
-      storeSession(latest.current, role);
+      storeSession(
+        latest.current,
+        role,
+        changedFields(before, latest.current),
+        changedTimers(before, latest.current),
+      );
+      live.current?.changed();
     },
     [role],
   );

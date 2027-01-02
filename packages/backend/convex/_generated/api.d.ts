@@ -28,6 +28,8 @@ import type * as kitchenLimits from "../kitchenLimits.js";
 import type * as kitchenNames from "../kitchenNames.js";
 import type * as lineage from "../lineage.js";
 import type * as link from "../link.js";
+import type * as liveCooking from "../liveCooking.js";
+import type * as liveMerge from "../liveMerge.js";
 import type * as monitoring from "../monitoring.js";
 import type * as owner from "../owner.js";
 import type * as photoStore from "../photoStore.js";
@@ -73,6 +75,8 @@ declare const fullApi: ApiFromModules<{
   kitchenNames: typeof kitchenNames;
   lineage: typeof lineage;
   link: typeof link;
+  liveCooking: typeof liveCooking;
+  liveMerge: typeof liveMerge;
   monitoring: typeof monitoring;
   owner: typeof owner;
   photoStore: typeof photoStore;

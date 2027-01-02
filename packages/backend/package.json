@@ -11,6 +11,7 @@
     "./errorReports": "./convex/errorReports.ts",
     "./planning": "./convex/planning.ts",
     "./lineage": "./convex/lineage.ts",
+    "./liveMerge": "./convex/liveMerge.ts",
     "./reviewLimits": "./convex/reviewLimits.ts",
     "./sampleRecipe": "./convex/sampleRecipe.ts",
     "./speech": "./convex/speech.ts",

@@ -4,8 +4,8 @@
  * but the owner gets null.
  */
 import { v } from "convex/values";
-import { isOwner } from "./accounts";
-import { query, type QueryCtx } from "./_generated/server";
+import { findOwner } from "./accounts";
+import { query } from "./_generated/server";
 import { findCookName, readSettings } from "./household";
 import {
   detailsFields,
@@ -16,11 +16,6 @@ import {
 import { loadCookable } from "./recipes";
 import { householdFields, recipeFields } from "./schema";
 
-async function asksOwner(ctx: QueryCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-  return !!identity && isOwner(identity.subject);
-}
-
 /** No id is longer, so anything else is not looked up. */
 const isRecipeId = (value: string) => /^\w{1,64}$/.test(value);
 
@@ -28,7 +23,7 @@ export const dishes = query({
   args: {},
   returns: v.union(v.object({ dishes: v.array(dishValidator) }), v.null()),
   handler: async (ctx) =>
-    (await asksOwner(ctx)) ? { dishes: await listDishes(ctx) } : null,
+    (await findOwner(ctx)) ? { dishes: await listDishes(ctx) } : null,
 });
 
 /** `recipe` is null if there is no such recipe. */
@@ -39,7 +34,7 @@ export const recipe = query({
     v.null(),
   ),
   handler: async (ctx, { recipeId }) => {
-    if (!(await asksOwner(ctx))) return null;
+    if (!(await findOwner(ctx))) return null;
     return {
       recipe: isRecipeId(recipeId) ? await loadCookable(ctx, recipeId) : null,
     };
@@ -59,7 +54,7 @@ export const details = query({
     v.null(),
   ),
   handler: async (ctx, { recipeId }) => {
-    if (!(await asksOwner(ctx))) return null;
+    if (!(await findOwner(ctx))) return null;
     const found = isRecipeId(recipeId)
       ? await readDetails(ctx, recipeId)
       : null;
@@ -77,7 +72,7 @@ export const household = query({
     v.null(),
   ),
   handler: async (ctx) =>
-    (await asksOwner(ctx))
+    (await findOwner(ctx))
       ? { settings: await readSettings(ctx), name: await findCookName(ctx) }
       : null,
 });

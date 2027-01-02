@@ -143,9 +143,9 @@ export const paths: Path[] = [
   },
   {
     id: "weiterkochen", name: "Unterbrochen und weiterkochen",
-    when: "Anruf, Kind, Handy gesperrt.",
+    when: "Anruf, Kind, Handy gesperrt, oder du wechselst vom Handy ans Tablet.",
     steps: [
-      { at: "start", do: "„Continue cooking“ tippen.", app: "Merkt sich den Schritt. Timer laufen weiter und klingeln auch hier." },
+      { at: "start", do: "„Continue cooking“ tippen.", app: "Merkt sich den Schritt. Timer laufen weiter und klingeln auch hier. Beim Besitzer geht das auch auf dem zweiten angemeldeten Gerät." },
       { at: "steps", do: "Weitermachen, wo du warst.", app: "Fragt nach, bevor ein anderes Gericht das laufende ersetzt." },
       { at: "closing", do: "Abschließen.", app: "Wie immer." },
     ],

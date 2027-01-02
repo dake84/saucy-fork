@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
-import { v } from "convex/values";
+import { v, type GenericValidator } from "convex/values";
+import type { LiveField } from "./liveMerge";
 
 export const ingredientCategoryValidator = v.union(
   v.literal("protein"),
@@ -113,6 +114,52 @@ export const writeKindValidator = v.union(
   v.literal("usage"),
 );
 
+/** What devices share of the owner's running cooking, see liveCooking.ts. */
+export const liveSessionFields = {
+  id: v.string(),
+  phase: v.union(
+    v.literal("ingredients"),
+    v.literal("cooking"),
+    v.literal("closing"),
+    v.literal("saved"),
+  ),
+  step: v.number(),
+  recipeId: v.union(v.string(), v.null()),
+  sourceUrl: v.optional(v.string()),
+  language: v.optional(v.string()),
+  original: v.object(recipeFields),
+  recipe: v.object(recipeFields),
+  changes: v.number(),
+  marked: v.array(v.number()),
+  proposal: v.union(
+    v.null(),
+    v.object({
+      summary: v.string(),
+      ingredients: v.array(
+        v.object({ name: v.string(), amount: v.union(v.string(), v.null()) }),
+      ),
+      steps: v.array(
+        v.object({
+          index: v.number(),
+          text: v.optional(v.string()),
+          uses: v.optional(v.array(v.string())),
+          timer: v.optional(
+            v.union(
+              v.null(),
+              v.object({ label: v.string(), minutes: v.number() }),
+            ),
+          ),
+        }),
+      ),
+    }),
+  ),
+  timers: v.array(
+    v.object({ id: v.string(), label: v.string(), endsAt: v.number() }),
+  ),
+  notes: v.array(v.string()),
+  draft: v.union(v.object(recipeFields), v.null()),
+} satisfies Record<"id" | "timers" | LiveField, GenericValidator>;
+
 export default defineSchema({
   /** Canonical ingredient entities in the cookbook's ingredient database. */
   ingredients: defineTable({
@@ -214,6 +261,16 @@ export default defineSchema({
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes
     .index("by_owner", ["owner"])
     .index("by_recipe", ["recipeId"]),
+
+  /**
+   * The cooking that is on the stove, so that a second device can go on with
+   * it. One per cook, always private, deleted a day after its last change.
+   */
+  liveCookings: defineTable({
+    owner: v.string(),
+    session: v.object(liveSessionFields),
+    updatedAt: v.number(),
+  }).index("by_owner", ["owner"]),
 
   /** What to do differently next time. Always private. */
   notes: defineTable({

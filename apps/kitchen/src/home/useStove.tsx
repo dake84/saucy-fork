@@ -16,7 +16,7 @@ import { useState } from "react";
 export function useStove() {
   const { role } = useAccount();
   const [initial] = useState<Session>(() => loadSession(role));
-  const { session, latest, update } = useSession(initial);
+  const { session, latest, update } = useSession(initial, true);
   const { timers } = session;
   const active = timers.length > 0;
   const speaker = useRef<Speaker>(null);
