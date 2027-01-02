@@ -17,6 +17,7 @@ export function Planner({
   household,
   dishes,
   photos,
+  sampleListed,
   dishesFailed,
   onReloadDishes,
   underway,
@@ -37,6 +38,7 @@ export function Planner({
   household: Household | null;
   dishes: Dish[] | null;
   photos: Record<string, Photo>;
+  sampleListed: boolean;
   dishesFailed: "login" | "connection" | null;
   onReloadDishes: () => void;
   underway: Session | null;
@@ -82,6 +84,7 @@ export function Planner({
       household={household}
       dishes={dishes}
       photos={photos}
+      sampleListed={sampleListed}
       dishesFailed={dishesFailed}
       onReloadDishes={onReloadDishes}
       underway={underway}

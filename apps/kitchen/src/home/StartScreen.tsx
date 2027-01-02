@@ -6,12 +6,13 @@ import {
   type Dish,
   type Household,
 } from "@saucy-fork/backend/planning";
-import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
+import { sampleFor } from "@saucy-fork/backend/sampleRecipe";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SignInFor } from "../AccountGate";
 import { useAccount, type Role } from "../account";
 import { keepNotes, noteKey, useHere } from "../here";
 import { siteUrl } from "../site";
+import { useViewerSpeech } from "../useViewerSpeech";
 import { useVoiceLeft } from "../voice/allowance";
 import { MicrophoneButton, ProblemNote } from "../cook/Dock";
 import { Camera } from "../cook/icons";
@@ -48,6 +49,7 @@ export function StartScreen({
   household,
   dishes,
   photos,
+  sampleListed,
   dishesFailed,
   onReloadDishes,
   underway,
@@ -66,6 +68,8 @@ export function StartScreen({
   /** Null while they load. */
   dishes: Dish[] | null;
   photos: Record<string, Photo>;
+  /** The sample recipe is one of the published `dishes`. */
+  sampleListed: boolean;
   dishesFailed: "login" | "connection" | null;
   onReloadDishes: () => void;
   /** The cooking that was not finished. */
@@ -85,6 +89,7 @@ export function StartScreen({
   const here = useHere();
   // The sample recipe has no page of its own, so its note stands here.
   const sampleNotes = here.notes[noteKey(null)];
+  const sample = sampleFor(useViewerSpeech());
   const listening = planner.conversation.microphone === "listening";
   const voiceLeft = useVoiceLeft(listening);
   const { spots, spot, clear } = store;
@@ -500,7 +505,7 @@ export function StartScreen({
                     className="block min-h-12 w-full text-left text-2xl leading-tight font-bold wrap-anywhere"
                     onClick={onOpenSample}
                   >
-                    {sampleRecipe.title}
+                    {sample.title}
                   </button>
                   <p className="wrap-anywhere">
                     <b className="font-bold">Your note:</b>{" "}
@@ -581,16 +586,15 @@ export function StartScreen({
                 ),
               )}
             </Rows>
-            {!owns &&
-              !uncooked.some(({ title }) => title === sampleRecipe.title) && (
-                <div className="border-t-2 border-ink first:border-t-0">
-                  <ul>
-                    <Row title={sampleRecipe.title} onClick={onOpenSample}>
-                      <span>The sample recipe</span>
-                    </Row>
-                  </ul>
-                </div>
-              )}
+            {!owns && !sampleListed && (
+              <div className="border-t-2 border-ink first:border-t-0">
+                <ul>
+                  <Row title={sample.title} onClick={onOpenSample}>
+                    <span>The sample recipe</span>
+                  </Row>
+                </ul>
+              </div>
+            )}
             {!allNew && uncooked.length > FIRST_DISHES && (
               <ShowAll
                 count={uncooked.length}

@@ -82,14 +82,25 @@ export function cookingServer() {
 const cors = { "Access-Control-Allow-Origin": "*" };
 
 /**
- * Signs in the owner. `queries: false` is a backend from before the queries,
- * which has only the routes.
+ * Signs in the owner, or with `guest` someone who has an account. `queries:
+ * false` is a backend from before the queries, which has only the routes.
+ * `published` is what the queries of the recipe site answer.
  */
 export async function fakeBackend(
   page: Page,
-  { queries = true, server = cookingServer() } = {},
+  {
+    queries = true,
+    server = cookingServer(),
+    guest = false,
+    published = {},
+  }: {
+    queries?: boolean;
+    server?: ReturnType<typeof cookingServer>;
+    guest?: boolean;
+    published?: Record<string, unknown>;
+  } = {},
 ) {
-  const values = stored();
+  const values: Record<string, unknown> = { ...stored(), ...published };
   const routes: string[] = [];
   /** The subscribed queries, by their id on the socket. */
   const asked = new Map<number, string>();
@@ -106,7 +117,7 @@ export async function fakeBackend(
     const name = asked.get(queryId)!;
     const found = { type: "QueryUpdated", queryId, journal: null };
     const live = name === "liveCooking:current";
-    if (!name.startsWith("owner:") && !live) {
+    if (!name.startsWith("owner:") && !live && !(name in published)) {
       return { ...found, value: null, logLines: [] };
     }
     if (queries) {
@@ -211,6 +222,9 @@ export async function fakeBackend(
   await page.route(/\/api\/[a-z-]+$/, (route) => {
     const name = new URL(route.request().url()).pathname.split("/").at(-1)!;
     if (name === "access") {
+      if (guest) {
+        return route.fulfill({ headers: cors, json: { left: 180 } });
+      }
       return route.fulfill({ status: 204, headers: cors });
     }
     routes.push(name);

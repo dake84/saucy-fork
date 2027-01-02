@@ -1,9 +1,10 @@
 import { api } from "@saucy-fork/backend/api";
 import { parseRecipe } from "@saucy-fork/backend/cooking";
-import { sampleRecipe } from "@saucy-fork/backend/sampleRecipe";
+import { sampleFor } from "@saucy-fork/backend/sampleRecipe";
 import { useQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useMemo } from "react";
+import { languageCode } from "@saucy-fork/backend/speech";
 import { useAccount } from "../account";
 import { useViewerSpeech } from "../useViewerSpeech";
 import { isHere, useHere } from "../here";
@@ -28,7 +29,8 @@ export function useRecipe(recipeId: string | null) {
     ? here.recipes.find(({ id }) => id === recipeId)
     : undefined;
   const kept = saved?.recipe;
-  const english = useViewerSpeech() === "english";
+  const viewer = useViewerSpeech();
+  const english = viewer === "english";
 
   const asked = !owns && !local ? recipeId : null;
   const queries = useMemo(
@@ -64,7 +66,7 @@ export function useRecipe(recipeId: string | null) {
   const result = {
     recipe:
       recipeId === null
-        ? sampleRecipe
+        ? sampleFor(viewer)
         : local
           ? (kept ?? null)
           : owns
@@ -82,6 +84,11 @@ export function useRecipe(recipeId: string | null) {
               : own.problem,
   };
   /** Of the recipe as shown, where it is known. */
-  const language = local ? saved?.language : published?.language;
+  const language =
+    recipeId === null
+      ? languageCode(viewer)
+      : local
+        ? saved?.language
+        : published?.language;
   return { ...result, language, published, retry: own.retry };
 }
