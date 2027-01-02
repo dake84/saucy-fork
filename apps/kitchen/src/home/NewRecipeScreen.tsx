@@ -172,7 +172,7 @@ export function NewRecipeScreen({
         <div className="mx-auto max-w-3xl px-4">
           <BackButton onClick={onBack}>All dishes</BackButton>
           <h1 className="mt-2 text-5xl leading-[1.02] font-extrabold sm:text-7xl short:text-5xl">
-            New recipe
+            Import a recipe
           </h1>
         </div>
       </header>
@@ -193,15 +193,15 @@ export function NewRecipeScreen({
             readOnly={busy}
             aria-label={
               links
-                ? "An idea, a recipe, an old chat or a link"
-                : "An idea, a recipe or an old chat"
+                ? "A recipe, an old chat or a link"
+                : "A recipe or an old chat"
             }
             placeholder={
               wantsText
                 ? "Paste the ingredients and how to make it."
                 : links
-                  ? "Something spicy with chickpeas. Or paste a recipe, an old chat or a link."
-                  : "Something spicy with chickpeas. Or paste a recipe or an old chat."
+                  ? "Paste a recipe, an old chat or a link."
+                  : "Paste a recipe or an old chat."
             }
             onChange={(event) => {
               setText(event.target.value);

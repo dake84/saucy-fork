@@ -58,7 +58,7 @@ function NewRecipeLink({ className = "" }: { className?: string }) {
   if (useAccount().status !== "signed-in") return null;
   return (
     <a
-      href={`${kitchenUrl}?write`}
+      href={kitchenUrl}
       className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border-3 border-ink bg-ink px-2 text-lg leading-none font-extrabold text-white hover:bg-white hover:text-ink ${className}`}
     >
       <Plus className="size-5.5" />

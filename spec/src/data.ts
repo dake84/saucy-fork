@@ -13,7 +13,7 @@ const col = (n: number) => 20 + n * 194;
 const row = [44, 214, 384];
 
 export const nodes: Node[] = [
-  { id: "new", name: "+ New recipe", hint: "Idee, Text, Link", x: col(1), y: row[0], state: "built" },
+  { id: "new", name: "Import a recipe", hint: "Text, Chat, Link", x: col(1), y: row[0], state: "built" },
   { id: "suggestion", name: "Vorschlag", hint: "anpassen", x: col(2), y: row[0], state: "built" },
   { id: "bundle", name: "Rezept-Bund", hint: "vorkochen", x: col(3), y: row[0], state: "planned" },
   { id: "page", name: "Eine Seite", hint: "selbst lesen", x: col(4), y: row[0], state: "built" },
@@ -96,11 +96,11 @@ export const paths: Path[] = [
     ],
   },
   {
-    id: "neues-rezept", name: "Direkt ein Rezept anlegen",
-    when: "Du hast eine Idee, ein Rezept aus einem alten Chat oder einen Link.",
+    id: "neues-rezept", name: "Ein Rezept importieren",
+    when: "Du hast ein Rezept als Text, aus einem alten Chat oder als Link.",
     steps: [
-      { at: "start", do: "Oben auf „+ New recipe“ tippen.", app: "Der Knopf steht im Kopf der Startseite." },
-      { at: "new", do: "Idee beschreiben, Text oder Link einfügen.", app: "Macht daraus ein Rezept mit Mengen und Schritten. Bei einem alten Chat nimmt sie nur das Rezept, nicht das Gespräch; stehen mehrere darin, wählst du eins aus. Die Seite hinter einem Link schreibt sie neu und merkt sich die Quelle. Steht in einem TikTok- oder Instagram-Beitrag kein Rezept, bittet sie um den Text." },
+      { at: "start", do: "Oben auf „Import a recipe“ tippen.", app: "Der Knopf steht im Kopf der Startseite." },
+      { at: "new", do: "Text oder Link einfügen.", app: "Macht daraus ein Rezept mit Mengen und Schritten. Bei einem alten Chat nimmt sie nur das Rezept, nicht das Gespräch; stehen mehrere darin, wählst du eins aus. Die Seite hinter einem Link schreibt sie neu und merkt sich die Quelle. Steht in einem TikTok- oder Instagram-Beitrag kein Rezept, bittet sie um den Text." },
       { at: "suggestion", do: "Prüfen und anpassen.", app: "Dieselbe Ansicht wie bei jedem Vorschlag." },
       { at: "dish", do: "Speichern und später kochen.", app: "Steht auf der Startseite unter „Not cooked yet“." },
     ],

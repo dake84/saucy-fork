@@ -188,7 +188,7 @@ export function StartScreen({
               className="printed-button min-h-12 justify-self-start bg-white px-3 text-lg text-ink [--edge:var(--color-ink)]"
               onClick={onNewRecipe}
             >
-              + New recipe
+              Import a recipe
             </button>
           )}
           <h1 className="text-5xl leading-[1.02] font-extrabold text-balance sm:text-7xl short:text-5xl">
